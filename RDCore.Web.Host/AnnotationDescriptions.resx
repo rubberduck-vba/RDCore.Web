@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Controller" xml:space="preserve">
+    <value>Makes the module a controller: each of its public procedures with an HTTP method annotation serves an endpoint.</value>
+  </data>
+  <data name="Controller_Route" xml:space="preserve">
+    <value>The route that prefixes the routes of the module's endpoints. When it is omitted, the route is the module's name less a Controller suffix.</value>
+  </data>
+  <data name="KeptMachine" xml:space="preserve">
+    <value>Runs each request to the controller on the machine kept for its key, the value of a route parameter. The machine is never reset: the key's requests share its state.</value>
+  </data>
+  <data name="KeptMachine_Key" xml:space="preserve">
+    <value>The route parameter whose value is the machine's key.</value>
+  </data>
+  <data name="HttpGet" xml:space="preserve">
+    <value>Serves the procedure for the HTTP GET method.</value>
+  </data>
+  <data name="HttpGet_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
+  <data name="HttpPost" xml:space="preserve">
+    <value>Serves the procedure for the HTTP POST method: the request's JSON body binds to one of its parameters.</value>
+  </data>
+  <data name="HttpPost_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
+  <data name="FromBody" xml:space="preserve">
+    <value>Names the parameter that the request's JSON body binds to.</value>
+  </data>
+  <data name="FromBody_Parameter" xml:space="preserve">
+    <value>The name of a parameter of the procedure.</value>
+  </data>
+  <data name="NewMachine" xml:space="preserve">
+    <value>Creates the machine of the request's key, then runs the procedure on it. Legal only in a controller with '@KeptMachine.</value>
+  </data>
+  <data name="ControllerFactory" xml:space="preserve">
+    <value>Names the function that creates the controller of each request. It runs on the class's default instance, and each of its parameters is given a service. Without this annotation, the function is Create.</value>
+  </data>
+  <data name="ControllerFactory_Factory" xml:space="preserve">
+    <value>The name of a public function of the class that returns the controller.</value>
+  </data>
+  <data name="Service" xml:space="preserve">
+    <value>Makes the class a service: a parameter declared as the service's name is given an object of the class, a New one or, when the class has a default instance, the one its Create function returns.</value>
+  </data>
+  <data name="Service_Name" xml:space="preserve">
+    <value>The service's name: the type a parameter declares to be given it, which the class is or implements. When it is omitted, the class's own name.</value>
+  </data>
+  <data name="Service_Lifetime" xml:space="preserve">
+    <value>Scoped (one object per request), Transient (one per parameter) or Singleton (one per machine). When it is omitted, Scoped.</value>
+  </data>
+  <data name="Authorize" xml:space="preserve">
+    <value>Lets only a signed-in user reach the controller or the action. A request from a user who is not signed in is sent to sign in, and never reaches a machine.</value>
+  </data>
+  <data name="Authorize_Policy" xml:space="preserve">
+    <value>The name of a policy that Program.Run adds, which the user must meet. When it is omitted, any signed-in user.</value>
+  </data>
+  <data name="AllowAnonymous" xml:space="preserve">
+    <value>Lets any request reach the controller or the action, signed in or not, even when the controller has '@Authorize.</value>
+  </data>
+</root>

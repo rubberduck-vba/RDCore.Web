@@ -9,6 +9,9 @@ to VBA they are comments, so an annotated module compiles as it is.
 [`RDWebEndpointReader`](xref:RDCore.Web.Endpoints.RDWebEndpointReader) reads a module's endpoints from the annotations of its parse, or those of every
 module of a program.
 
+The RDWeb extension declares these annotations in its manifest, with a description of each one and of its argument in English and French: the platform
+knows them, and where each one is legal, without starting the extension.
+
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
 |`'@Controller`|Module annotation|In the module's declarations section, or above the header of a block (`Module Name`, `Class Name`) in a file of blocks.|The controller's route ([§3.1](rdweb.3.0.routes.md#31-controller-routes)). Optional.|
