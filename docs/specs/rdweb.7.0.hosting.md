@@ -51,6 +51,7 @@ The application's configuration:
 |`RDWeb:Composition`|The program the host serves: the composition file that `rdc compose` wrote. A relative path is relative to the current directory. Without it, the host serves its static files only.|
 |`RDWeb:Pool`|The options of the machine pool ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), such as `RDWeb:Pool:MaxMachines`.|
 |`RDWeb:KeptMachines`|The options of the kept machines ([§6.2](rdweb.6.0.machines.md#62-kept-machines)), such as `RDWeb:KeptMachines:IdleTimeout`.|
+|`RDWeb:OpenApi`|Whether the host serves the OpenAPI document of the endpoints ([9.0](rdweb.9.0.openapi.md)): `true` by default.|
 |`webroot`|The folder of the static files: `wwwroot` by default.|
 
 Given a composition, the host loads the program, runs `Program.Run` and plans each endpoint's run ([§7.3](#73-the-request-dispatch)), and maps the

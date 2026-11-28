@@ -1,10 +1,17 @@
 using Microsoft.AspNetCore.Builder;
 using RDCore.Runtime.Hosting;
+using RDCore.SDK.Model;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Model.Symbols;
+using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Model.Types;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Workspace;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Host;
+using RDCore.Web.Hosting;
 using RDCore.Web.Tests.Hosting;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -101,6 +108,50 @@ public sealed class RDWebHostApplicationTests
         Assert.AreEqual("\"Hello!\"", await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
         var invocation = program.Made.Single().Invocations.Single();
         Assert.AreEqual("Greetings.Hello", $"{invocation.Module}.{invocation.Procedure}");
+    }
+
+    // the document is the endpoints' with the program's schemas, its references to the document's components, titled with the composition's name.
+    [TestMethod]
+    public async Task TheOpenApiDocument_IsServed_WithTheProgramsSchemas()
+    {
+        var root = new Uri("file:///c:/app/");
+        var hello = new VBFunctionMemberSymbol(root, Greetings, "Hello", ScopeKind.Module, SymbolKindExt.Function, VBStringType.TypeInfo,
+            new SourceRange(0, 0, 0, 10), new SourceRange(0, 0, 0, 10), AccessModifier.Public);
+        string? asked = null;
+        var program = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()),
+            [ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello"))])
+        {
+            Schemas = prefix =>
+            {
+                asked = prefix;
+                return new ProgramJsonSchemas((module, procedure) => $"{module}.{procedure}" == "Greetings.Hello" ? hello : null, _ => null, prefix);
+            },
+        };
+        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "NavalBattle.rdcomposition");
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync(RDWebOpenApi.DocumentPath.TrimStart('/'), TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType?.MediaType);
+        var document = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.CancellationToken))!;
+        Assert.AreEqual("NavalBattle", document["info"]!["title"]!.GetValue<string>());
+        Assert.AreEqual(RDWebOpenApi.SchemaPrefix, asked);
+        Assert.IsTrue(JsonNode.DeepEquals(new JsonSchemaSet(_ => null).SchemaOf(VBStringType.TypeInfo),
+            document["paths"]!["/api/hello"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!["schema"]));
+    }
+
+    [TestMethod]
+    public async Task WithOpenApiFalse_TheDocumentIsNotServed()
+    {
+        var program = Program(_ => ProgramInvocationResult.Completed(),
+            ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello")));
+        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", "false");
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync(RDWebOpenApi.DocumentPath.TrimStart('/'), TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [TestMethod]

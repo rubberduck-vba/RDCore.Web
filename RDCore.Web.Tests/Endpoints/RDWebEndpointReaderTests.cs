@@ -241,4 +241,21 @@ public sealed class RDWebEndpointReaderTests
         CollectionAssert.AreEqual(new[] { "GET /api/orders/{id} Orders.Find", "GET /api/hello Greetings.Hello" }, served,
             "Orders is named by its file, which declares no VB_Name; Greetings by its block's header");
     }
+
+    [TestMethod]
+    public void AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheProgramHasAModuleOfThatName()
+    {
+        static RDCoreDocument Controller() => ModuleDocument.Standard("Reports").Annotation(RDWebAnnotations.Controller, "api")
+            .FunctionAs("Qualified", new ModuleDocument.Parameter("", "Result", "RDWeb"), [(RDWebAnnotations.HttpGet, ["qualified"])])
+            .FunctionAs("Unqualified", new ModuleDocument.Parameter("", "Result"), [(RDWebAnnotations.HttpGet, ["unqualified"])])
+            .FunctionAs("Text", new ModuleDocument.Parameter("", "String"), [(RDWebAnnotations.HttpGet, ["text"])])
+            .Member("Clear", MemberKind.Procedure, [(RDWebAnnotations.HttpGet, ["clear"])])
+            .Build();
+        static string Returning(params RDCoreDocument[] documents)
+            => string.Join(" ", RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), documents))
+                .Where(endpoint => endpoint.ReturnsResult).Select(endpoint => endpoint.ProcedureName));
+
+        Assert.AreEqual("Qualified Unqualified", Returning(Controller()));
+        Assert.AreEqual("Qualified", Returning(Controller(), ModuleDocument.Class("Result").Build()), "an unqualified Result is the program's own");
+    }
 }

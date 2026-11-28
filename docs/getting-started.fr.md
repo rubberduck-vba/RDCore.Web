@@ -124,6 +124,19 @@ machine du bassin de l'hôte, sur une nouvelle instance de `Greetings`. `RDWebEn
 fixe cette réponse.
 
 ---
+## 7. Le décrire
+
+L'hôte sert un document OpenAPI de ses points de terminaison :
+
+```powershell
+curl.exe http://localhost:5000/openapi/v1.json
+```
+
+Son opération `Greetings_Hello` est `GET /api/hello/{name}`, avec les schémas JSON du paramètre et de la valeur de la procédure. Un générateur de clients le
+lit : [§9.3 A TypeScript Client](specs/rdweb.9.0.openapi.md#93-a-typescript-client) en fait un client `fetch` typé.
+`RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas` fixe le document.
+
+---
 ## Pour la suite
 
 - [Aperçu](overview.fr.md) : comment s'agencent les parties, et leur lien avec ASP.NET Core.

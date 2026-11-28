@@ -62,6 +62,13 @@ internal sealed class ModuleDocument(string file)
 
     // a member with its annotations, each a name and its arguments, on the lines above it.
     public ModuleDocument Member(string name, MemberKind kind, (string Name, string[] Arguments)[] annotations, params Parameter[] parameters)
+        => Declare(name, kind, annotations, parameters, returns: null);
+
+    // a Function with its As clause after its parameters: the Name of returns is unused.
+    public ModuleDocument FunctionAs(string name, Parameter returns, (string Name, string[] Arguments)[] annotations, params Parameter[] parameters)
+        => Declare(name, MemberKind.Function, annotations, parameters, returns);
+
+    private ModuleDocument Declare(string name, MemberKind kind, (string Name, string[] Arguments)[] annotations, Parameter[] parameters, Parameter? returns)
     {
         foreach (var (annotation, arguments) in annotations)
         {
@@ -69,9 +76,14 @@ internal sealed class ModuleDocument(string file)
         }
 
         var line = _line;
-        ParameterDeclarationNode[] declared = [.. parameters.Select((parameter, index) => new ParameterDeclarationNode(Id(), Line(line, 30 + 20 * index),
+        List<SyntaxNode> declared = [.. parameters.Select((parameter, index) => new ParameterDeclarationNode(Id(), Line(line, 30 + 20 * index),
             parameter.Name, ParameterKind.ExplicitByVal,
             Children: parameter.Type is null ? [] : [new AsTypeExpressionNode(Id(), Line(line, 40 + 20 * index), parameter.Type, parameter.Qualifier)]))];
+        if (returns?.Type is { } type)
+        {
+            declared.Add(new AsTypeExpressionNode(Id(), Line(line, 50 + 20 * parameters.Length), type, returns.Qualifier));
+        }
+
         _children.Add(new MemberDeclarationNode(Id(), Line(line, 0, line + 1), [.. declared], name, kind, AccessModifier.Public));
         _line += 2;
         return this;

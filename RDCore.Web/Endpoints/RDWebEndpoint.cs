@@ -86,6 +86,12 @@ public sealed record class RDWebEndpoint
     public bool ReturnsValue { get; }
 
     /// <summary>
+    /// Whether the procedure is a <c>Function</c> declared <c>As RDWeb.Result</c>, whose status and body are the response's when the request is
+    /// dispatched; any other value is a <c>200</c>'s body.
+    /// </summary>
+    public bool ReturnsResult { get; init; }
+
+    /// <summary>
     /// The endpoint a member annotation of a controller module declares.
     /// </summary>
     /// <param name="moduleName">The name of the controller module.</param>

@@ -20,5 +20,8 @@ internal sealed record class RDWebAction(string ModuleName, string? ControllerRo
             annotation.GetStringArgument(), ExplicitBody, KeptMachineKey, MakesMachine,
             [.. Parameters.Where(parameter => RDWebParameters.IsRequestContext(parameter, IsProgramModule ?? (_ => false)))
                 .Select(parameter => parameter.Name)],
-            returnsValue: Procedure.MemberKind is MemberKind.Function)!;
+            returnsValue: Procedure.MemberKind is MemberKind.Function)! with
+        {
+            ReturnsResult = RDWebParameters.ReturnsResult(Procedure, IsProgramModule ?? (_ => false)),
+        };
 }

@@ -36,15 +36,21 @@ internal static class RDWebParameters
     // whether a parameter is declared as the library's RequestContext: As RDWeb.RequestContext, or As RequestContext when the program has no module of
     // that name of its own, which an unqualified name would name first.
     public static bool IsRequestContext(ParameterDeclarationNode parameter, Func<string, bool> isProgramModule)
-    {
-        if (parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is not { } declared || ObjectTypeOf(parameter) is null
-            || !string.Equals(declared.TypeName, RequestContext, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
+        => ObjectTypeOf(parameter) is not null && IsLibraryClass(parameter.Children.OfType<AsTypeExpressionNode>().First(), RequestContext, isProgramModule);
 
-        return declared.QualifierName is null
-            ? !isProgramModule(declared.TypeName)
-            : string.Equals(declared.QualifierName, Library, StringComparison.OrdinalIgnoreCase);
-    }
+    // whether a Function is declared as the library's Result, whose status and body are the response's when the request is dispatched: As RDWeb.Result,
+    // or As Result when the program has no module of that name of its own.
+    public static bool ReturnsResult(MemberDeclarationNode procedure, Func<string, bool> isProgramModule)
+        => procedure.MemberKind is MemberKind.Function
+            && procedure.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is { IsArrayDef: false, FixedLength: null } declared
+            && IsLibraryClass(declared, Result, isProgramModule);
+
+    // the library's class an action returns to answer with a status of its own (RDWeb.Result).
+    public const string Result = "Result";
+
+    private static bool IsLibraryClass(AsTypeExpressionNode declared, string name, Func<string, bool> isProgramModule)
+        => string.Equals(declared.TypeName, name, StringComparison.OrdinalIgnoreCase)
+            && (declared.QualifierName is null
+                ? !isProgramModule(declared.TypeName)
+                : string.Equals(declared.QualifierName, Library, StringComparison.OrdinalIgnoreCase));
 }
