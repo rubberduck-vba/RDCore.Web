@@ -136,6 +136,8 @@ Son opération `Greetings_Hello` est `GET /api/hello/{name}`, avec les schémas 
 lit : [§9.3 A TypeScript Client](specs/rdweb.9.0.openapi.md#93-a-typescript-client) en fait un client `fetch` typé.
 `RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas` fixe le document.
 
+Ouvrez <http://localhost:5000/swagger> dans un navigateur : la page liste l'opération, et **Try it out** l'appelle avec le `name` qui y est tapé.
+
 ---
 ## Pour la suite
 

@@ -141,8 +141,26 @@ public sealed class RDWebHostApplicationTests
             document["paths"]!["/api/hello"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!["schema"]));
     }
 
+    // the page reads the document by a path relative to its own, and is titled with the composition's name.
     [TestMethod]
-    public async Task WithOpenApiFalse_TheDocumentIsNotServed()
+    public async Task TheSwaggerPage_IsServed_WithTheDocument()
+    {
+        var program = Program(_ => ProgramInvocationResult.Completed(),
+            ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello")));
+        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "NavalBattle.rdcomposition");
+        await using var app = await StartAsync(host);
+
+        using var page = await app.Client.GetAsync($"{RDWebHostApplication.SwaggerPath.TrimStart('/')}/index.html", TestContext.CancellationToken);
+        using var script = await app.Client.GetAsync($"{RDWebHostApplication.SwaggerPath.TrimStart('/')}/index.js", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.OK, page.StatusCode);
+        Assert.AreEqual("text/html", page.Content.Headers.ContentType?.MediaType);
+        StringAssert.Contains(await page.Content.ReadAsStringAsync(TestContext.CancellationToken), "<title>NavalBattle</title>");
+        StringAssert.Contains(await script.Content.ReadAsStringAsync(TestContext.CancellationToken), $"\"..{RDWebOpenApi.DocumentPath}\"");
+    }
+
+    [TestMethod]
+    public async Task WithOpenApiFalse_TheDocumentIsNotServed_NorItsSwaggerPage()
     {
         var program = Program(_ => ProgramInvocationResult.Completed(),
             ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello")));
@@ -150,8 +168,10 @@ public sealed class RDWebHostApplicationTests
         await using var app = await StartAsync(host);
 
         using var response = await app.Client.GetAsync(RDWebOpenApi.DocumentPath.TrimStart('/'), TestContext.CancellationToken);
+        using var page = await app.Client.GetAsync($"{RDWebHostApplication.SwaggerPath.TrimStart('/')}/index.html", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, page.StatusCode);
     }
 
     [TestMethod]

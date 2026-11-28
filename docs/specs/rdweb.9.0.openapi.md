@@ -4,7 +4,9 @@ The host serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.1.html) docu
 are those of the procedures' declared types, as the program's binding has them, so a client made from it sends and receives the JSON the endpoints
 convert ([8.0](rdweb.8.0.json-values.md)). It is an RD-VBA addition with no MS-VBAL counterpart.
 
-The document is made at its first request. `--RDWeb:OpenApi false` turns it off ([7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)).
+The document is made at its first request. With it, the host serves a [Swagger UI](https://swagger.io/tools/swagger-ui/) page at `/swagger`: the
+document's operations, grouped by module with their descriptions, each one called from the page with the values typed there. `--RDWeb:OpenApi false`
+turns off both ([7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)).
 
 ---
 ## 9.1 The Document
@@ -91,7 +93,8 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |Type or member|Role|
 |---|---|
 |[`RDWebOpenApi`](xref:RDCore.Web.Hosting.RDWebOpenApi)|Makes the document of the endpoints, with the program's schemas.|
-|`RDWebHostApplication.OpenApiKey`|The `RDWeb:OpenApi` key, which turns the document off.|
+|`RDWebHostApplication.OpenApiKey`|The `RDWeb:OpenApi` key, which turns the document and its page off.|
+|`RDWebHostApplication.SwaggerPath`|The path of the Swagger UI page.|
 |[`RDWebEndpoint.ReturnsResult`](xref:RDCore.Web.Endpoints.RDWebEndpoint.ReturnsResult)|Whether a `Function` is declared `As RDWeb.Result`.|
 |[`RDWebEndpoint.Description`](xref:RDCore.Web.Endpoints.RDWebEndpoint.Description), [`ControllerDescription`](xref:RDCore.Web.Endpoints.RDWebEndpoint.ControllerDescription)|The procedure's and its module's descriptions.|
 |RDCore.SDK `IComposedProgram.JsonSchemasAsync`|The schemas of the program's procedures, as its binding has them (`ProgramJsonSchemas`).|
@@ -114,4 +117,5 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |A kept machine's key that names no parameter is a string path parameter|`RDWebOpenApiTests.AKeptMachinesKey_ThatNamesNoParameter_IsAStringPathParameter`|
 |A `Function` declared `As RDWeb.Result` returns a result, unless the program has a module named `Result`|`RDWebEndpointReaderTests.AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheProgramHasAModuleOfThatName`|
 |The host serves the document, with the program's schemas|`RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas`|
-|`--RDWeb:OpenApi false` turns the document off|`RDWebHostApplicationTests.WithOpenApiFalse_TheDocumentIsNotServed`|
+|The host serves the Swagger UI page, which reads the document|`RDWebHostApplicationTests.TheSwaggerPage_IsServed_WithTheDocument`|
+|`--RDWeb:OpenApi false` turns the document and its page off|`RDWebHostApplicationTests.WithOpenApiFalse_TheDocumentIsNotServed_NorItsSwaggerPage`|

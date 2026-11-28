@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RDCore.Web\RDCore.Web.csproj" />
     <PackageReference Include="RDCore.Runtime.Hosting" Version="$(RDCoreHostingVersion)" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
 
   <!-- the build output holds wwwroot as a publish does, so that an application whose content root is its output folder serves it: the tests' does. -->
