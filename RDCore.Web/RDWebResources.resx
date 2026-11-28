@@ -88,7 +88,7 @@
     <value>What Program.Run recorded cannot be read: RDWeb.Startup.Recorded did not return the configuration of a WebApplicationBuilder.</value>
   </data>
   <data name="Startup_AuthenticationNotServed" xml:space="preserve">
-    <value>{0} asks for authentication or authorization, which RDCore.Web does not serve yet. The host serves nothing, so that nothing it protects is served to anyone.</value>
+    <value>{0} asks for authentication or authorization, which this version of RDCore.Web does not serve. The host serves nothing, so that nothing it protects is served to anyone.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration or a filter names a public Function of a standard module.</value>

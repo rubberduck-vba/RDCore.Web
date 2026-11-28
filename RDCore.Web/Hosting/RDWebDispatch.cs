@@ -66,7 +66,7 @@ internal sealed class RDWebDispatchPlanner
     public static RDWebDispatchPlanner Create(IReadOnlyList<RDWebProgramModule> modules, RDWebApplicationConfiguration configuration,
         IEnumerable<RDWebService> services)
     {
-        // authentication and authorization are not served yet: a program that asks for them is refused, so that nothing it protects is served to anyone.
+        // authentication and authorization are not served: a program that asks for them is refused, so that nothing it protects is served to anyone.
         if (configuration.AuthenticationSchemes.Concat(configuration.Policies).FirstOrDefault() is { } asked)
         {
             throw Refused(RDWebResources.Startup_AuthenticationNotServed, asked);

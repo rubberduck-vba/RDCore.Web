@@ -88,7 +88,7 @@
     <value>Ce que Program.Run a enregistré ne peut être lu : RDWeb.Startup.Recorded n&apos;a pas retourné la configuration d&apos;un WebApplicationBuilder.</value>
   </data>
   <data name="Startup_AuthenticationNotServed" xml:space="preserve">
-    <value>{0} demande l&apos;authentification ou l&apos;autorisation, que RDCore.Web ne sert pas encore. L&apos;hôte ne sert rien, pour que rien de ce qu&apos;il protège ne soit servi à quiconque.</value>
+    <value>{0} demande l&apos;authentification ou l&apos;autorisation, que cette version de RDCore.Web ne sert pas. L&apos;hôte ne sert rien, pour que rien de ce qu&apos;il protège ne soit servi à quiconque.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement ou un filtre nomme une Function publique d&apos;un module standard.</value>

@@ -53,13 +53,74 @@ The application's configuration:
 |`RDWeb:KeptMachines`|The options of the kept machines ([§6.2](rdweb.6.0.machines.md#62-kept-machines)), such as `RDWeb:KeptMachines:IdleTimeout`.|
 |`webroot`|The folder of the static files: `wwwroot` by default.|
 
-Given a composition, the host loads the program and maps the endpoints of its controller modules ([§7.1](#71-mapping-endpoints)) before it serves any
-request. Its pool makes its `MinMachines` machines first. A controller module that declares an endpoint that cannot be served stops the host before it
-starts ([§2.0](rdweb.2.0.annotations.md)).
+Given a composition, the host loads the program, runs `Program.Run` and plans each endpoint's run ([§7.3](#73-the-request-dispatch)), and maps the
+endpoints of its controller modules ([§7.1](#71-mapping-endpoints)) before it serves any request. Its pool makes its `MinMachines` machines after that:
+a program that cannot be served makes none. A controller module that declares an endpoint that cannot be served stops the host before it starts
+([§2.0](rdweb.2.0.annotations.md)), and so does a startup error ([§7.3](#73-the-request-dispatch)).
 
 ```
 RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroot web/dist --urls http://localhost:5000
 ```
+
+---
+## 7.3 The Request Dispatch
+
+### Static Semantics
+
+The host serves a program with the RDWeb library's dispatch when the program has `Program.Run`, a `'@Service` class
+([§2.7](rdweb.2.0.annotations.md#27-service)), a controller class with a default instance, or an action with a `RequestContext` parameter. It serves any
+other program as each endpoint's procedure alone ([§7.1](#71-mapping-endpoints)).
+
+`Program.Run` is the program's entry point: a public `Sub Run` of the standard module `Program`. The host runs it once at startup, on a machine of its
+own that it disposes of once `Run` returns. `Run` is given a `WebApplicationBuilder` that the RDWeb library makes from the host's configuration (each key
+that has a value, as a string), and records the application with it. A `Run` that declares no parameter is given none, and records nothing.
+
+|With the builder|`Program.Run` records|
+|---|---|
+|`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the `Module.Function` that makes one. It wins over a `'@Service` class of its name.|
+|`UseFilter`|A filter: a `Module.Function` that runs before each controller, in the order the filters are added.|
+|`Authentication`, `Authorization`|Authentication schemes, and the policies that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)).|
+|`Configuration`|Nothing: it reads the host's configuration.|
+
+A service's lifetime says when another object of it is made:
+
+|Lifetime|Objects|
+|---|---|
+|`Scoped`|One per request: each parameter that needs it in the request's run is given the same object.|
+|`Transient`|One for each parameter that needs it.|
+|`Singleton`|One per machine, kept between requests. A pool machine's reset after each request lets go of it ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), so a singleton outlives a request only on a kept machine ([§6.2](rdweb.6.0.machines.md#62-kept-machines)). A singleton is given only singletons.|
+
+Each parameter of a factory, a filter or a service's function is given the service its declared type names, made first. A parameter declared as
+`RequestContext` is given the request's context.
+
+### Runtime Semantics
+
+A request is one run on one machine, in this order:
+
+1. its `RequestContext`, made from its method, path, headers and user;
+2. the services the run needs, each before the one it is given to;
+3. each filter, in order: one that returns `Nothing` lets the request go on, and one that returns a result answers the request, which skips to step 7;
+4. the factory, for a controller class with a default instance ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory));
+5. `IRequestHook.OnRequest`, for a controller class that implements it: `Nothing` lets the request go on, and a result answers it, which skips to step 7;
+6. the action. When it leaves a run-time error unhandled, `IErrorHook.OnError` of a controller class that implements it answers: a result is the
+   response, and `Nothing` answers with the error's problem details ([§5.2](rdweb.5.0.responses.md#52-run-time-errors));
+7. `RDWeb.Requests.ResponseOf`, given the run's value: a `Result` answers with its status, location and body, and any other value is the body. A `Sub`
+   that returns no result answers `204 No Content`.
+
+An error that a step leaves unhandled, other than the action's error that `OnError` answers, or an `End`, ends the run, and nothing after it
+runs: the request answers with the run-time error ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
+
+A startup error stops the host before it serves anything, and its pool makes no machine. Its message names what is wrong:
+
+|Startup error|Fix|
+|---|---|
+|`Program.Run` does not run to its end: it leaves an error unhandled, or runs `End`.|Handle the error.|
+|A parameter's declared type names no service.|Register the service in `Program.Run`, or declare it with `'@Service`.|
+|A parameter of a factory, a filter or a service is not of an object type ([RDW00006](../diagnostics/rdw00006.md)).|Declare it as the service's class or interface.|
+|Services need each other, so none of them can be made first.|Break the cycle.|
+|A `Singleton` is given a `Scoped` or a `Transient` service.|Make that service a `Singleton`, or the singleton shorter-lived.|
+|A factory is not a public `Function` of its class, or a registration or a filter names no public `Function` of a standard module.|Name a public `Function`.|
+|The program asks for authentication or authorization: `'@Authorize`, or a scheme or a policy that `Program.Run` adds.|Remove it. RDCore.Web signs no user in.|
 
 ---
 ## Implementation
@@ -70,6 +131,7 @@ RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroo
 |[`RDWebMachinePool.StartAsync`](xref:RDCore.Web.Machines.RDWebMachinePool.StartAsync*)|Starts the pool the endpoints are served by.|
 |[`RDWebEndpointReader`](xref:RDCore.Web.Endpoints.RDWebEndpointReader)|Reads the endpoints a module's annotations declare, or those of every module of a program.|
 |`RDWebHostApplication`|The host's application, and the program it serves.|
+|[`RDWebStartupException`](xref:RDCore.Web.Hosting.RDWebStartupException)|A startup error: what `Program.Run` recorded, or the services there are, cannot serve the program.|
 
 ---
 ## Tests
@@ -86,3 +148,14 @@ RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroo
 |A kept machine's endpoint is served by the kept machines, with the options of `RDWeb:KeptMachines`|`RDWebHostApplicationTests.AKeptMachinesEndpoint_IsServedByTheKeptMachines_WithTheOptionsOfTheirSection`|
 |A program's endpoints are those of every module of its documents|`RDWebEndpointReaderTests.AProgramsEndpoints_AreThoseOfEveryModuleOfItsDocuments_BlocksIncluded_EachNamedAsItsDocumentNamesIt`|
 |The extension reports the RDW findings, each linked to its page|`RDWebExtensionTests.TheExtensionsHandler_ReportsRDWebsFindings_EachLinkedToItsPage`|
+|`Program.Run` runs once at startup, on a machine of its own, given the builder the library makes from the host's configuration|`RDWebHostDispatchTests.ProgramRun_RunsOnceAtStartup_OnAMachineOfItsOwn_GivenTheBuilderTheLibraryMakesFromTheHostsConfiguration`|
+|A request is one run: its context, the services, the factory, the hooks, the action and `ResponseOf`|`RDWebHostDispatchTests.ARequest_IsOneRun_OfItsContext_TheServicesItsFactoryTakes_TheFactory_TheHooks_TheAction_AndResponseOf`|
+|The request's context is made from its method, path and headers; an action's `RequestContext` parameter is given it|`RDWebHostDispatchTests.TheRequestsContext_IsMadeFromItsMethodPathAndHeaders_AndAnActionsRequestContextParameterIsGivenIt_NotTheQueryString`|
+|Each filter is a guard, in the order `Program.Run` added it|`RDWebHostDispatchTests.EachFilter_IsAGuard_InTheOrderProgramRunAddedIt_GivenTheServicesItTakes`|
+|A scoped service is made once per request, a transient one once for each parameter|`RDWebHostDispatchTests.AServiceTwoParametersTake_IsMadeOnce_WhenScoped_AndOnceForEach_WhenTransient`|
+|A service class is made by its `Create` on its default instance, or by `New`; a registration of its name wins|`RDWebHostDispatchTests.AServiceClass_IsMadeByItsCreate_OnItsDefaultInstance_OrByNew_AndARegistrationOfItsNameWins`|
+|What `ResponseOf` returns is the response|`RDWebHostDispatchTests.WhatResponseOfReturns_IsTheResponse`|
+|A `Sub` that returns no result answers `204`|`RDWebHostDispatchTests.ASubsValueThatIsNoResult_IsAnswered204`|
+|A program with no entry point, service or factory is served as each procedure's run alone|`RDWebHostDispatchTests.AProgramWithNoEntryPointServiceOrFactory_IsServedAsEachProceduresRunAlone`|
+|A `Program.Run` that does not complete is a startup error, and the pool makes no machine|`RDWebHostDispatchTests.AProgramRunThatDoesNotComplete_IsAStartupError_AndThePoolMakesNoMachine`|
+|A program the dispatch cannot serve is a startup error that names why|`RDWebHostDispatchTests.AProgramTheDispatchCannotServe_IsAStartupError_NamingWhy`|

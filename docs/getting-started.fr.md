@@ -69,7 +69,7 @@ End Function
 |`'@HttpGet("hello/{name}")`|`Hello` sert les requêtes `GET` sur `api/hello/{name}`. Elle va sur la ligne au-dessus de la procédure.|
 |`{name}`|Un paramètre de route : il lie le paramètre `name` de la procédure, comme chaîne.|
 
-Un paramètre de route qui ne nomme aucun paramètre de la procédure est une erreur, tout comme une classe contrôleur dont `VB_PredeclaredId` est `True`.
+Un paramètre de route qui ne nomme aucun paramètre de la procédure est une erreur.
 La [référence de RDCore.Web](specs/rdweb.md), en anglais, donne les règles de chaque annotation.
 
 `RDWebEndpointTests.AnHttpGetAnnotation_ServesTheProcedureForGet_OnTheControllersRouteAndItsOwn` et

@@ -67,7 +67,7 @@ End Function
 |`'@HttpGet("hello/{name}")`|`Hello` serves `GET` requests on `api/hello/{name}`. It goes on the line above the procedure.|
 |`{name}`|A route parameter: it binds the procedure's `name` parameter, as a string.|
 
-A route parameter that names no parameter of the procedure is an error, and so is a controller class whose `VB_PredeclaredId` is `True`. The
+A route parameter that names no parameter of the procedure is an error. The
 [RDCore.Web Reference](specs/rdweb.md) has the rules of each annotation.
 
 `RDWebEndpointTests.AnHttpGetAnnotation_ServesTheProcedureForGet_OnTheControllersRouteAndItsOwn` and
