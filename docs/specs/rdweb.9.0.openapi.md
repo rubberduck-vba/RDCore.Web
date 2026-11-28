@@ -12,8 +12,9 @@ The document is made at its first request. `--RDWeb:OpenApi false` turns it off 
 |Part|What it holds|
 |---|---|
 |`info.title`|The composition file's name, without its extension.|
+|`tags`|A tag for each controller module, in the order of its first endpoint, its `description` the module's `'@ModuleDescription`.|
 |`paths`|A path for each route, each route parameter written `{name}`, without its constraint or default ([3.3](rdweb.3.0.routes.md#33-route-parameters)).|
-|An operation|One for each endpoint, under its HTTP method. Its `operationId` is `Module_Procedure`, followed by `_get` or `_post` when another operation has the name, and it is tagged with its module.|
+|An operation|One for each endpoint, under its HTTP method. Its `operationId` is `Module_Procedure`, followed by `_get` or `_post` when another operation has the name, and it is tagged with its module. Its `description` is the procedure's `'@Description`.|
 |`parameters`|Each route parameter, `in: path`. Each other parameter the request binds, besides the body's, `in: query`, required unless it is `Optional` ([4.0](rdweb.4.0.binding.md)). A `RequestContext` parameter is not one ([7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). A kept machine's key that names no parameter is a `string`.|
 |`requestBody`|The body parameter of a `POST`, as `application/json` ([4.3](rdweb.4.0.binding.md#43-request-body)).|
 |`components.schemas`|The schemas the operations refer to: one for each class of the workspace they reach, and `RDWeb.Problem`, the problem details of an error.|
@@ -95,6 +96,7 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |[`RDWebOpenApi`](xref:RDCore.Web.Hosting.RDWebOpenApi)|Makes the document of the endpoints, with the program's schemas.|
 |`RDWebHostApplication.OpenApiKey`|The `RDWeb:OpenApi` key, which turns the document off.|
 |[`RDWebEndpoint.ReturnsResult`](xref:RDCore.Web.Endpoints.RDWebEndpoint.ReturnsResult)|Whether a `Function` is declared `As RDWeb.Result`.|
+|[`RDWebEndpoint.Description`](xref:RDCore.Web.Endpoints.RDWebEndpoint.Description), [`ControllerDescription`](xref:RDCore.Web.Endpoints.RDWebEndpoint.ControllerDescription)|The procedure's and its module's descriptions.|
 |RDCore.SDK `IComposedProgram.JsonSchemasAsync`|The schemas of the program's procedures, as its binding has them (`ProgramJsonSchemas`).|
 |RDCore.SDK `JsonSchemaSet`|The schema of a declared type, and the schemas of the classes it reaches.|
 
@@ -104,6 +106,8 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |Rule|Test|
 |---|---|
 |Each endpoint is an operation of its route's path, named by its module and procedure, and tagged with its module|`RDWebOpenApiTests.EachEndpoint_IsAnOperationOfItsRoutesPath_NamedByItsModuleAndProcedure_AndTaggedWithItsModule`|
+|An operation is described by its procedure, and each module's tag by the module|`RDWebOpenApiTests.AnOperation_IsDescribedByItsProcedure_AndEachModulesTag_ByTheModule`|
+|An endpoint has its procedure's and its module's descriptions|`RDWebEndpointReaderTests.AnEndpoint_IsDescribedByItsProceduresDescription_AndByItsModulesDescription`|
 |A procedure served several times has an operation name for each|`RDWebOpenApiTests.AProcedureServedSeveralTimes_HasAnOperationNameForEach`|
 |Route parameters are path parameters, the others query parameters, and the request's context is none|`RDWebOpenApiTests.TheRoutesParametersArePathParameters_TheOthersQueryParameters_AndTheRequestsContextIsNone`|
 |A `POST`'s body parameter is its request body|`RDWebOpenApiTests.APostsBodyParameter_IsItsRequestBody`|

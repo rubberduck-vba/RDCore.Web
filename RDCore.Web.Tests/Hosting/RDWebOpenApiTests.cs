@@ -94,6 +94,19 @@ public sealed class RDWebOpenApiTests
     }
 
     [TestMethod]
+    public void AnOperation_IsDescribedByItsProcedure_AndEachModulesTag_ByTheModule()
+    {
+        var games = RDWebEndpoint.FromAnnotation("Games", "api/games", "List", [], RDWebAnnotations.HttpGet, null)!;
+
+        var document = Document(null, dispatched: false, Find() with { Description = "Finds an order.", ControllerDescription = "The orders." },
+            Place() with { ControllerDescription = "The orders." }, games);
+
+        Assert.AreEqual("Finds an order.", Operation(document, "/api/orders/{id}", "get")["description"]!.GetValue<string>());
+        Assert.IsNull(Operation(document, "/api/orders", "post")["description"]);
+        AreSame(JsonNode.Parse("""[{"name":"Orders","description":"The orders."},{"name":"Games"}]"""), document["tags"]);
+    }
+
+    [TestMethod]
     public void AProcedureServedSeveralTimes_HasAnOperationNameForEach()
     {
         var post = RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Find", ["context", "id", "note"], RDWebAnnotations.HttpPost, "{id}/find",

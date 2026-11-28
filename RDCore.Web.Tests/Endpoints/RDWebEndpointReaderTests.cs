@@ -258,4 +258,20 @@ public sealed class RDWebEndpointReaderTests
         Assert.AreEqual("Qualified Unqualified", Returning(Controller()));
         Assert.AreEqual("Qualified", Returning(Controller(), ModuleDocument.Class("Result").Build()), "an unqualified Result is the program's own");
     }
+
+    [TestMethod]
+    public void AnEndpoint_IsDescribedByItsProceduresDescription_AndByItsModulesDescription()
+    {
+        var document = ModuleDocument.Standard("Reports").Annotation(RDWebAnnotations.Controller, "api")
+            .Annotation(DocStrings.ModuleDescriptionAnnotation, "The reports.")
+            .Member("Daily", MemberKind.Function, [(DocStrings.MemberDescriptionAnnotation, ["Today's report."]), (RDWebAnnotations.HttpGet, ["daily"])])
+            .Member("Weekly", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["weekly"])])
+            .Build();
+
+        var endpoints = RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document]));
+
+        CollectionAssert.AreEqual(new[] { "Daily: Today's report.", "Weekly: " },
+            endpoints.Select(endpoint => $"{endpoint.ProcedureName}: {endpoint.Description}").ToArray());
+        Assert.IsTrue(endpoints.All(endpoint => endpoint.ControllerDescription == "The reports."));
+    }
 }

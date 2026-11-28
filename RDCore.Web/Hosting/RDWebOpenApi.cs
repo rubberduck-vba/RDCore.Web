@@ -45,8 +45,9 @@ public static class RDWebOpenApi
     /// </param>
     /// <returns>
     /// The document. Each endpoint is an operation of its route's path, named <c>Module_Procedure</c>, followed by its method when another operation
-    /// has the name, and tagged with its module. A route parameter is a <c>path</c> parameter, and any other parameter the request binds, besides the
-    /// body's, a <c>query</c> parameter, required unless it is <c>Optional</c>. Its components are the schemas the operations refer to.
+    /// has the name, tagged with its module, and described by its procedure's description; each module's tag is described by the module's. A route
+    /// parameter is a <c>path</c> parameter, and any other parameter the request binds, besides the body's, a <c>query</c> parameter, required unless it
+    /// is <c>Optional</c>. Its components are the schemas the operations refer to.
     /// </returns>
     public static JsonObject DocumentOf(string title, IReadOnlyList<RDWebEndpoint> endpoints, ProgramJsonSchemas? schemas, bool dispatched)
     {
@@ -71,11 +72,25 @@ public static class RDWebOpenApi
             components[name] = definition.DeepClone();
         }
 
+        // a tag for each module, in the order of its first endpoint, described by the module's description.
+        var tags = new JsonArray();
+        foreach (var module in endpoints.DistinctBy(endpoint => endpoint.ModuleName, StringComparer.Ordinal))
+        {
+            var tag = new JsonObject { ["name"] = module.ModuleName };
+            if (module.ControllerDescription is { } description)
+            {
+                tag["description"] = description;
+            }
+
+            tags.Add(tag);
+        }
+
         Referenced(paths, components);
         return new JsonObject
         {
             ["openapi"] = "3.1.1",
             ["info"] = new JsonObject { ["title"] = title, ["version"] = "1" },
+            ["tags"] = tags,
             ["paths"] = paths,
             ["components"] = new JsonObject { ["schemas"] = components },
         };
@@ -139,6 +154,11 @@ public static class RDWebOpenApi
         }
 
         var operation = new JsonObject { ["operationId"] = name, ["tags"] = new JsonArray(endpoint.ModuleName) };
+        if (endpoint.Description is { } description)
+        {
+            operation["description"] = description;
+        }
+
         if (parameters.Count > 0)
         {
             operation["parameters"] = parameters;
