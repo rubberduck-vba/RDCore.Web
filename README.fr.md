@@ -23,6 +23,7 @@ RDCore.Web associe les points de terminaison d'une application à leurs routes e
 | Un diagnostic des objets d'une classe qu'une action reçoit ou retourne : [RDW00003](docs/diagnostics/rdw00003.md) au paramètre du corps ou au nom de l'action, qui nomme chaque membre qui ne revient pas tel qu'il part en JSON | Fonctionne, dans une plateforme RDCore qui charge l'extension RDWeb. |
 | Les réponses : la valeur de la procédure en JSON (`200`), aucune valeur (`204`), une erreur d'exécution en `500` avec un corps de détails du problème (RFC 9457) qui contient le numéro et le code de l'erreur | Fonctionne. |
 | L'hôte : le programme d'une composition (`--RDWeb:Composition`), ses points de terminaison servis par un bassin et par des machines gardées, les fichiers de sa racine web, et l'hôte externe de ses propres machines | Fonctionne. La procédure d'un module de classe s'exécute sur une nouvelle instance de la classe pour chaque requête; une classe qui a une instance par défaut n'est pas un contrôleur. |
+| Le [document OpenAPI](https://rubberduck-vba.github.io/RDCore.Web/specs/rdweb.9.0.openapi.html) des points de terminaison, à `/openapi/v1.json` : une opération pour chaque point de terminaison, avec les JSON Schemas de ses paramètres, de son corps et de sa valeur | Fonctionne. `--RDWeb:OpenApi false` le désactive. |
 
 Les annotations d'un module contrôleur :
 
