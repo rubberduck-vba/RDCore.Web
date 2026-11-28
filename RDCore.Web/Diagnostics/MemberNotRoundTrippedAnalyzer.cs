@@ -17,7 +17,8 @@ namespace RDCore.Web.Diagnostics;
 /// The body's parameter, or the <c>Function</c> of an action, is declared as a class of the workspace: the host states that class and
 /// the classes its members name (<see cref="DeclarationFact.DeclaredClasses"/>). A JSON object of one of them has its <c>Public</c> variables and its
 /// properties that a <c>Get</c> reads without arguments, and its keys give values to its variables and to its properties that a <c>Let</c> or a <c>Set</c>
-/// gives a value without arguments (<see cref="ClassMemberFact.IsWrittenToJson"/>, <see cref="ClassMemberFact.IsGivenAValueFromJson"/>). A member that takes part in either is reported when the object a client sends back is not the one it was sent:
+/// gives a value without arguments (<see cref="ClassMemberFact.IsWrittenToJson"/>, <see cref="ClassMemberFact.IsGivenAValueFromJson"/>). A member
+/// that takes part in either is reported when the object a client sends back is not the one it was sent:
 /// </para>
 /// <list type="bullet">
 /// <item>a <c>Get</c> with no <c>Let</c> or <c>Set</c>: it is written out, and its key is never read back;</item>
