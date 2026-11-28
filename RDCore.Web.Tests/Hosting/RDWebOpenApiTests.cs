@@ -130,13 +130,14 @@ public sealed class RDWebOpenApiTests
             """), find["parameters"]);
     }
 
+    // a request without a body binds the body parameter from the query string, so neither is required.
     [TestMethod]
-    public void APostsBodyParameter_IsItsRequestBody()
+    public void APostsBodyParameter_IsItsRequestBody_AndAQueryParameter_RequiredInNeither()
     {
         var place = Operation(Document(null, dispatched: false, Place()), "/api/orders", "post");
 
-        Assert.IsNull(place["parameters"]);
-        AreSame(JsonNode.Parse("""{"required":true,"content":{"application/json":{}}}"""), place["requestBody"]);
+        AreSame(JsonNode.Parse("""[{"name":"order","in":"query","required":false}]"""), place["parameters"]);
+        AreSame(JsonNode.Parse("""{"required":false,"content":{"application/json":{}}}"""), place["requestBody"]);
     }
 
     [TestMethod]
@@ -155,6 +156,7 @@ public sealed class RDWebOpenApiTests
         AreSame(order, find["responses"]!["200"]!["content"]!["application/json"]!["schema"]);
         var place = Operation(document, "/api/orders", "post");
         AreSame(order, place["requestBody"]!["content"]!["application/json"]!["schema"]);
+        AreSame(order, place["parameters"]![0]!["schema"]);
     }
 
     [TestMethod]

@@ -15,8 +15,8 @@ The document is made at its first request. `--RDWeb:OpenApi false` turns it off 
 |`tags`|A tag for each controller module, in the order of its first endpoint, its `description` the module's `'@ModuleDescription`.|
 |`paths`|A path for each route, each route parameter written `{name}`, without its constraint or default ([3.3](rdweb.3.0.routes.md#33-route-parameters)).|
 |An operation|One for each endpoint, under its HTTP method. Its `operationId` is `Module_Procedure`, followed by `_get` or `_post` when another operation has the name, and it is tagged with its module. Its `description` is the procedure's `'@Description`.|
-|`parameters`|Each route parameter, `in: path`. Each other parameter the request binds, besides the body's, `in: query`, required unless it is `Optional` ([4.0](rdweb.4.0.binding.md)). A `RequestContext` parameter is not one ([7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). A kept machine's key that names no parameter is a `string`.|
-|`requestBody`|The body parameter of a `POST`, as `application/json` ([4.3](rdweb.4.0.binding.md#43-request-body)).|
+|`parameters`|Each route parameter, `in: path`. Each other parameter the request binds, `in: query`, required unless it is `Optional` ([4.0](rdweb.4.0.binding.md)). A `RequestContext` parameter is not one ([7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). A kept machine's key that names no parameter is a `string`.|
+|`requestBody`|The body parameter of a `POST`, as `application/json` ([4.3](rdweb.4.0.binding.md#43-request-body)). It is a query parameter too: a request without a body binds it from the query string, so neither is required.|
 |`components.schemas`|The schemas the operations refer to: one for each class of the workspace they reach, and `RDWeb.Problem`, the problem details of an error.|
 
 ### Responses
@@ -43,7 +43,7 @@ A parameter, a body and a value have the JSON Schema of their declared type: the
 |Declared type|Schema|
 |---|---|
 |`Boolean`|`boolean`.|
-|`Byte`, `Integer`, `Long`, `LongLong`, an `Enum`|`integer`, from the type's least value to its greatest (an `Enum` is a `Long`), of format `int32`, or `int64` for a `LongLong`.|
+|`Byte`, `Integer`, `Long`, `LongLong`, `LongPtr`, an `Enum`|`integer`, from the type's least value to its greatest (an `Enum` is a `Long`, and a `LongPtr` a `LongLong` in a 64-bit environment), of format `int32`, or `int64` for a 64-bit type.|
 |`Single`, `Double`|`number`, of format `float` or `double`.|
 |`Currency`, `Decimal`|`number`.|
 |`Date`|A `string` of the pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$`. Its format is not `date-time`, which has an offset.|
@@ -60,9 +60,6 @@ The schema of a class is an `object` of the members its JSON has and of those a 
 the class declares them. A member only written, a `Property Get` with no `Let` or `Set`, is `readOnly`; a member only given a value is `writeOnly`. A
 member whose type has none is left out. Its name is the class's, each character other than an ASCII letter, a digit, `.`, `-` and `_` written `_`, and
 followed by `_2` when another class has it.
-
-> [!NOTE]
-> **Not implemented.** A `LongPtr` parameter given JSON is error 13, so `LongPtr` has no schema.
 
 ---
 ## 9.3 A TypeScript Client
@@ -110,7 +107,7 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |An endpoint has its procedure's and its module's descriptions|`RDWebEndpointReaderTests.AnEndpoint_IsDescribedByItsProceduresDescription_AndByItsModulesDescription`|
 |A procedure served several times has an operation name for each|`RDWebOpenApiTests.AProcedureServedSeveralTimes_HasAnOperationNameForEach`|
 |Route parameters are path parameters, the others query parameters, and the request's context is none|`RDWebOpenApiTests.TheRoutesParametersArePathParameters_TheOthersQueryParameters_AndTheRequestsContextIsNone`|
-|A `POST`'s body parameter is its request body|`RDWebOpenApiTests.APostsBodyParameter_IsItsRequestBody`|
+|A `POST`'s body parameter is its request body and a query parameter, required in neither|`RDWebOpenApiTests.APostsBodyParameter_IsItsRequestBody_AndAQueryParameter_RequiredInNeither`|
 |Each parameter, the body and the value have their schemas; an `Optional` parameter is not required|`RDWebOpenApiTests.WithTheProgramsSchemas_EachParameterTheBodyAndTheValueHaveTheirSchemas_AndAnOptionalParameterIsNotRequired`|
 |The components are the schemas the operations refer to|`RDWebOpenApiTests.TheComponents_AreTheSchemasTheOperationsReferTo_NotTheRequestsContexts`|
 |The responses are those the host answers with|`RDWebOpenApiTests.TheResponses_AreThoseTheHostAnswersWith`|

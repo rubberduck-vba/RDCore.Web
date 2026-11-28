@@ -46,8 +46,9 @@ public static class RDWebOpenApi
     /// <returns>
     /// The document. Each endpoint is an operation of its route's path, named <c>Module_Procedure</c>, followed by its method when another operation
     /// has the name, tagged with its module, and described by its procedure's description; each module's tag is described by the module's. A route
-    /// parameter is a <c>path</c> parameter, and any other parameter the request binds, besides the body's, a <c>query</c> parameter, required unless it
-    /// is <c>Optional</c>. Its components are the schemas the operations refer to.
+    /// parameter is a <c>path</c> parameter, and any other parameter the request binds a <c>query</c> parameter, required unless it is <c>Optional</c>.
+    /// A <c>POST</c>'s body parameter is its request body and a query parameter, required in neither: a request without a body binds it from the query
+    /// string. Its components are the schemas the operations refer to.
     /// </returns>
     public static JsonObject DocumentOf(string title, IReadOnlyList<RDWebEndpoint> endpoints, ProgramJsonSchemas? schemas, bool dispatched)
     {
@@ -146,11 +147,13 @@ public static class RDWebOpenApi
             parameters.Add(Parameter(routeParameter.Name, "path", required: true, schema));
         }
 
-        var bound = endpoint.ContextParameters.Concat(endpoint.RouteParameters).Append(endpoint.BodyParameter).OfType<string>().ToList();
+        // the body parameter binds from the query string too, when the request has no body: it is required in neither.
+        var bound = endpoint.ContextParameters.Concat(endpoint.RouteParameters).ToList();
         foreach (var query in endpoint.Parameters.Where(parameter => !bound.Any(Named(parameter))))
         {
             var described = ParameterOf(signature, query);
-            parameters.Add(Parameter(query, "query", required: described is not { IsOptional: true }, described?.Schema));
+            var required = described is not { IsOptional: true } && !Named(query)(endpoint.BodyParameter ?? string.Empty);
+            parameters.Add(Parameter(query, "query", required, described?.Schema));
         }
 
         var operation = new JsonObject { ["operationId"] = name, ["tags"] = new JsonArray(endpoint.ModuleName) };
@@ -169,7 +172,7 @@ public static class RDWebOpenApi
             var described = ParameterOf(signature, body);
             operation["requestBody"] = new JsonObject
             {
-                ["required"] = described is not { IsOptional: true },
+                ["required"] = false,
                 ["content"] = Content(JsonContent, described?.Schema),
             };
         }
