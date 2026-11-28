@@ -169,20 +169,13 @@ public sealed class RDWebEndpointReaderTests
 
     private static AttributeDirectiveNode PredeclaredId(string value) => new(Id(), Lines(0, 0), "VB_PredeclaredId", value);
 
+    // a controller with a default instance is made for each request by its factory, which the default instance runs: it serves its endpoints as any other.
     [TestMethod]
-    public void AControllerWithADefaultInstance_IsAnEndpointException_ThatNamesTheModule()
+    [DataRow("True")]
+    [DataRow("False")]
+    public void AController_ServesItsEndpoints_WhetherOrNotItHasADefaultInstance(string predeclaredId)
     {
-        var parse = Parse([PredeclaredId("True"), Procedure("Hello", 3, 6)],
-            Annotated(1, RDWebAnnotations.Controller, "api"), Annotated(2, RDWebAnnotations.HttpGet, "hello"));
-
-        var exception = Assert.ThrowsExactly<RDWebEndpointException>(() => RDWebEndpointReader.Read(parse, "Greetings"));
-        StringAssert.Contains(exception.Message, "Greetings");
-    }
-
-    [TestMethod]
-    public void AControllerWhosePredeclaredIdIsFalse_ServesItsEndpoints()
-    {
-        var parse = Parse([PredeclaredId("False"), Procedure("Hello", 3, 6)],
+        var parse = Parse([PredeclaredId(predeclaredId), Procedure("Hello", 3, 6)],
             Annotated(1, RDWebAnnotations.Controller, "api"), Annotated(2, RDWebAnnotations.HttpGet, "hello"));
 
         Assert.AreEqual("/api/hello", RDWebEndpointReader.Read(parse, "Greetings").Single().Route);

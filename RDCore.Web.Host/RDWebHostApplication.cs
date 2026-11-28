@@ -3,7 +3,9 @@ using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
+using RDCore.Web.Services;
 using System.Collections.Immutable;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Host;
 
@@ -63,6 +65,10 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// <param name="cancellationToken">Cancels loading the program and starting its pool.</param>
     /// <returns>The application, with what it serves; disposing it disposes the program and its machines.</returns>
     /// <exception cref="RDWebEndpointException">A controller module declares an endpoint that cannot be served.</exception>
+    /// <exception cref="RDWebServiceException">A class's <c>'@Service</c> cannot be served, or two classes declare one service name.</exception>
+    /// <exception cref="RDWebStartupException">
+    /// <c>Program.Run</c> did not complete, or a factory, a filter or a service cannot be made with the services there are.
+    /// </exception>
     public static Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options, CancellationToken cancellationToken)
         => CreateAsync(options, ComposedProgramFile.LoadAsync, cancellationToken);
 
@@ -86,10 +92,27 @@ public sealed class RDWebHostApplication : IAsyncDisposable
                 new ComposedProgramOptions { ExternalHost = ProgramExternalHost.Executable, Loggers = app.Services.GetService<ILoggerFactory>() },
                 cancellationToken);
             var endpoints = RDWebEndpointReader.Read(program);
+
+            // the services, Program.Run and every endpoint's run come before any machine of the pool, so that a program that cannot be served makes none.
+            var modules = RDWebProgramModules.Of(program);
+            var services = RDWebServiceReader.Distinct(modules.Select(module => RDWebServiceReader.Read(module.Parse, module.Name, module.Kind))
+                .OfType<RDWebService>());
+            Dictionary<RDWebEndpoint, RDWebDispatch>? dispatches = null;
+            if (RDWebDispatchPlanner.Applies(modules, services, endpoints))
+            {
+                var configuration = await RDWebStartup.RunAsync(program, modules, ConfigurationOf(app.Configuration), cancellationToken);
+                var planner = RDWebDispatchPlanner.Create(modules, configuration, services);
+                dispatches = new Dictionary<RDWebEndpoint, RDWebDispatch>(ReferenceEqualityComparer.Instance);
+                foreach (var endpoint in endpoints)
+                {
+                    dispatches[endpoint] = planner.PlanOf(endpoint);
+                }
+            }
+
             pool = await RDWebMachinePool.StartAsync(program, app.Configuration.GetSection(PoolSection).Get<RDWebMachinePoolOptions>() ?? new(),
                 cancellationToken);
             var kept = new RDWebKeptMachines(program, app.Configuration.GetSection(KeptMachinesSection).Get<RDWebKeptMachinesOptions>() ?? new());
-            app.MapRDWebEndpoints(endpoints, pool, kept);
+            app.MapRDWebEndpoints(endpoints, pool, kept, dispatches);
             return new RDWebHostApplication(app, program, pool, kept, endpoints);
         }
         catch
@@ -107,6 +130,21 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             await app.DisposeAsync();
             throw;
         }
+    }
+
+    // the host's configuration as Program.Run's builder is given it: each key that has a value, with its value, as a string.
+    private static JsonObject ConfigurationOf(IConfiguration configuration)
+    {
+        var values = new JsonObject();
+        foreach (var (key, value) in configuration.AsEnumerable())
+        {
+            if (value is not null)
+            {
+                values[key] = value;
+            }
+        }
+
+        return values;
     }
 
     /// <summary>

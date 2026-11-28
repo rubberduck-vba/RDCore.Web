@@ -5,7 +5,6 @@ using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Workspace;
 using System.Collections.Immutable;
-using System.Globalization;
 
 namespace RDCore.Web.Endpoints;
 
@@ -26,23 +25,18 @@ public static class RDWebEndpointReader
     /// <param name="moduleName">The module's name.</param>
     /// <returns>
     /// One endpoint for each HTTP method annotation of each public procedure, in the order they are written; none for a module that is not a controller. A
-    /// <c>Private</c> or <c>Friend</c> procedure serves no endpoint.
+    /// <c>Private</c> or <c>Friend</c> procedure serves no endpoint. A parameter declared <c>As RequestContext</c> is the library's
+    /// (<see cref="RDWebEndpoint.ContextParameters"/>).
     /// </returns>
     /// <exception cref="RDWebEndpointException">
-    /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>), or the module is a class with a default
-    /// instance (<c>Attribute VB_PredeclaredId = True</c>, <strong>MS-VBAL §5.2.4.1.2</strong>) that serves an endpoint: a default instance never handles a
-    /// request.
+    /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
-    public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName)
-    {
-        var actions = Actions(parse, moduleName).ToImmutableArray();
-        if (actions.Length > 0 && parse.SyntaxTree!.IsPredeclared())
-        {
-            throw new RDWebEndpointException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Endpoint_PredeclaredController, moduleName));
-        }
+    public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null);
 
-        return [.. actions.SelectMany(action => action.Annotations.Select(action.EndpointOf))];
-    }
+    // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext is the library's when the program has no
+    // module of that name.
+    private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule)
+        => [.. Actions(parse, moduleName, isProgramModule).SelectMany(action => action.Annotations.Select(action.EndpointOf))];
 
     /// <summary>
     /// The endpoints every module of a program declares: the modules of its documents (<see cref="IComposedProgram.Documents"/>), each file's own module
@@ -56,13 +50,15 @@ public static class RDWebEndpointReader
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
+        var names = program.Documents.SelectMany(document => document.ModuleUris.Select(document.NameOf)).OfType<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return [.. program.Documents.SelectMany(document => document.ModuleUris.SelectMany(module
-            => document.ParseOf(module) is { } parse && document.NameOf(module) is { } name ? Read(parse, name) : []))];
+            => document.ParseOf(module) is { } parse && document.NameOf(module) is { } name ? Read(parse, name, names.Contains) : []))];
     }
 
     // each public procedure of a controller module that an HTTP method annotation serves, in the order they are written; none for a module that is not a
     // controller. What the host serves and what the diagnostics say of an action are both read here.
-    internal static IEnumerable<RDWebAction> Actions(ModuleParseResult parse, string moduleName)
+    internal static IEnumerable<RDWebAction> Actions(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule = null)
     {
         if (parse.SyntaxTree is not { } module
             || parse.GetModuleAnnotations().FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.Controller)) is not { } controller)
@@ -84,7 +80,7 @@ public static class RDWebEndpointReader
             {
                 var body = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.FromBody))?.GetStringArgument();
                 var makesMachine = annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.NewMachine));
-                yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine);
+                yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule);
             }
         }
     }

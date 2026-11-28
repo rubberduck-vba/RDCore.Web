@@ -17,7 +17,15 @@ internal static class RDWebResources
     public static string KeptMachines_InvalidLimit => Get(nameof(KeptMachines_InvalidLimit));
     public static string Endpoint_KeptMachineKeyIsNoRouteParameter => Get(nameof(Endpoint_KeptMachineKeyIsNoRouteParameter));
     public static string Endpoint_NewMachineIsNotKept => Get(nameof(Endpoint_NewMachineIsNotKept));
-    public static string Endpoint_PredeclaredController => Get(nameof(Endpoint_PredeclaredController));
+    public static string Startup_RunFailed => Get(nameof(Startup_RunFailed));
+    public static string Startup_RecordedUnreadable => Get(nameof(Startup_RecordedUnreadable));
+    public static string Startup_AuthenticationNotServed => Get(nameof(Startup_AuthenticationNotServed));
+    public static string Startup_NoFunction => Get(nameof(Startup_NoFunction));
+    public static string Startup_NonObjectParameter => Get(nameof(Startup_NonObjectParameter));
+    public static string Startup_NoService => Get(nameof(Startup_NoService));
+    public static string Startup_ServiceCycle => Get(nameof(Startup_ServiceCycle));
+    public static string Startup_SingletonTakesShorterLived => Get(nameof(Startup_SingletonTakesShorterLived));
+    public static string Problem_ResponseUnreadable => Get(nameof(Problem_ResponseUnreadable));
     public static string Hosting_NoKeptMachines => Get(nameof(Hosting_NoKeptMachines));
     public static string Problem_NoMachine => Get(nameof(Problem_NoMachine));
     public static string Problem_MachineAlreadyMade => Get(nameof(Problem_MachineAlreadyMade));

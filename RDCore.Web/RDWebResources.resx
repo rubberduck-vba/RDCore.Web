@@ -81,8 +81,32 @@
   <data name="Endpoint_NewMachineIsNotKept" xml:space="preserve">
     <value>{0}.{1} makes a machine with &apos;@NewMachine, and its controller has no &apos;@KeptMachine.</value>
   </data>
-  <data name="Endpoint_PredeclaredController" xml:space="preserve">
-    <value>The controller {0} has a default instance (Attribute VB_PredeclaredId = True), and a default instance never handles a request. A predeclared controller needs a factory that makes the instance that does, and RDCore.Web makes no controller through a factory. Set VB_PredeclaredId to False.</value>
+  <data name="Startup_RunFailed" xml:space="preserve">
+    <value>Program.Run did not run to its end ({0}, error {1}): {2}. The host does not start.</value>
+  </data>
+  <data name="Startup_RecordedUnreadable" xml:space="preserve">
+    <value>What Program.Run recorded cannot be read: RDWeb.Startup.Recorded did not return the configuration of a WebApplicationBuilder.</value>
+  </data>
+  <data name="Startup_AuthenticationNotServed" xml:space="preserve">
+    <value>{0} asks for authentication or authorization, which RDCore.Web does not serve yet. The host serves nothing, so that nothing it protects is served to anyone.</value>
+  </data>
+  <data name="Startup_NoFunction" xml:space="preserve">
+    <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration or a filter names a public Function of a standard module.</value>
+  </data>
+  <data name="Startup_NonObjectParameter" xml:space="preserve">
+    <value>The parameter &apos;{0}&apos; of {1} is not of an object type: it is given a service, and a service is an object. Declare it as the service&apos;s class or interface.</value>
+  </data>
+  <data name="Startup_NoService" xml:space="preserve">
+    <value>No service is named {0}, which the parameter &apos;{1}&apos; of {2} is declared as: register it in Program.Run, or declare it with &apos;@Service on its class.</value>
+  </data>
+  <data name="Startup_ServiceCycle" xml:space="preserve">
+    <value>The services need each other, so none of them can be made first: {0}.</value>
+  </data>
+  <data name="Startup_SingletonTakesShorterLived" xml:space="preserve">
+    <value>The singleton {0} is given {1}, which lives for a request or less: a singleton outlives requests, and is given only singletons.</value>
+  </data>
+  <data name="Problem_ResponseUnreadable" xml:space="preserve">
+    <value>The response of {0}.{1} cannot be read: RDWeb.Requests.ResponseOf did not return one.</value>
   </data>
   <data name="Hosting_NoKeptMachines" xml:space="preserve">
     <value>The endpoint {0} {1} of {2}.{3} keeps a machine for each key, and no registry of kept machines was given.</value>

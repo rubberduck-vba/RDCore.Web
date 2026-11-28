@@ -63,6 +63,12 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// </exception>
     public static IEndpointConventionBuilder MapRDWebEndpoints(this IEndpointRouteBuilder routes, IEnumerable<RDWebEndpoint> endpoints,
         RDWebMachinePool pool, RDWebKeptMachines? keptMachines)
+        => routes.MapRDWebEndpoints(endpoints, pool, keptMachines, dispatches: null);
+
+    // the endpoints, each served with the run RDWeb's dispatch planned for it when the program is served with it (RDWebDispatchPlanner.Applies): the
+    // host plans them all before it starts the pool.
+    internal static IEndpointConventionBuilder MapRDWebEndpoints(this IEndpointRouteBuilder routes, IEnumerable<RDWebEndpoint> endpoints,
+        RDWebMachinePool pool, RDWebKeptMachines? keptMachines, IReadOnlyDictionary<RDWebEndpoint, RDWebDispatch>? dispatches)
     {
         var all = endpoints.ToArray();
         if (keptMachines is null && all.FirstOrDefault(endpoint => endpoint.KeptMachineKey is not null) is { } kept)
@@ -74,7 +80,8 @@ public static class RDWebEndpointRouteBuilderExtensions
         var group = routes.MapGroup(string.Empty);
         foreach (var endpoint in all)
         {
-            group.MapMethods(endpoint.Route, [endpoint.HttpMethod], context => RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines))
+            var dispatch = dispatches?[endpoint];
+            group.MapMethods(endpoint.Route, [endpoint.HttpMethod], context => RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines, dispatch))
                 .WithDisplayName($"{endpoint.HttpMethod} {endpoint.Route} ({endpoint.ModuleName}.{endpoint.ProcedureName})");
         }
 

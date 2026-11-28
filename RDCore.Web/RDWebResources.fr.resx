@@ -81,8 +81,32 @@
   <data name="Endpoint_NewMachineIsNotKept" xml:space="preserve">
     <value>{0}.{1} crée une machine avec &apos;@NewMachine, et son contrôleur n&apos;a pas de &apos;@KeptMachine.</value>
   </data>
-  <data name="Endpoint_PredeclaredController" xml:space="preserve">
-    <value>Le contrôleur {0} a une instance par défaut (Attribute VB_PredeclaredId = True), et une instance par défaut ne traite jamais une requête. Un contrôleur prédéclaré a besoin d&apos;une fabrique qui crée l&apos;instance qui la traite, et RDCore.Web ne crée aucun contrôleur au moyen d&apos;une fabrique. Mettez VB_PredeclaredId à False.</value>
+  <data name="Startup_RunFailed" xml:space="preserve">
+    <value>Program.Run ne s&apos;est pas exécuté jusqu&apos;au bout ({0}, erreur {1}) : {2}. L&apos;hôte ne démarre pas.</value>
+  </data>
+  <data name="Startup_RecordedUnreadable" xml:space="preserve">
+    <value>Ce que Program.Run a enregistré ne peut être lu : RDWeb.Startup.Recorded n&apos;a pas retourné la configuration d&apos;un WebApplicationBuilder.</value>
+  </data>
+  <data name="Startup_AuthenticationNotServed" xml:space="preserve">
+    <value>{0} demande l&apos;authentification ou l&apos;autorisation, que RDCore.Web ne sert pas encore. L&apos;hôte ne sert rien, pour que rien de ce qu&apos;il protège ne soit servi à quiconque.</value>
+  </data>
+  <data name="Startup_NoFunction" xml:space="preserve">
+    <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement ou un filtre nomme une Function publique d&apos;un module standard.</value>
+  </data>
+  <data name="Startup_NonObjectParameter" xml:space="preserve">
+    <value>Le paramètre « {0} » de {1} n&apos;est pas d&apos;un type objet : il reçoit un service, et un service est un objet. Déclarez-le comme la classe ou l&apos;interface du service.</value>
+  </data>
+  <data name="Startup_NoService" xml:space="preserve">
+    <value>Aucun service ne se nomme {0}, le type déclaré du paramètre « {1} » de {2} : enregistrez-le dans Program.Run, ou déclarez-le avec &apos;@Service sur sa classe.</value>
+  </data>
+  <data name="Startup_ServiceCycle" xml:space="preserve">
+    <value>Les services ont besoin les uns des autres, alors aucun ne peut être créé en premier : {0}.</value>
+  </data>
+  <data name="Startup_SingletonTakesShorterLived" xml:space="preserve">
+    <value>Le singleton {0} reçoit {1}, qui vit le temps d&apos;une requête ou moins : un singleton survit aux requêtes, et ne reçoit que des singletons.</value>
+  </data>
+  <data name="Problem_ResponseUnreadable" xml:space="preserve">
+    <value>La réponse de {0}.{1} ne peut être lue : RDWeb.Requests.ResponseOf n&apos;en a pas retourné une.</value>
   </data>
   <data name="Hosting_NoKeptMachines" xml:space="preserve">
     <value>Le point de terminaison {0} {1} de {2}.{3} garde une machine par clé, et aucun registre de machines gardées n&apos;a été donné.</value>
