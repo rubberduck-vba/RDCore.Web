@@ -8,44 +8,10 @@
 
 ## Overview
 
-This repository is for **RDCore.Web**, the web framework of [RDCore](https://github.com/rubberduck-vba/RDCore). RDCore.Web serves the class modules of an RD-VBA project through ASP.NET Core. Rubberduck annotations such as `'@Controller`, `'@HttpGet` and `'@HttpPost` describe the endpoints, and the frontend can be any Node.js app.
-
-The RD-VBA language model comes from the [RDCore.SDK](https://github.com/rubberduck-vba/RDCore.SDK) package. The documentation is on the [RDCore.Web site](https://rubberduck-vba.github.io/RDCore.Web/).
+This repository is for **RDCore.Web**, the web framework of [RDCore](https://github.com/rubberduck-vba/RDCore). RDCore.Web serves the modules of an RD-VBA project through ASP.NET Core: Rubberduck annotations such as `'@Controller`, `'@HttpGet` and `'@HttpPost` describe the endpoints, and the frontend can be any Node.js app. It builds on the [RDCore.SDK](https://github.com/rubberduck-vba/RDCore.SDK) package.
 
 [![Build and Test](https://github.com/rubberduck-vba/RDCore.Web/actions/workflows/build.yml/badge.svg)](https://github.com/rubberduck-vba/RDCore.Web/actions/workflows/build.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/rubberduck-vba/RDCore.Web/badges/coverage.json)](https://github.com/rubberduck-vba/RDCore.Web/actions/workflows/build.yml)
-
-### Status
-
-RDCore.Web maps the endpoints of an application and serves them through ASP.NET Core. It reads the endpoints from the annotations in a module's source, and its host runs the program that `rdc compose` composes from a project: each machine is an RDCore runtime session of that program.
-
-| Part | Status |
-|---|---|
-| Endpoints from the `'@Controller` annotation and those of the HTTP methods, `'@HttpGet`, `'@HttpPost`, `'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead` and `'@HttpOptions`: the HTTP method, the route under the controller's, and a check that each route parameter names a parameter of the procedure | Works, from each annotation's name and argument. |
-| The machine pool: each request runs alone on one machine, and a request that finds no idle machine waits for one without holding a thread | Works. The pool grows from its minimum to its maximum, resets each machine after each request, and recycles a machine after a set number of requests or one that did not end. A request past its deadline is canceled, and a machine that does not stop is replaced. A pool of one machine serves its requests one at a time. |
-| Binding: a route value or a query string value into the procedure's parameter of that name, as a string; the JSON body of a `POST`, a `PUT` or a `PATCH` into the parameter `'@FromBody` names, else the first parameter its route does not bind, and of a `DELETE` into the parameter `'@FromBody` names only | Works. |
-| Diagnostics of the body binding: [RDW00001](docs/diagnostics/rdw00001.md) where no `'@FromBody` names the body's parameter, with a quick fix that adds it, and [RDW00002](docs/diagnostics/rdw00002.md) at each further parameter of an action that takes a body, that its route does not bind | Works, in an RDCore platform that loads the RDWeb extension. |
-| A diagnostic of the objects of a class that an action takes or returns: [RDW00003](docs/diagnostics/rdw00003.md) at the body's parameter or the action's name, naming each member that does not come back as it went out through JSON | Works, in an RDCore platform that loads the RDWeb extension. |
-| Responses: the procedure's value as JSON (`200`), no value (`204`), a run-time error as `500` with a problem details body (RFC 9457) that holds the error's number and code, and the [results](https://rubberduck-vba.github.io/RDCore.Web/specs/rdweb.5.0.responses.html#54-results) of `RDWeb.Results`, such as `Status(404, "No order 7.")`, with [RDW00007](docs/diagnostics/rdw00007.md) at a literal code that is not an HTTP status code | Works. A project references the `RDWeb` library, and so `RDWeb.Results`, when it is in RDCore.Web's library workspace (`library/.rdworkspace`). |
-| The host: the program of a composition (`--RDWeb:Composition`), its endpoints served by a pool and by kept machines, the files of its web root, and the external host of its own machines | Works. The procedure of a class module runs, for each request, on a new instance of the class, or on the object its factory returns when the class has a default instance. |
-| The [OpenAPI document](https://rubberduck-vba.github.io/RDCore.Web/specs/rdweb.9.0.openapi.html) of the endpoints, at `/openapi/v1.json`: an operation for each endpoint, with the JSON Schemas of its parameters, its body and its value, and its Swagger UI page at `/swagger` | Works. Served by default in the Development environment, in which `dotnet run` starts the host; `--RDWeb:OpenApi true` or `false` decides it in any other. |
-
-The annotations of a controller module:
-
-```vb
-'@Controller("api")
-Option Explicit
-
-'@HttpGet("hello/{name}")
-Public Function Hello(ByVal name As Variant) As Variant
-    Dim greeting As Object
-    Set greeting = CreateObject("Scripting.Dictionary")
-    greeting.Add "greeting", "Hello, " & name & "!"
-    Set Hello = greeting
-End Function
-```
-
-`Hello` is the endpoint `GET /api/hello/{name}`, and its route binds `name`. The host serves it from the composition of its project ([Hosting](https://rubberduck-vba.github.io/RDCore.Web/specs/rdweb.7.0.hosting.html#72-the-rdcoreweb-host)).
 
 ## Installation
 
@@ -54,14 +20,6 @@ The latest release is [v0.1.0-alpha](https://github.com/rubberduck-vba/RDCore.We
 ```
 ./PublishExtension.ps1 -PlatformRoot <platform folder>
 ```
-
-## The solution
-
-| Project | What it is |
-|---|---|
-| `RDCore.Web` | The framework library, and the repository's NuGet package. It builds on RDCore.SDK and ASP.NET Core. |
-| `RDCore.Web.Host` | The ASP.NET Core host that serves an application. Started by an RDCore platform, it is the RDWeb extension, which reports the `RDW` diagnostics; `PublishExtension.ps1` publishes it into a platform's `Extensions/RDCore.Web/` folder. |
-| `RDCore.Web.Tests` | The tests (MSTest). |
 
 ## Building from source
 
@@ -72,15 +30,21 @@ dotnet build RDCore.Web.slnx
 dotnet test RDCore.Web.slnx
 ```
 
+| Project | What it is |
+|---|---|
+| `RDCore.Web` | The framework library, and the repository's package. It builds on RDCore.SDK and ASP.NET Core. |
+| `RDCore.Web.Host` | The ASP.NET Core host that serves an application. Started by an RDCore platform, it is the RDWeb extension, which reports the `RDW` diagnostics; `PublishExtension.ps1` publishes it into a platform's `Extensions/RDCore.Web/` folder. |
+| `RDCore.Web.Tests` | The tests (MSTest). |
+
 The RDCore.SDK package comes from nuget.org, at the version that `Directory.Build.props` sets (`RDCoreSdkVersion`). A build on a package that is not published passes its version and its feed, as `-p:RDCoreSdkVersion` and `-p:RestoreConfigFile`.
 
 ## Documentation
 
 - [Overview](https://rubberduck-vba.github.io/RDCore.Web/overview.html)
-- [Getting started](https://rubberduck-vba.github.io/RDCore.Web/getting-started.html)
+- [Getting Started](https://rubberduck-vba.github.io/RDCore.Web/getting-started.html)
 - [Reference](https://rubberduck-vba.github.io/RDCore.Web/specs/rdweb.html)
-- [Diagnostics](https://rubberduck-vba.github.io/RDCore.Web/diagnostics/)
-- [API](https://rubberduck-vba.github.io/RDCore.Web/api/)
+- [Diagnostics](https://rubberduck-vba.github.io/RDCore.Web/diagnostics/rdw00001.html)
+- [API](https://rubberduck-vba.github.io/RDCore.Web/api/RDCore.Web.Endpoints.html)
 
 ## See also
 

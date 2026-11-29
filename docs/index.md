@@ -12,8 +12,8 @@
 ---
 ## What it is
 
-**RDCore.Web** is the web framework of [RDCore](https://rubberduck-vba.github.io/RDCore/). It serves the procedures of an RD-VBA project's class
-modules as HTTP endpoints, through ASP.NET Core. Rubberduck comment annotations declare them: `'@Controller` on the module, `'@HttpGet` and `'@HttpPost` on
+**RDCore.Web** is the web framework of [RDCore](https://rubberduck-vba.github.io/RDCore/). It serves the procedures of an RD-VBA project's modules
+as HTTP endpoints, through ASP.NET Core. Rubberduck comment annotations declare them: `'@Controller` on the module, `'@HttpGet` and `'@HttpPost` on
 its procedures. A procedure's arguments and value pass as JSON, so the frontend can be any app that sends HTTP requests, such as a Node.js or React app.
 
 ```vb
@@ -29,20 +29,22 @@ Public Function Hello(ByVal name As Variant) As Variant
 End Function
 ```
 
-`Hello` is the endpoint `GET /api/hello/{name}`. The annotations are comments to VBA, so the module is still a VBA class module.
+`Hello` is the endpoint `GET /api/hello/{name}`. The annotations are comments to VBA, so the module compiles in VBA as it is.
 
 ---
 ## What works
 
 |Part|Status|
 |---|---|
-|Endpoints from `'@Controller`, `'@HttpGet` and `'@HttpPost`: the HTTP method, and the route under the controller's|Works: read from a module's parse.|
-|Binding: route values and query string values into the parameters of their names, and a `POST` body into the parameter `'@FromBody` names|Works.|
-|Diagnostics: a `POST` that names no body parameter, and each further parameter that neither its route nor its body binds|Works in an RDCore platform that loads the RDWeb extension, with a quick fix that adds `'@FromBody`.|
-|Responses: the procedure's value as JSON, no value, a run-time error as a problem details body|Works.|
-|A pool of machines, each running one request at a time|Works.|
+|Endpoints from `'@Controller` and the HTTP method annotations: `'@HttpGet`, `'@HttpPost`, `'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead` and `'@HttpOptions`, each with the route under the controller's|Works: read from a module's parse.|
+|Binding: route values and query string values into the parameters of their names; the JSON body of a `POST`, a `PUT` or a `PATCH` into the parameter `'@FromBody` names, else the first one its route does not bind, and of a `DELETE` into the parameter `'@FromBody` names only|Works.|
+|Responses: the procedure's value as JSON (`200`), no value (`204`), a run-time error as `500` with problem details, and the [results](specs/rdweb.5.0.responses.md#54-results) of `RDWeb.Results`, such as `Status(404, "No order 7.")`|Works.|
+|A pool of machines, each running one request at a time: it grows to its maximum, resets each machine after each request, and recycles a machine after a set number of requests|Works.|
 |Kept machines: a machine for each key of a controller with `'@KeptMachine`, made by `'@NewMachine` and never reset between its requests|Works.|
+|Services and startup: `Program.Run`, `'@Service` classes, the factories of controllers with a default instance, and filters|Works.|
 |JSON values: objects of the workspace's classes, typed arrays and `Collection`, and the `RDJson` library for VBA code|Works, in an endpoint's arguments and value, and in VBA code.|
+|The [OpenAPI document](specs/rdweb.9.0.openapi.md) at `/openapi/v1.json`, and its Swagger UI page at `/swagger`|Works, by default in the Development environment.|
+|The [diagnostics](diagnostics/rdw00001.md) `RDW00001` to `RDW00007`, each with its page|Works in an RDCore platform that loads the RDWeb extension.|
 |The host: the program of a composition (`--RDWeb:Composition`), its endpoints, the files of its web root, and the external host of its own machines|Works.|
 
 ---
@@ -52,9 +54,10 @@ End Function
 |---|---|
 |[Overview](overview.md)|See how an annotated class module becomes endpoints, and how RDCore.Web relates to ASP.NET Core and to an Excel or Access project.|
 |[Getting Started](getting-started.md)|Build and run the host, write a controller module and call it.|
-|[RDCore.Web Reference](specs/rdweb.md)|Look up each part's syntax and rules (English only).|
-|[API reference](xref:RDCore.Web.Endpoints)|Look up the .NET types that implement them (English only).|
-|[RDCore.Web repository](https://github.com/rubberduck-vba/RDCore.Web)|Read the source, its status and how to build it.|
+|[Reference](specs/rdweb.md)|Look up each part's syntax and rules (English only).|
+|[Diagnostics](diagnostics/rdw00001.md)|Look up each `RDW` diagnostic.|
+|[API](xref:RDCore.Web.Endpoints)|Look up the .NET types that implement them (English only).|
+|[RDCore.Web repository](https://github.com/rubberduck-vba/RDCore.Web)|Read the source and how to build it.|
 
 ---
 [ACCUEIL](index.fr.md) • HOME | [APERÇU](overview.fr.md) • [OVERVIEW](overview.md) | [DÉMARRER](getting-started.fr.md) • [GET STARTED](getting-started.md) | [RDCore](https://rubberduck-vba.github.io/RDCore/) | [SDK](https://rubberduck-vba.github.io/RDCore.SDK/api/RDCore.SDK.html) | 🌐 [rubberduckvba.ca](https://rubberduckvba.ca)
