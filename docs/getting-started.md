@@ -138,6 +138,41 @@ serves the document and the page in the Development environment, which its launc
 `--RDWeb:OpenApi true`.
 
 ---
+## 8. Answer with a status
+
+The RDWeb library has the results an action returns instead of a value, such as `RDWeb.Results.Status` ([§5.4](specs/rdweb.5.0.responses.md#54-results)).
+The host ships it as the folder `library/RDWeb`, beside `RDCore.Web.Host` in its build output (`RDCore.Web.Host/bin/Debug/net11.0`) and in a
+published host. A project references it from its workspace:
+
+1. Copy `library/RDWeb` into the folder that holds `Hello`. A workspace lists only the folders directly under its own.
+2. In that folder, save the workspace file, `.rdworkspace`:
+
+   ```json
+   {
+     "Folders": [ "Hello", "RDWeb" ],
+     "Files": []
+   }
+   ```
+
+3. In `Hello/.rdproj`, add the reference to `References`: `{ "Name": "RDWeb", "IsProject": true }`.
+
+Add this function to `Greetings.cls`, then compose the program again and restart the host:
+
+```vb
+'@HttpGet("goodbye/{name}")
+Public Function Goodbye(ByVal name As String) As RDWeb.Result
+    If name = "World" Then
+        Set Goodbye = RDWeb.Results.Status(403, "The world stays.")
+    Else
+        Set Goodbye = RDWeb.Results.Ok("Goodbye, " & name & "!")
+    End If
+End Function
+```
+
+`GET /api/goodbye/World` answers `403 Forbidden`, with problem details whose `detail` is the message, and `GET /api/goodbye/Moon` answers `200 OK`
+with `"Goodbye, Moon!"`. `RDWebOutsideProjectTests` pins a project that references the folder the host ships.
+
+---
 ## Next
 
 - [Overview](overview.md): how the parts fit together, and how they relate to ASP.NET Core.
