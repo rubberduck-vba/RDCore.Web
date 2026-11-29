@@ -49,7 +49,7 @@ End Function
 
 ## Installation
 
-RDCore.Web is in **pre-alpha** development, with no release. `PublishExtension.ps1` builds the host and publishes it into an RDCore platform as the RDWeb extension:
+The latest release is [v0.1.0-alpha](https://github.com/rubberduck-vba/RDCore.Web/releases/tag/v0.1.0-alpha), an alpha prerelease. It attaches no files: RDCore.Web builds from its source at that tag ([Building from source](#building-from-source)). From the repository root, `PublishExtension.ps1` builds the host and publishes it into an RDCore platform as the RDWeb extension:
 
 ```
 ./PublishExtension.ps1 -PlatformRoot <platform folder>
