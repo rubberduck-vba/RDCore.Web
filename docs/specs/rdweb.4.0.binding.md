@@ -52,12 +52,13 @@ binds nothing. A name given more than once binds its values joined by commas: `?
 
 ### Syntax
 
-The body of a `POST` request, of a JSON media type: `application/json`, or a type whose suffix is `+json`.
+The body of a `POST`, `PUT`, `PATCH` or `DELETE` request, of a JSON media type: `application/json`, or a type whose suffix is `+json`.
 
 ### Static Semantics
 
-Only a `POST` endpoint with a body parameter reads a body: the parameter `'@FromBody` names ([§2.4](rdweb.2.0.annotations.md#24-frombody)), else the
-first parameter its route does not bind ([§2.3](rdweb.2.0.annotations.md#23-httppost)).
+Only an endpoint with a body parameter reads a body: the parameter `'@FromBody` names ([§2.4](rdweb.2.0.annotations.md#24-frombody)), else, for a
+`POST`, a `PUT` or a `PATCH`, the first parameter its route does not bind ([§2.3](rdweb.2.0.annotations.md#23-httppost)). A `DELETE` reads a body only
+with `'@FromBody`, and a `GET`, a `HEAD` or an `OPTIONS` never does.
 
 ### Runtime Semantics
 
