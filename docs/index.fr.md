@@ -1,6 +1,11 @@
 # RDCore.Web
 <sup>_This document is available in [English](index.md)_</sup>
 
+![VIVAT CUCUMIS](images/vivat-cucumis-stonecore.png)
+<h6 align='center'>V I V A T ❤️ C U C U M I S ™</h6>
+<p align='center'><small><a href='https://rubberduckvba.ca'>rubberduckvba.ca</a></small></p>
+<hr/>
+
 > [!NOTE]
 > RDCore.Web est en pré-alpha. Il associe et sert des points de terminaison, mais aucune procédure RD-VBA ne s'exécute encore de bout en bout : voir
 > [Ce qui fonctionne](#ce-qui-fonctionne).

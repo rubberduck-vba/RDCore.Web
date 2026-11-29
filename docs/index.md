@@ -1,6 +1,11 @@
 # RDCore.Web
 <sup>_Ce document est disponible en [français](index.fr.md)_</sup>
 
+![VIVAT CUCUMIS](images/vivat-cucumis-stonecore.png)
+<h6 align='center'>V I V A T ❤️ C U C U M I S ™</h6>
+<p align='center'><small><a href='https://rubberduckvba.ca'>rubberduckvba.ca</a></small></p>
+<hr/>
+
 > [!NOTE]
 > RDCore.Web is pre-alpha. It maps and serves endpoints, but no RD-VBA procedure runs end to end yet: see [What works](#what-works).
 
