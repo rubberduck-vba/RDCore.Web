@@ -8,3 +8,5 @@
   href: rdw00005.md
 - name: "RDW00006: Factory parameter not an object"
   href: rdw00006.md
+- name: "RDW00007: Status code out of range"
+  href: rdw00007.md

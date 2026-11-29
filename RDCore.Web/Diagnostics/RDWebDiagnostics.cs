@@ -45,4 +45,10 @@ public static class RDWebDiagnostics
     /// (<see cref="NonObjectFactoryParameterAnalyzer"/>).
     /// </summary>
     public static RDCoreDiagnosticCode NonObjectFactoryParameter { get; } = new(Prefix, 6);
+
+    /// <summary>
+    /// <c>RDW00007</c>: a call of <c>Results.Status</c> gives a code that is not an HTTP status code, from 100 to 599
+    /// (<see cref="StatusCodeOutOfRangeAnalyzer"/>).
+    /// </summary>
+    public static RDCoreDiagnosticCode StatusCodeOutOfRange { get; } = new(Prefix, 7);
 }

@@ -135,6 +135,9 @@
   <data name="NonObjectFactoryParameter_Message" xml:space="preserve">
     <value>The parameter &apos;{0}&apos; of the factory {1} is not of an object type: each parameter of a factory is given a service, and a service is an object. Declare it as the service&apos;s class or interface.</value>
   </data>
+  <data name="StatusCodeOutOfRange_Message" xml:space="preserve">
+    <value>{0} is not an HTTP status code: Results.Status takes a code from {1} to {2}, and raises error 5 for any other.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>

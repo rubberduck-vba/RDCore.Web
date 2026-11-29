@@ -8,7 +8,7 @@ Public Sub RunAll()
     AResult_IsAnsweredAsOne_WithItsBody
     AnyOtherValue_IsAnsweredAsItsBody
     AStatus_HasItsCode_ItsMessageTheDetailOfAnErrorAndTheBodyOfAnyOther
-    AStatusOutsideHttpsCodes_IsError5
+    AStatusOutsideTheHttpCodes_IsError5
     AControllerHasAHook_OnlyWhenItImplementsItsInterface
 End Sub
 
@@ -82,8 +82,8 @@ Private Sub AStatus_HasItsCode_ItsMessageTheDetailOfAnErrorAndTheBodyOfAnyOther(
     Check.IsTrue IsEmpty(response.Item("body")), "no message, no body"
 End Sub
 
-Private Sub AStatusOutsideHttpsCodes_IsError5()
-    Check.Begin "AStatusOutsideHttpsCodes_IsError5"
+Private Sub AStatusOutsideTheHttpCodes_IsError5()
+    Check.Begin "AStatusOutsideTheHttpCodes_IsError5"
     Dim made As RDWeb.Result
     On Error Resume Next
     Set made = RDWeb.Results.Status(99)

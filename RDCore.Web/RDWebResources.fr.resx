@@ -135,6 +135,9 @@
   <data name="NonObjectFactoryParameter_Message" xml:space="preserve">
     <value>Le paramètre &apos;{0}&apos; de la fabrique {1} n&apos;est pas d&apos;un type objet : chaque paramètre d&apos;une fabrique reçoit un service, et un service est un objet. Déclarez-le comme la classe ou l&apos;interface du service.</value>
   </data>
+  <data name="StatusCodeOutOfRange_Message" xml:space="preserve">
+    <value>{0} n&apos;est pas un code d&apos;état HTTP : Results.Status prend un code de {1} à {2}, et lève l&apos;erreur 5 pour tout autre.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
   </data>
