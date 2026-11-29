@@ -17,7 +17,8 @@ namespace RDCore.Web.Diagnostics;
 /// The body's parameter, or the <c>Function</c> of an action, is declared as a class of the workspace: the host states that class and
 /// the classes its members name (<see cref="DeclarationFact.DeclaredClasses"/>). A JSON object of one of them has its <c>Public</c> variables and its
 /// properties that a <c>Get</c> reads without arguments, and its keys give values to its variables and to its properties that a <c>Let</c> or a <c>Set</c>
-/// gives a value without arguments. A member that takes part in either is reported when the object a client sends back is not the one it was sent:
+/// gives a value without arguments (<see cref="ClassMemberFact.IsWrittenToJson"/>, <see cref="ClassMemberFact.IsGivenAValueFromJson"/>). A member
+/// that takes part in either is reported when the object a client sends back is not the one it was sent:
 /// </para>
 /// <list type="bullet">
 /// <item>a <c>Get</c> with no <c>Let</c> or <c>Set</c>: it is written out, and its key is never read back;</item>
@@ -73,15 +74,6 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
         => (position.Line > range.Start.Line || position.Line == range.Start.Line && position.Character >= range.Start.Character)
             && (position.Line < range.End.Line || position.Line == range.End.Line && position.Character <= range.End.Character);
 
-    // the round-trip rule (RDW00003): a member is written when it is a variable, or a property whose Get takes no argument.
-    private static bool IsWritten(ClassMemberFact member)
-        => member.Classification is ExpressionClassification.Variable || member.Accessors.HasFlag(PropertyAccessors.Get) && member.Parameters == 0;
-
-    // the round-trip rule (RDW00003): a member is given a value when it is a variable, or a property whose Let or Set takes no argument besides its value.
-    private static bool IsGivenAValue(ClassMemberFact member)
-        => member.Classification is ExpressionClassification.Variable
-            || (member.Accessors & (PropertyAccessors.Let | PropertyAccessors.Set)) != 0 && member.Parameters == 0;
-
     private static AnalyzerFinding? FindingOf(DeclarationFactDto? declaration, string name, SourceRange range)
     {
         if (declaration?.DeclaredClasses is not { Length: > 0 } classes)
@@ -92,10 +84,10 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
         var parts = new List<string>();
         foreach (var declared in Reached(classes))
         {
-            foreach (var member in declared.Members.Where(member => IsWritten(member) || IsGivenAValue(member)))
+            foreach (var member in declared.Members.Where(member => member.IsWrittenToJson || member.IsGivenAValueFromJson))
             {
                 var qualified = $"{declared.Name}.{member.Name}";
-                if (IsWritten(member) && !IsGivenAValue(member))
+                if (member is { IsWrittenToJson: true, IsGivenAValueFromJson: false })
                 {
                     parts.Add(AnalyzerMessages.Format(RDWebResources.MemberNotRoundTripped_ReadOnly, qualified));
                 }
@@ -122,7 +114,7 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
         while (pending.TryDequeue(out var declared))
         {
             yield return declared;
-            foreach (var member in declared.Members.Where(member => IsWritten(member) || IsGivenAValue(member)))
+            foreach (var member in declared.Members.Where(member => member.IsWrittenToJson || member.IsGivenAValueFromJson))
             {
                 if (member.TypeClass is { } address && seen.Add(address.AbsoluteUri) && byAddress.TryGetValue(address.AbsoluteUri, out var next))
                 {

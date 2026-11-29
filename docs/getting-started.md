@@ -121,6 +121,21 @@ The procedure's arguments and value pass as JSON: the `Dictionary` it returns is
 pool, on a new instance of `Greetings`. `RDWebEndpointsHostingTests.TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse` pins that response.
 
 ---
+## 7. Describe it
+
+The host serves an OpenAPI document of its endpoints:
+
+```powershell
+curl.exe http://localhost:5000/openapi/v1.json
+```
+
+Its operation `Greetings_Hello` is `GET /api/hello/{name}`, with the JSON Schemas of the procedure's parameter and value. A client generator reads it:
+[§9.3 A TypeScript Client](specs/rdweb.9.0.openapi.md#93-a-typescript-client) makes a typed `fetch` client from it.
+`RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas` pins the document.
+
+Open <http://localhost:5000/swagger> in a browser: the page lists the operation, and **Try it out** calls it with the `name` typed there.
+
+---
 ## Next
 
 - [Overview](overview.md): how the parts fit together, and how they relate to ASP.NET Core.

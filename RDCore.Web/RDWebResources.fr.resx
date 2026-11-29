@@ -135,4 +135,28 @@
   <data name="NonObjectFactoryParameter_Message" xml:space="preserve">
     <value>Le paramètre &apos;{0}&apos; de la fabrique {1} n&apos;est pas d&apos;un type objet : chaque paramètre d&apos;une fabrique reçoit un service, et un service est un objet. Déclarez-le comme la classe ou l&apos;interface du service.</value>
   </data>
+  <data name="OpenApi_Value" xml:space="preserve">
+    <value>La valeur que la procédure renvoie.</value>
+  </data>
+  <data name="OpenApi_Completed" xml:space="preserve">
+    <value>La procédure s&apos;est exécutée jusqu&apos;au bout.</value>
+  </data>
+  <data name="OpenApi_Ended" xml:space="preserve">
+    <value>La procédure s&apos;est exécutée jusqu&apos;au bout, ou le programme s&apos;est terminé sur la machine (End), qui n&apos;est plus gardée.</value>
+  </data>
+  <data name="OpenApi_Result" xml:space="preserve">
+    <value>Le statut et le corps du RDWeb.Result que la procédure renvoie.</value>
+  </data>
+  <data name="OpenApi_RuntimeError" xml:space="preserve">
+    <value>Une erreur d&apos;exécution, ou une exécution qui ne s&apos;est pas terminée.</value>
+  </data>
+  <data name="OpenApi_Unavailable" xml:space="preserve">
+    <value>Aucune machine ne peut exécuter la requête pour l&apos;instant.</value>
+  </data>
+  <data name="OpenApi_NoMachine" xml:space="preserve">
+    <value>Aucune machine n&apos;est gardée sous cette clé.</value>
+  </data>
+  <data name="OpenApi_MachineAlreadyMade" xml:space="preserve">
+    <value>Une machine est déjà gardée sous cette clé.</value>
+  </data>
 </root>

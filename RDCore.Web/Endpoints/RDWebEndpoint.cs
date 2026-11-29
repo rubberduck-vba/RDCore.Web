@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing.Patterns;
+using RDCore.SDK.Model.AST;
 using System.Collections.Immutable;
 using System.Globalization;
 
@@ -84,6 +85,24 @@ public sealed record class RDWebEndpoint
     /// Whether the procedure is a <c>Function</c>, whose value is the response's body; a <c>Sub</c>'s request is answered <c>204</c>.
     /// </summary>
     public bool ReturnsValue { get; }
+
+    /// <summary>
+    /// Whether the procedure is a <c>Function</c> declared <c>As RDWeb.Result</c>, whose status and body are the response's when the request is
+    /// dispatched; any other value is a <c>200</c>'s body.
+    /// </summary>
+    public bool ReturnsResult { get; init; }
+
+    /// <summary>
+    /// The procedure's description: the text of its <c>'@Description</c> annotation or of its <c>VB_Description</c> attribute
+    /// (<see cref="DocStrings.GetMemberDescription"/>); <see langword="null"/> for a procedure that has none.
+    /// </summary>
+    public string? Description { get; init; }
+
+    /// <summary>
+    /// The controller module's description: the text of its <c>'@ModuleDescription</c> annotation or of its <c>VB_Description</c> attribute
+    /// (<see cref="DocStrings.GetModuleDescription"/>); <see langword="null"/> for a module that has none.
+    /// </summary>
+    public string? ControllerDescription { get; init; }
 
     /// <summary>
     /// The endpoint a member annotation of a controller module declares.

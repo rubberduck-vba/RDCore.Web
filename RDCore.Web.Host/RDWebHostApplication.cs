@@ -31,6 +31,18 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// </summary>
     public const string KeptMachinesSection = "RDWeb:KeptMachines";
 
+    /// <summary>
+    /// The configuration key that says whether the host serves the OpenAPI document of its endpoints at <see cref="RDWebOpenApi.DocumentPath"/>:
+    /// <see langword="true"/> unless it is <c>false</c> (<c>--RDWeb:OpenApi false</c>).
+    /// </summary>
+    public const string OpenApiKey = "RDWeb:OpenApi";
+
+    /// <summary>
+    /// The path of the page that shows the OpenAPI document and calls each endpoint from it (Swagger UI), served with the document
+    /// (<see cref="OpenApiKey"/>).
+    /// </summary>
+    public const string SwaggerPath = "/swagger";
+
     private readonly IComposedProgram? _program;
     private readonly RDWebMachinePool? _pool;
     private readonly RDWebKeptMachines? _kept;
@@ -113,6 +125,11 @@ public sealed class RDWebHostApplication : IAsyncDisposable
                 cancellationToken);
             var kept = new RDWebKeptMachines(program, app.Configuration.GetSection(KeptMachinesSection).Get<RDWebKeptMachinesOptions>() ?? new());
             app.MapRDWebEndpoints(endpoints, pool, kept, dispatches);
+            if (app.Configuration.GetValue(OpenApiKey, defaultValue: true))
+            {
+                MapOpenApi(app, program, Path.GetFileNameWithoutExtension(composition), endpoints, dispatched: dispatches is not null);
+            }
+
             return new RDWebHostApplication(app, program, pool, kept, endpoints);
         }
         catch
@@ -145,6 +162,34 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         }
 
         return values;
+    }
+
+    // the document is made at its first request, which reads the program's symbols once (IComposedProgram.JsonSchemasAsync), and served from then on. The
+    // Swagger UI page reads it by a path relative to its own, which holds under a path base.
+    private static void MapOpenApi(WebApplication app, IComposedProgram program, string title, ImmutableArray<RDWebEndpoint> endpoints, bool dispatched)
+    {
+        app.UseSwaggerUI(page =>
+        {
+            page.RoutePrefix = SwaggerPath.TrimStart('/');
+            page.DocumentTitle = title;
+            page.SwaggerEndpoint($"..{RDWebOpenApi.DocumentPath}", title);
+        });
+
+        var gate = new object();
+        Task<string>? document = null;
+        app.MapGet(RDWebOpenApi.DocumentPath, async () =>
+        {
+            Task<string> made;
+            lock (gate)
+            {
+                made = document ??= MakeAsync();
+            }
+
+            return Results.Text(await made, "application/json; charset=utf-8");
+        });
+
+        async Task<string> MakeAsync() => RDWebOpenApi.DocumentOf(title, endpoints,
+            await program.JsonSchemasAsync(RDWebOpenApi.SchemaPrefix, CancellationToken.None), dispatched).ToJsonString();
     }
 
     /// <summary>

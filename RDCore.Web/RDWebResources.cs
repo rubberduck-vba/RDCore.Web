@@ -51,4 +51,12 @@ internal static class RDWebResources
     public static string Service_NotItsType => Get(nameof(Service_NotItsType));
     public static string Service_DuplicateName => Get(nameof(Service_DuplicateName));
     public static string NonObjectFactoryParameter_Message => Get(nameof(NonObjectFactoryParameter_Message));
+    public static string OpenApi_Value => Get(nameof(OpenApi_Value));
+    public static string OpenApi_Completed => Get(nameof(OpenApi_Completed));
+    public static string OpenApi_Ended => Get(nameof(OpenApi_Ended));
+    public static string OpenApi_Result => Get(nameof(OpenApi_Result));
+    public static string OpenApi_RuntimeError => Get(nameof(OpenApi_RuntimeError));
+    public static string OpenApi_Unavailable => Get(nameof(OpenApi_Unavailable));
+    public static string OpenApi_NoMachine => Get(nameof(OpenApi_NoMachine));
+    public static string OpenApi_MachineAlreadyMade => Get(nameof(OpenApi_MachineAlreadyMade));
 }

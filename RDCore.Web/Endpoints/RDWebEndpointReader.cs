@@ -72,6 +72,7 @@ public static class RDWebEndpointReader
         var keptMachineKey = parse.GetModuleAnnotations().FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.KeptMachine)) is { } kept
             ? kept.GetStringArgument() ?? string.Empty
             : null;
+        var controllerDescription = parse.GetModuleDescription();
         foreach (var procedure in module.Children.OfType<MemberDeclarationNode>().Where(IsPublicProcedure))
         {
             var annotations = parse.GetAnnotations(procedure);
@@ -80,7 +81,8 @@ public static class RDWebEndpointReader
             {
                 var body = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.FromBody))?.GetStringArgument();
                 var makesMachine = annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.NewMachine));
-                yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule);
+                yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule,
+                    parse.GetMemberDescription(procedure.Name), controllerDescription);
             }
         }
     }

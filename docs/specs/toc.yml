@@ -14,3 +14,5 @@
   href: rdweb.7.0.hosting.md
 - name: "8.0 JSON Values"
   href: rdweb.8.0.json-values.md
+- name: "9.0 OpenAPI"
+  href: rdweb.9.0.openapi.md
