@@ -34,7 +34,7 @@ dotnet test RDCore.Web.slnx
 |---|---|
 | `RDCore.Web` | La bibliothèque du cadriciel, et le paquet du dépôt. Elle s'appuie sur RDCore.SDK et ASP.NET Core. |
 | `RDCore.Web.Host` | L'hôte ASP.NET Core qui sert une application. Lancé par une plateforme RDCore, il est l'extension RDWeb, qui signale les diagnostics `RDW`; `PublishExtension.ps1` le publie dans le dossier `Extensions/RDCore.Web/` d'une plateforme. |
-| `RDCore.Web.Runtime` | La bibliothèque `RDWeb` que les projets RD-VBA référencent par son nom : le fournisseur qui exécute ses appels, que l'hôte donne à ses machines et que l'hôte d'environnement de la plateforme charge à partir du dossier de l'extension. Il ne référence que RDCore.SDK. |
+| `RDCore.Web.Runtime` | La bibliothèque `RDWeb` que les projets RD-VBA référencent par son nom : le fournisseur qui exécute ses appels, que l'hôte donne à ses machines et que l'hôte d'environnement de la plateforme charge à partir du dossier de l'extension. Elle ne référence que RDCore.SDK. |
 | `RDCore.Web.Tests` | Les tests (MSTest). |
 
 Le paquet RDCore.SDK vient de nuget.org, à la version que fixe `Directory.Build.props` (`RDCoreSdkVersion`). Une compilation sur un paquet qui n'est pas publié passe sa version et sa source, avec `-p:RDCoreSdkVersion` et `-p:RestoreConfigFile`.

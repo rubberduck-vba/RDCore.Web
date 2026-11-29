@@ -36,7 +36,7 @@ End Function
 |---|---|
 |Endpoints from `'@Controller` and the HTTP method annotations: `'@HttpGet`, `'@HttpPost`, `'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead` and `'@HttpOptions`, each with the route under the controller's|Works: read from a module's parse.|
 |Binding: route values and query string values into the parameters of their names; the JSON body of a `POST`, a `PUT` or a `PATCH` into the parameter `'@FromBody` names, else the first one its route does not bind, and of a `DELETE` into the parameter `'@FromBody` names only|Works.|
-|Responses: the procedure's value as JSON (`200`), no value (`204`), a run-time error as `500` with problem details, and the [results](specs/rdweb.5.0.responses.md#54-results) of `RDWeb.Results`, such as `Status(404, "No order 7.")`|Works. A project references the `RDWeb` library by name, which the RDCore.Web extension provides once it is published into the platform.|
+|Responses: the procedure's value as JSON (`200`), no value (`204`), a run-time error as `500` with problem details, and the [results](specs/rdweb.5.0.responses.md#54-results) of `RDWeb.Results`, such as `Status(404, "No order 7.")`|Works.|
 |A pool of machines, each running one request at a time: it grows to its maximum, resets each machine after each request, and recycles a machine after a set number of requests|Works.|
 |Kept machines: a machine for each key of a controller with `'@KeptMachine`, made by `'@NewMachine` and never reset between its requests|Works.|
 |Services and startup: `Program.Run`, `'@Service` classes, the factories of controllers with a default instance, and filters|Works.|
