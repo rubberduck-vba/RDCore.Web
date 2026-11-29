@@ -10,7 +10,8 @@ namespace RDCore.Web.Diagnostics;
 
 // the actions of the document's controller modules that take a body, each with the parse of its module and the endpoints it is served on that bind one
 // (RDWebEndpoint.BodyParameter): of the file's own module, and of each of its blocks'. A GET, a HEAD and an OPTIONS bind no body, and are never one; nor
-// is a DELETE with no '@FromBody, or a POST, a PUT or a PATCH whose route binds every parameter. An endpoint the host cannot serve is left out (RDWebEndpointException): what is said of an action is of what is served.
+// is a DELETE with no '@FromBody, or a POST, a PUT or a PATCH whose route binds every parameter. An endpoint the host cannot serve
+// is left out (RDWebEndpointException): what is said of an action is of what is served.
 internal static class BodyBindings
 {
     public static IEnumerable<(ModuleParseResult Parse, RDWebAction Action, ImmutableArray<RDWebEndpoint> Endpoints)> Of(ModuleAnalysisContext context)
