@@ -108,6 +108,8 @@ public sealed class RDWebHostedControllerTests
         CollectionAssert.AreEquivalent(new[] { "get", "head", "options", "delete" }, paths["/api/orders/{id}"]!.AsObject().Select(item => item.Key).ToArray());
         CollectionAssert.AreEquivalent(new[] { "put", "patch" }, paths["/api/orders/{id}/lines/{index}"]!.AsObject().Select(item => item.Key).ToArray());
         CollectionAssert.AreEquivalent(new[] { "post", "delete" }, paths["/api/orders/{id}/lines"]!.AsObject().Select(item => item.Key).ToArray());
+        Assert.IsNotNull(JsonNode.Parse(body)!["components"]!["schemas"]!["OrderLine"], "the class a body is an object of has its schema");
+        StringAssert.Contains(paths["/api/orders/{id}/lines"]!["post"]!["requestBody"]!.ToJsonString(), "#/components/schemas/OrderLine");
         Assert.AreEqual(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "swagger/index.html")).Status);
     }
 
