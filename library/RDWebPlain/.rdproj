@@ -1,0 +1,21 @@
+{
+  "Version": "0.1.0",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebPlain",
+    "Modules": [
+      {
+        "RelativeUri": "StatusController.cls"
+      }
+    ],
+    "References": [
+      {
+        "Name": "RDWeb",
+        "IsProject": true
+      }
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {}
+  }
+}

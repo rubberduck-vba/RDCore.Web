@@ -61,8 +61,8 @@ A `503` has the header `Retry-After: 1`: the client may send the request again a
 
 ### Runtime Semantics
 
-A program served with the RDWeb library's dispatch ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)) answers with a `Result` that an action
-returns: a `Function` declared `As RDWeb.Result` returns one of the standard module `RDWeb.Results`.
+An action answers with the `Result` it returns: a `Function` declared `As RDWeb.Result` returns one of the standard module `RDWeb.Results`. Such
+an action has the program served with the RDWeb library's dispatch ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), which answers it.
 
 |Function|Status|Body|
 |---|---|---|
@@ -111,5 +111,6 @@ End Function
 |A procedure not found, halted, or not implemented answers `500` with problem details|`RDWebEndpointsHostingTests.AProcedureThatDoesNotComplete_AnswersInternalServerError`|
 |A `4xx` or `5xx` status an action returns is its status, with its message as the problem details' `detail`|`RDWebHostedControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`|
 |Any other status an action returns is its status, with its message as the body|`RDWebHostedControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
+|A result is answered with its status in a program with nothing else the dispatch needs|`RDWebPlainControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`, `RDWebPlainControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
 |`Status` raises error 5 for a code outside 100 to 599|`ResultsTests.AStatusOutsideTheHttpCodes_IsError5` (the RDWeb library's tests)|
 |A literal code outside 100 to 599 is `RDW00007`|`StatusCodeOutOfRangeTests.ACodeThatIsNotAnHttpStatusCode_IsReportedAsAnError_AtTheCode`|
