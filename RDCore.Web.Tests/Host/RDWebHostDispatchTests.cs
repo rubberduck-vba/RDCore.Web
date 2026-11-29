@@ -8,6 +8,7 @@ using RDCore.Web.Host;
 using RDCore.Web.Hosting;
 using RDCore.Web.Tests.Hosting;
 using System.Net;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Tests.Host;
@@ -247,6 +248,50 @@ public sealed class RDWebHostDispatchTests
         using var response = await app.Client.PostAsync("api/touch", null, TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    // a controller class whose Act(id, order) serves api/orders/{id} for one verb. A request that can carry a body sends one; the order is that body
+    // where the verb binds it, and is given nothing where it does not.
+    [TestMethod]
+    [DataRow(RDWebAnnotations.HttpGet, "GET", false, false)]
+    [DataRow(RDWebAnnotations.HttpPost, "POST", false, true)]
+    [DataRow(RDWebAnnotations.HttpPut, "PUT", false, true)]
+    [DataRow(RDWebAnnotations.HttpPatch, "PATCH", false, true)]
+    [DataRow(RDWebAnnotations.HttpDelete, "DELETE", false, false)]
+    [DataRow(RDWebAnnotations.HttpDelete, "DELETE", true, true)]
+    [DataRow(RDWebAnnotations.HttpHead, "HEAD", false, false)]
+    [DataRow(RDWebAnnotations.HttpOptions, "OPTIONS", false, false)]
+    public async Task ARequestOfEachVerb_RunsTheControllersActionOfItsAnnotation_WithTheBodyItBinds_AndItsValueIsTheResponse(string annotation,
+        string method, bool fromBody, bool bindsBody)
+    {
+        (string, string[])[] annotations = fromBody ? [(annotation, ["{id}"]), (RDWebAnnotations.FromBody, ["order"])] : [(annotation, ["{id}"])];
+        var program = Program(_ => Body(JsonValue.Create("done")), Recorded(), EntryPoint(),
+            ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders").Function("Create")
+                .Member("Act", MemberKind.Function, annotations, P("id", "Long"), P("order", "Variant")));
+        await using var host = await CreateAsync(program);
+        await using var app = await StartAsync(host);
+        using var message = new HttpRequestMessage(new HttpMethod(method), "api/orders/7");
+        if (method is "POST" or "PUT" or "PATCH" or "DELETE")
+        {
+            message.Content = new StringContent("""{ "item": "duck" }""", Encoding.UTF8, "application/json");
+        }
+
+        using var response = await app.Client.SendAsync(message, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual(method == "HEAD" ? string.Empty : "\"done\"", await response.Content.ReadAsStringAsync(TestContext.CancellationToken),
+            "the action's value is the response's body, which a HEAD leaves out");
+        var run = RequestRun(program);
+        Assert.AreEqual("OrdersController.Act", $"{run.Module}.{run.Procedure}");
+        Assert.AreEqual("7", run.Arguments["id"]?.GetValue<string>());
+        if (bindsBody)
+        {
+            Assert.AreEqual("duck", (string?)run.Arguments["order"]?["item"]);
+        }
+        else
+        {
+            Assert.IsFalse(run.Arguments.ContainsKey("order"), "the verb binds no body here");
+        }
     }
 
     [TestMethod]

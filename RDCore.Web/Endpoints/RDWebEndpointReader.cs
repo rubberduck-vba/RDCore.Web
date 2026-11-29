@@ -11,8 +11,8 @@ namespace RDCore.Web.Endpoints;
 /// <summary>
 /// Reads the endpoints a module declares from its annotations: <c>'@Controller</c> in its declarations section, or above the header of its block
 /// (<c>Module Name</c>, <c>Class Name</c>) for the module of a block of a file, with the <c>'@KeptMachine</c> that names its machines' key, and
-/// <c>'@HttpGet</c> or <c>'@HttpPost</c> immediately above each public <c>Sub</c> or <c>Function</c> that serves one, with the <c>'@FromBody</c> that
-/// names its body parameter and the <c>'@NewMachine</c> that makes its key's machine.
+/// an HTTP method annotation (<see cref="RDWebAnnotations.HttpMethodOf"/>) immediately above each public <c>Sub</c> or <c>Function</c> that serves one,
+/// with the <c>'@FromBody</c> that names its body parameter and the <c>'@NewMachine</c> that makes its key's machine.
 /// </summary>
 public static class RDWebEndpointReader
 {

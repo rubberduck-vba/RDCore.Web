@@ -178,9 +178,10 @@ public sealed record class RDWebEndpoint
         }
 
         var routeParameters = parameters.Where(bound.Contains).ToImmutableArray();
-        var body = method != HttpMethods.Post ? null
-            : bodyParameter is null ? parameters.FirstOrDefault(parameter => !bound.Contains(parameter))
-            : ExplicitBody(bodyParameter);
+        var body = !RDWebAnnotations.BindsBody(method) ? null
+            : bodyParameter is not null ? ExplicitBody(bodyParameter)
+            : RDWebAnnotations.BindsBodyImplicitly(method) ? parameters.FirstOrDefault(parameter => !bound.Contains(parameter))
+            : null;
         return new RDWebEndpoint(method, template, moduleName, procedureName, [.. all], routeParameters, body, keptMachineKey, makesMachine, context,
             returnsValue);
 

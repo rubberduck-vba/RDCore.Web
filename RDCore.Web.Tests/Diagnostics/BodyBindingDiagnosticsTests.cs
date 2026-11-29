@@ -67,11 +67,14 @@ public sealed class BodyBindingDiagnosticsTests
     }
 
     [TestMethod]
-    public void APostWhoseBodyNoFromBodyNames_IsReportedAtTheParameterItBinds_WithAFixThatNamesIt()
+    [DataRow(RDWebAnnotations.HttpPost)]
+    [DataRow(RDWebAnnotations.HttpPut)]
+    [DataRow(RDWebAnnotations.HttpPatch)]
+    public void APostPutOrPatchWhoseBodyNoFromBodyNames_IsReportedAtTheParameterItBinds_WithAFixThatNamesIt(string verb)
     {
-        // 0 '@Controller; 2 '@HttpPost("{id}"); 3-5 Function Place(id, order).
+        // 0 '@Controller; 2 the verb("{id}"); 3-5 Function Place(id, order).
         var parse = Parse([Action("Place", 3, 5, "id", "order")],
-            Annotated(0, RDWebAnnotations.Controller), Annotated(2, RDWebAnnotations.HttpPost, "{id}"));
+            Annotated(0, RDWebAnnotations.Controller), Annotated(2, verb, "{id}"));
 
         var finding = Findings(new ImplicitBodyBindingAnalyzer(), parse).Single();
 
@@ -81,7 +84,18 @@ public sealed class BodyBindingDiagnosticsTests
         var edit = finding.Fixes!.Edits.Single().Edits.Single();
         Assert.AreEqual("'@FromBody(\"order\")\r\n", edit.NewText);
         Assert.AreEqual("3:0-3:0", $"{edit.Range.Start.Line}:{edit.Range.Start.Character}-{edit.Range.End.Line}:{edit.Range.End.Character}",
-            "on a line of its own, above the procedure, under its '@HttpPost");
+            "on a line of its own, above the procedure, under its verb");
+    }
+
+    [TestMethod]
+    public void ADeleteWithNoFromBody_BindsNoBody_AndIsNotReported()
+    {
+        // 0 '@Controller; 2 '@HttpDelete("{id}"); 3-5 Function Remove(id, reason, note).
+        var parse = Parse([Action("Remove", 3, 5, "id", "reason", "note")],
+            Annotated(0, RDWebAnnotations.Controller), Annotated(2, RDWebAnnotations.HttpDelete, "{id}"));
+
+        Assert.IsEmpty(Findings(new ImplicitBodyBindingAnalyzer(), parse));
+        Assert.IsEmpty(Findings(new SeveralBodyParametersAnalyzer(), parse), "its parameters bind from the query string, as a GET's do");
     }
 
     [TestMethod]

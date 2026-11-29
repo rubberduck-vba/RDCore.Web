@@ -29,6 +29,20 @@ public sealed class RDWebEndpointTests
         => Assert.AreEqual("POST", Declare(RDWebAnnotations.HttpPost, null).HttpMethod);
 
     [TestMethod]
+    [DataRow(RDWebAnnotations.HttpPut, "PUT")]
+    [DataRow(RDWebAnnotations.HttpPatch, "PATCH")]
+    [DataRow(RDWebAnnotations.HttpDelete, "DELETE")]
+    [DataRow(RDWebAnnotations.HttpHead, "HEAD")]
+    [DataRow(RDWebAnnotations.HttpOptions, "OPTIONS")]
+    public void EachRestVerbsAnnotation_ServesTheProcedureForItsMethod_OnItsRoute(string annotation, string method)
+    {
+        var endpoint = Declare(annotation, "{id}", parameters: "id");
+
+        Assert.AreEqual(method, endpoint.HttpMethod);
+        Assert.AreEqual("/api/orders/{id}", endpoint.Route);
+    }
+
+    [TestMethod]
     public void AnAnnotationName_IsComparedWithoutRegardToCase()
         => Assert.AreEqual("GET", Declare("httpget", null).HttpMethod);
 
@@ -93,29 +107,47 @@ public sealed class RDWebEndpointTests
         => Assert.IsNull(Declare(RDWebAnnotations.HttpPost, "{id}", parameters: "id").BodyParameter);
 
     [TestMethod]
-    public void AGet_HasNoBodyParameter()
-        => Assert.IsNull(Declare(RDWebAnnotations.HttpGet, "{id}", parameters: ["id", "order"]).BodyParameter);
+    [DataRow(RDWebAnnotations.HttpPut)]
+    [DataRow(RDWebAnnotations.HttpPatch)]
+    public void APutOrPatchBody_BindsTheFirstParameterTheRouteDoesNotBind_AsAPostsDoes(string annotation)
+        => Assert.AreEqual("order", Declare(annotation, "{id}", parameters: ["id", "order", "notify"]).BodyParameter);
+
+    [TestMethod]
+    [DataRow(RDWebAnnotations.HttpGet)]
+    [DataRow(RDWebAnnotations.HttpDelete)]
+    [DataRow(RDWebAnnotations.HttpHead)]
+    [DataRow(RDWebAnnotations.HttpOptions)]
+    public void AGetDeleteHeadOrOptions_WithNoFromBody_HasNoBodyParameter(string annotation)
+        => Assert.IsNull(Declare(annotation, "{id}", parameters: ["id", "order"]).BodyParameter);
 
     private static RDWebEndpoint? DeclareWithBody(string annotation, string bodyParameter)
         => RDWebEndpoint.FromAnnotation("OrdersController", "api/orders", "PostOrder", ["id", "notify", "order"], annotation, "{id}", bodyParameter);
 
     [TestMethod]
-    public void ThePostBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure()
-        => Assert.AreEqual("order", DeclareWithBody(RDWebAnnotations.HttpPost, "ORDER")!.BodyParameter);
+    [DataRow(RDWebAnnotations.HttpPost)]
+    [DataRow(RDWebAnnotations.HttpPut)]
+    [DataRow(RDWebAnnotations.HttpPatch)]
+    [DataRow(RDWebAnnotations.HttpDelete)]
+    public void TheBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure(string annotation)
+        => Assert.AreEqual("order", DeclareWithBody(annotation, "ORDER")!.BodyParameter);
 
     [TestMethod]
-    [DataRow("customer", "is not a parameter")]
-    [DataRow("id", "the route binds it")]
-    public void AFromBodyParameterThePostCannotBind_IsAnEndpointException_NamingIt(string bodyParameter, string why)
+    [DataRow(RDWebAnnotations.HttpPost, "customer", "is not a parameter")]
+    [DataRow(RDWebAnnotations.HttpPost, "id", "the route binds it")]
+    [DataRow(RDWebAnnotations.HttpDelete, "customer", "is not a parameter")]
+    public void AFromBodyParameterTheRequestCannotBind_IsAnEndpointException_NamingIt(string annotation, string bodyParameter, string why)
     {
-        var exception = Assert.ThrowsExactly<RDWebEndpointException>(() => DeclareWithBody(RDWebAnnotations.HttpPost, bodyParameter), why);
+        var exception = Assert.ThrowsExactly<RDWebEndpointException>(() => DeclareWithBody(annotation, bodyParameter), why);
 
         StringAssert.Contains(exception.Message, $"'{bodyParameter}'");
     }
 
     [TestMethod]
-    public void AGet_BindsNoBody_WhateverFromBodyNames()
-        => Assert.IsNull(DeclareWithBody(RDWebAnnotations.HttpGet, "customer")!.BodyParameter);
+    [DataRow(RDWebAnnotations.HttpGet)]
+    [DataRow(RDWebAnnotations.HttpHead)]
+    [DataRow(RDWebAnnotations.HttpOptions)]
+    public void AGetHeadOrOptions_BindsNoBody_WhateverFromBodyNames(string annotation)
+        => Assert.IsNull(DeclareWithBody(annotation, "customer")!.BodyParameter);
 
     private static RDWebEndpoint Kept(string annotation, string route, string key, bool makesMachine, params string[] parameters)
         => RDWebEndpoint.FromAnnotation("GamesController", "api/games", "Play", parameters, annotation, route, keptMachineKey: key,

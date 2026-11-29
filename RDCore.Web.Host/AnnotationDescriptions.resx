@@ -36,6 +36,36 @@
   <data name="HttpPost_Route" xml:space="preserve">
     <value>The endpoint's route, under the controller's.</value>
   </data>
+  <data name="HttpPut" xml:space="preserve">
+    <value>Serves the procedure for the HTTP PUT method: the request's JSON body binds to one of its parameters.</value>
+  </data>
+  <data name="HttpPut_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
+  <data name="HttpPatch" xml:space="preserve">
+    <value>Serves the procedure for the HTTP PATCH method: the request's JSON body binds to one of its parameters.</value>
+  </data>
+  <data name="HttpPatch_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
+  <data name="HttpDelete" xml:space="preserve">
+    <value>Serves the procedure for the HTTP DELETE method: the request's JSON body binds only to the parameter '@FromBody names.</value>
+  </data>
+  <data name="HttpDelete_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
+  <data name="HttpHead" xml:space="preserve">
+    <value>Serves the procedure for the HTTP HEAD method: the response has no body.</value>
+  </data>
+  <data name="HttpHead_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
+  <data name="HttpOptions" xml:space="preserve">
+    <value>Serves the procedure for the HTTP OPTIONS method.</value>
+  </data>
+  <data name="HttpOptions_Route" xml:space="preserve">
+    <value>The endpoint's route, under the controller's.</value>
+  </data>
   <data name="FromBody" xml:space="preserve">
     <value>Names the parameter that the request's JSON body binds to.</value>
   </data>

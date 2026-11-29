@@ -4,13 +4,13 @@ namespace RDCore.Web.Endpoints;
 
 /// <summary>
 /// The comment annotations of RDCore.Web: the endpoints of an RD-VBA module, with <c>'@Controller</c>, <c>'@KeptMachine</c> and
-/// <c>'@ControllerFactory</c> on the module and <c>'@HttpGet</c>, <c>'@HttpPost</c>, <c>'@FromBody</c> and <c>'@NewMachine</c> on its procedures; who may reach
+/// <c>'@ControllerFactory</c> on the module and the HTTP method annotations, <c>'@FromBody</c> and <c>'@NewMachine</c> on its procedures; who may reach
 /// them, with <c>'@Authorize</c> and <c>'@AllowAnonymous</c> on the module or a procedure; and the services of a program, with <c>'@Service</c> on a class.
 /// </summary>
 /// <remarks>
 /// They are RD-VBA comment annotations (<strong>RD-VBAL §3.0.1.1</strong>): to MS-VBA they are comments. <c>'@Controller</c>, <c>'@KeptMachine</c>,
 /// <c>'@ControllerFactory</c> and <c>'@Service</c> are module annotations, written in the module's declarations section; the others are member annotations,
-/// written immediately above the procedure. <c>'@HttpGet</c> and <c>'@HttpPost</c> each take one optional string argument, their route template.
+/// written immediately above the procedure. The HTTP method annotations each take one optional string argument, their route template.
 /// </remarks>
 public static class RDWebAnnotations
 {
@@ -32,9 +32,37 @@ public static class RDWebAnnotations
     public const string HttpPost = "HttpPost";
 
     /// <summary>
+    /// The member annotation that serves a procedure for the HTTP <c>PUT</c> method: <c>'@HttpPut("{id}")</c>. Its body binds as a <c>POST</c>'s does.
+    /// </summary>
+    public const string HttpPut = "HttpPut";
+
+    /// <summary>
+    /// The member annotation that serves a procedure for the HTTP <c>PATCH</c> method: <c>'@HttpPatch("{id}")</c>. Its body binds as a <c>POST</c>'s
+    /// does.
+    /// </summary>
+    public const string HttpPatch = "HttpPatch";
+
+    /// <summary>
+    /// The member annotation that serves a procedure for the HTTP <c>DELETE</c> method: <c>'@HttpDelete("{id}")</c>. Its body binds only to the
+    /// parameter <see cref="FromBody"/> names.
+    /// </summary>
+    public const string HttpDelete = "HttpDelete";
+
+    /// <summary>
+    /// The member annotation that serves a procedure for the HTTP <c>HEAD</c> method: <c>'@HttpHead</c>. The response has no body.
+    /// </summary>
+    public const string HttpHead = "HttpHead";
+
+    /// <summary>
+    /// The member annotation that serves a procedure for the HTTP <c>OPTIONS</c> method: <c>'@HttpOptions</c>.
+    /// </summary>
+    public const string HttpOptions = "HttpOptions";
+
+    /// <summary>
     /// The member annotation that names the parameter the request's JSON body binds to: <c>'@FromBody("order")</c>, written immediately above the
-    /// procedure with its HTTP method annotations. It makes the binding explicit; without it, the body binds to the first parameter the route does not
-    /// bind. It names a parameter because a parameter list holds no comment. A <c>GET</c> has no body, and binds none.
+    /// procedure with its HTTP method annotations. It makes the binding explicit; without it, the body of a <c>POST</c>, a <c>PUT</c> or a <c>PATCH</c>
+    /// binds to the first parameter the route does not bind, and the body of a <c>DELETE</c> to none. It names a parameter because a parameter list holds
+    /// no comment. A <c>GET</c>, a <c>HEAD</c> and an <c>OPTIONS</c> bind no body.
     /// </summary>
     public const string FromBody = "FromBody";
 
@@ -84,9 +112,37 @@ public static class RDWebAnnotations
     /// The HTTP method a member annotation serves its procedure for.
     /// </summary>
     /// <param name="annotationName">The name of the annotation, compared without regard to case, as RD-VBA names are.</param>
-    /// <returns><c>GET</c> for <see cref="HttpGet"/>, <c>POST</c> for <see cref="HttpPost"/>; <see langword="null"/> for any other annotation.</returns>
+    /// <returns>
+    /// <c>GET</c> for <see cref="HttpGet"/>, <c>POST</c> for <see cref="HttpPost"/>, <c>PUT</c> for <see cref="HttpPut"/>, <c>PATCH</c> for
+    /// <see cref="HttpPatch"/>, <c>DELETE</c> for <see cref="HttpDelete"/>, <c>HEAD</c> for <see cref="HttpHead"/> and <c>OPTIONS</c> for
+    /// <see cref="HttpOptions"/>; <see langword="null"/> for any other annotation.
+    /// </returns>
     public static string? HttpMethodOf(string annotationName)
-        => string.Equals(annotationName, HttpGet, StringComparison.OrdinalIgnoreCase) ? HttpMethods.Get
-            : string.Equals(annotationName, HttpPost, StringComparison.OrdinalIgnoreCase) ? HttpMethods.Post
-            : null;
+        => Methods.TryGetValue(annotationName, out var method) ? method : null;
+
+    /// <summary>
+    /// Whether a request of an HTTP method binds its body to the first parameter its route does not bind, when no <see cref="FromBody"/> names one.
+    /// </summary>
+    /// <param name="httpMethod">The HTTP method of an endpoint, as <see cref="HttpMethodOf"/> gives it.</param>
+    /// <returns><see langword="true"/> for <c>POST</c>, <c>PUT</c> and <c>PATCH</c>.</returns>
+    public static bool BindsBodyImplicitly(string httpMethod)
+        => HttpMethods.IsPost(httpMethod) || HttpMethods.IsPut(httpMethod) || HttpMethods.IsPatch(httpMethod);
+
+    /// <summary>
+    /// Whether a request of an HTTP method binds a body at all: to the parameter <see cref="FromBody"/> names, or as <see cref="BindsBodyImplicitly"/> says.
+    /// </summary>
+    /// <param name="httpMethod">The HTTP method of an endpoint, as <see cref="HttpMethodOf"/> gives it.</param>
+    /// <returns><see langword="true"/> for <c>POST</c>, <c>PUT</c>, <c>PATCH</c> and <c>DELETE</c>.</returns>
+    public static bool BindsBody(string httpMethod) => BindsBodyImplicitly(httpMethod) || HttpMethods.IsDelete(httpMethod);
+
+    private static readonly Dictionary<string, string> Methods = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [HttpGet] = HttpMethods.Get,
+        [HttpPost] = HttpMethods.Post,
+        [HttpPut] = HttpMethods.Put,
+        [HttpPatch] = HttpMethods.Patch,
+        [HttpDelete] = HttpMethods.Delete,
+        [HttpHead] = HttpMethods.Head,
+        [HttpOptions] = HttpMethods.Options,
+    };
 }
