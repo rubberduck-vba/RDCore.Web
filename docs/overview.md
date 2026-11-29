@@ -68,6 +68,7 @@ The annotations play the part of ASP.NET Core's controller attributes:
 |A route such as `hello/{name}`|A route template|[Route templates](https://learn.microsoft.com/aspnet/core/fundamentals/routing#route-templates)|
 |Route, query string and body values into parameters|Model binding|[Model binding](https://learn.microsoft.com/aspnet/core/mvc/models/model-binding)|
 |A run-time error as `500`|A problem details response|[Problem details](https://learn.microsoft.com/aspnet/core/fundamentals/error-handling#problem-details)|
+|`RDWeb.Results.Status(404, "No order 7.")` as an action's value|`Results.Problem(detail: "No order 7.", statusCode: 404)`|[`Results.Problem`](https://learn.microsoft.com/dotnet/api/microsoft.aspnetcore.http.results.problem)|
 |The host|An ASP.NET Core application on Kestrel, serving static files|[Kestrel](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel), [Static files](https://learn.microsoft.com/aspnet/core/fundamentals/static-files)|
 
 Route templates follow ASP.NET Core's syntax, since ASP.NET Core parses them. Binding is simpler than model binding: every route and query string value is a

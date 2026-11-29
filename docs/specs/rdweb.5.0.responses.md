@@ -57,6 +57,40 @@ The `title` is in English or French by the application's UI culture, and the `de
 A `503` has the header `Retry-After: 1`: the client may send the request again a second later.
 
 ---
+## 5.4 Results
+
+### Runtime Semantics
+
+A program served with the RDWeb library's dispatch ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)) answers with a `Result` that an action
+returns: a `Function` declared `As RDWeb.Result` returns one of the standard module `RDWeb.Results`.
+
+|Function|Status|Body|
+|---|---|---|
+|`Ok(value)`|`200 OK`|The value, as JSON, or none.|
+|`Created(location, value)`|`201 Created`, with the `Location` header|The value, as JSON, or none.|
+|`NoContent`|`204 No Content`|None.|
+|`BadRequest(detail)`|`400 Bad Request`|Problem details, with the `detail`.|
+|`Forbid`|`403 Forbidden`|Problem details.|
+|`NotFound`|`404 Not Found`|Problem details.|
+|`Redirect(url)`|`302 Found`, with the `Location` header|None.|
+|`Status(code, message)`|The code, from 100 to 599|For a `4xx` or a `5xx`, problem details with the message as the `detail`. For any other code, the message as a JSON string, or none.|
+
+`Status` raises error 5 for a code below 100 or above 599, which answers `500` ([§5.2](#52-run-time-errors)), and
+[RDW00007](../diagnostics/rdw00007.md) reports a literal one. The problem details of a result have the `status` and the `detail`, and ASP.NET Core adds
+its own members, such as `title` and `type`.
+
+```vb
+'@HttpGet("{id}/state")
+Public Function State(ByVal id As Long) As RDWeb.Result
+    If id = 7 Then
+        Set State = RDWeb.Results.Status(404, "No order 7.")
+    Else
+        Set State = RDWeb.Results.Status(202, "Order " & CStr(id) & " is queued.")
+    End If
+End Function
+```
+
+---
 ## Implementation
 
 |Type or member|Role|
@@ -75,3 +109,7 @@ A `503` has the header `Retry-After: 1`: the client may send the request again a
 |A run-time error answers `500` with its number, code and description|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
 |A refused request answers `503`, with when to retry|`RDWebEndpointsHostingTests.ARefusedRequest_AnswersServiceUnavailable_WithWhenToRetry`|
 |A procedure not found, halted, or not implemented answers `500` with problem details|`RDWebEndpointsHostingTests.AProcedureThatDoesNotComplete_AnswersInternalServerError`|
+|A `4xx` or `5xx` status an action returns is its status, with its message as the problem details' `detail`|`RDWebHostedControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`|
+|Any other status an action returns is its status, with its message as the body|`RDWebHostedControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
+|`Status` raises error 5 for a code outside 100 to 599|`ResultsTests.AStatusOutsideTheHttpCodes_IsError5` (the RDWeb library's tests)|
+|A literal code outside 100 to 599 is `RDW00007`|`StatusCodeOutOfRangeTests.ACodeThatIsNotAnHttpStatusCode_IsReportedAsAnError_AtTheCode`|

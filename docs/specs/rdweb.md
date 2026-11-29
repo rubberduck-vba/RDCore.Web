@@ -50,6 +50,7 @@ A section not yet written is listed without a link.
   - [5.1 Returned Values](rdweb.5.0.responses.md#51-returned-values)
   - [5.2 Run-time Errors](rdweb.5.0.responses.md#52-run-time-errors)
   - [5.3 Other Outcomes](rdweb.5.0.responses.md#53-other-outcomes)
+  - [5.4 Results](rdweb.5.0.responses.md#54-results)
 - [6.0 Machines](rdweb.6.0.machines.md)
   - [6.1 The Machine Pool](rdweb.6.0.machines.md#61-the-machine-pool)
   - [6.2 Kept Machines](rdweb.6.0.machines.md#62-kept-machines)
