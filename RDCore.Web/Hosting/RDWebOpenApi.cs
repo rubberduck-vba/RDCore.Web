@@ -202,7 +202,8 @@ public static class RDWebOpenApi
             };
         }
 
-        if (endpoint.HttpMethod == HttpMethods.Post)
+        // the host reads a body only for a body parameter, whatever the method (RDWebRequests).
+        if (endpoint.BodyParameter is not null)
         {
             responses["400"] = ProblemResponse(RDWebResources.Request_BodyIsNotJson);
         }
@@ -213,7 +214,7 @@ public static class RDWebOpenApi
                 endpoint.MakesMachine ? RDWebResources.OpenApi_MachineAlreadyMade : RDWebResources.OpenApi_NoMachine);
         }
 
-        if (endpoint.HttpMethod == HttpMethods.Post)
+        if (endpoint.BodyParameter is not null)
         {
             responses["415"] = ProblemResponse(RDWebResources.Request_BodyMustBeJson);
         }

@@ -16,9 +16,9 @@ turns off both ([§7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)).
 |`info.title`|The composition file's name, without its extension.|
 |`tags`|A tag for each controller module, in the order of its first endpoint, its `description` the module's `'@ModuleDescription`.|
 |`paths`|A path for each route, each route parameter written `{name}`, without its constraint or default ([§3.3](rdweb.3.0.routes.md#33-route-parameters)).|
-|An operation|One for each endpoint, under its HTTP method. Its `operationId` is `Module_Procedure`, followed by `_get` or `_post` when another operation has the name, and it is tagged with its module. Its `description` is the procedure's `'@Description`.|
+|An operation|One for each endpoint, under its HTTP method. Its `operationId` is `Module_Procedure`, followed by `_` and its method in lower case (`_get`, `_put`) when another operation has the name, and it is tagged with its module. Its `description` is the procedure's `'@Description`.|
 |`parameters`|Each route parameter, `in: path`. Each other parameter the request binds, `in: query`, required unless it is `Optional` ([§4.0](rdweb.4.0.binding.md)). A `RequestContext` parameter is not one ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). A kept machine's key that names no parameter is a `string`.|
-|`requestBody`|The body parameter of a `POST`, as `application/json` ([§4.3](rdweb.4.0.binding.md#43-request-body)). It is a query parameter too: a request without a body binds it from the query string, so neither is required.|
+|`requestBody`|The body parameter of a `POST`, a `PUT`, a `PATCH`, or a `DELETE` with `'@FromBody` ([§2.3](rdweb.2.0.annotations.md#other-http-methods)), as `application/json` ([§4.3](rdweb.4.0.binding.md#43-request-body)). It is a query parameter too: a request without a body binds it from the query string, so neither is required.|
 |`components.schemas`|The schemas the operations refer to: one for each class of the workspace they reach, and `RDWeb.Problem`, the problem details of an error.|
 
 ### Responses
@@ -28,7 +28,7 @@ turns off both ([§7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)).
 |`200`|A `Function`: its value, as `application/json` ([§5.1](rdweb.5.0.responses.md#51-returned-values)).|
 |`204`|A `Sub`, and a kept machine's endpoint: a program that ends there ends its machine ([§5.3](rdweb.5.0.responses.md#53-other-outcomes)).|
 |`default`|A `Function` declared `As RDWeb.Result`, when the request is dispatched ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)): the result's own status and body.|
-|`400`, `415`|A `POST`: a body that is not JSON, or one sent as another content type.|
+|`400`, `415`|An endpoint with a body parameter: a body that is not JSON, or one sent as another content type.|
 |`404`|A kept machine's endpoint, for a key with no machine ([§6.2](rdweb.6.0.machines.md#62-kept-machines)).|
 |`409`|A `'@NewMachine` endpoint, for a key that has a machine already.|
 |`500`|Every endpoint: a run-time error, or a run that did not complete ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).|
@@ -113,7 +113,8 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |A `POST`'s body parameter is its request body and a query parameter, required in neither|`RDWebOpenApiTests.APostsBodyParameter_IsItsRequestBody_AndAQueryParameter_RequiredInNeither`|
 |Each parameter, the body and the value have their schemas; an `Optional` parameter is not required|`RDWebOpenApiTests.WithTheProgramsSchemas_EachParameterTheBodyAndTheValueHaveTheirSchemas_AndAnOptionalParameterIsNotRequired`|
 |The components are the schemas the operations refer to|`RDWebOpenApiTests.TheComponents_AreTheSchemasTheOperationsReferTo_NotTheRequestsContexts`|
-|The responses are those the host answers with|`RDWebOpenApiTests.TheResponses_AreThoseTheHostAnswersWith`|
+|The responses are those the host answers with: `400` and `415` for an endpoint with a body parameter|`RDWebOpenApiTests.TheResponses_AreThoseTheHostAnswersWith`|
+|A composed project's document has an operation for each verb of its actions, and its Swagger UI page is served|`RDWebHostedControllerTests.TheOpenApiDocument_HasAnOperationForEachVerbOfTheProject_AndItsSwaggerPageIsServed`|
 |A kept machine's key that names no parameter is a string path parameter|`RDWebOpenApiTests.AKeptMachinesKey_ThatNamesNoParameter_IsAStringPathParameter`|
 |A `Function` declared `As RDWeb.Result` returns a result, unless the program has a module named `Result`|`RDWebEndpointReaderTests.AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheProgramHasAModuleOfThatName`|
 |The host serves the document, with the program's schemas|`RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas`|

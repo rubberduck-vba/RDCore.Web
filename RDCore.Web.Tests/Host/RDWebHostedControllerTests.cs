@@ -80,6 +80,46 @@ public sealed class RDWebHostedControllerTests
         Assert.AreEqual(quantity, (int?)line["Quantity"]);
     }
 
+    // each REST verb's action, given a body wherever the request can carry one: the body is the line where the verb binds it, and binds nothing where it
+    // does not (a DELETE without '@FromBody), so RemoveOrder's reason keeps its default.
+    [TestMethod]
+    [DataRow("PUT", "api/orders/7/lines/2", """{"Item":"duck at 2 on order 7","Quantity":3}""")]
+    [DataRow("PATCH", "api/orders/7/lines/2", """{"Item":"duck patched on order 7","Quantity":5}""")]
+    [DataRow("DELETE", "api/orders/7", "\"removed 7 (none)\"")]
+    [DataRow("DELETE", "api/orders/7?reason=late", "\"removed 7 (late)\"")]
+    [DataRow("DELETE", "api/orders/7/lines", "\"removed duck from order 7\"")]
+    [DataRow("OPTIONS", "api/orders/7", "\"order 70 (short)\"")]
+    public async Task EachVerbsAction_RunsInRDVBA_WithTheBodyItsVerbBinds_AndItsValueIsTheResponse(string method, string path, string expected)
+    {
+        var (status, mediaType, body) = await SendAsync(new HttpMethod(method), path, """{ "Item": "duck", "Quantity": 3 }""");
+
+        Assert.AreEqual(HttpStatusCode.OK, status);
+        Assert.AreEqual("application/json", mediaType);
+        Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(body)), $"{method} {path}: {body}");
+    }
+
+    [TestMethod]
+    public async Task TheOpenApiDocument_HasAnOperationForEachVerbOfTheProject_AndItsSwaggerPageIsServed()
+    {
+        var (status, _, body) = await SendAsync(HttpMethod.Get, "openapi/v1.json");
+
+        Assert.AreEqual(HttpStatusCode.OK, status);
+        var paths = JsonNode.Parse(body)!["paths"]!.AsObject();
+        CollectionAssert.AreEquivalent(new[] { "get", "head", "options", "delete" }, paths["/api/orders/{id}"]!.AsObject().Select(item => item.Key).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "put", "patch" }, paths["/api/orders/{id}/lines/{index}"]!.AsObject().Select(item => item.Key).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "post", "delete" }, paths["/api/orders/{id}/lines"]!.AsObject().Select(item => item.Key).ToArray());
+        Assert.AreEqual(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "swagger/index.html")).Status);
+    }
+
+    [TestMethod]
+    public async Task AHeadOfAnAction_RunsIt_AndAnswersItsStatusWithNoBody()
+    {
+        var (status, _, body) = await SendAsync(HttpMethod.Head, "api/orders/7");
+
+        Assert.AreEqual(HttpStatusCode.OK, status);
+        Assert.AreEqual(string.Empty, body);
+    }
+
     [TestMethod]
     public async Task ARunTimeErrorOfAnAction_IsA500_WithTheErrorsNumberInItsProblemDetails()
     {
