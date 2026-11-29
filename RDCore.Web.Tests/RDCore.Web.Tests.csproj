@@ -12,6 +12,11 @@
     <PackageReference Include="MSTest" Version="4.3.3" />
   </ItemGroup>
 
+  <!-- the compositions `rdc compose` wrote from the RD-VBA projects of library/, which the hosted tests serve: Fixtures/Compose-Fixtures.ps1 rewrites them. -->
+  <ItemGroup>
+    <None Include="Fixtures\**\*.rdcomposition" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\RDCore.Web\RDCore.Web.csproj" />
     <ProjectReference Include="..\RDCore.Web.Host\RDCore.Web.Host.csproj" />
