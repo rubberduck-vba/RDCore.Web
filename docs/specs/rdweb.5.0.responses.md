@@ -59,12 +59,6 @@ A `503` has the header `Retry-After: 1`: the client may send the request again a
 ---
 ## 5.4 Results
 
-### Static Semantics
-
-The results are those of the RDWeb library, which RDCore.Web.Host ships as the folder `library/RDWeb` beside it. A project references the library
-when its workspace lists a copy of that folder, directly under the workspace's own, and its `.rdproj` references `RDWeb` as a project
-(`{ "Name": "RDWeb", "IsProject": true }`). [Getting started](../getting-started.md#8-answer-with-a-status) has the steps.
-
 ### Runtime Semantics
 
 An action answers with the `Result` it returns: a `Function` declared `As RDWeb.Result` returns one of the standard module `RDWeb.Results`. Such
@@ -117,8 +111,6 @@ End Function
 |A procedure not found, halted, or not implemented answers `500` with problem details|`RDWebEndpointsHostingTests.AProcedureThatDoesNotComplete_AnswersInternalServerError`|
 |A `4xx` or `5xx` status an action returns is its status, with its message as the problem details' `detail`|`RDWebHostedControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`|
 |Any other status an action returns is its status, with its message as the body|`RDWebHostedControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
-|The host ships the RDWeb folder, with each module a project outside the repository is composed with|`RDWebOutsideProjectTests.TheHostShipsTheRDWebFolder_WithEachModuleTheOutsideProjectWasComposedWith`|
-|A project outside the repository returns the shipped library's results|`RDWebOutsideProjectTests.AnOutsideProjectsAction_ReturnsAStatusOfTheShippedLibrary`, `RDWebOutsideProjectTests.AnOutsideProjectsAction_ReturnsAnOkOfTheShippedLibrary`|
 |A result is answered with its status in a program with nothing else the dispatch needs|`RDWebPlainControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`, `RDWebPlainControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
 |`Status` raises error 5 for a code outside 100 to 599|`ResultsTests.AStatusOutsideTheHttpCodes_IsError5` (the RDWeb library's tests)|
 |A literal code outside 100 to 599 is `RDW00007`|`StatusCodeOutOfRangeTests.ACodeThatIsNotAnHttpStatusCode_IsReportedAsAnError_AtTheCode`|

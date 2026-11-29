@@ -141,41 +141,6 @@ L'hôte sert le document et la page dans l'environnement Development, que ses pa
 les sert avec `--RDWeb:OpenApi true`.
 
 ---
-## 8. Répondre par un état
-
-La bibliothèque RDWeb a les résultats qu'une action retourne au lieu d'une valeur, comme `RDWeb.Results.Status`
-([§5.4](specs/rdweb.5.0.responses.md#54-results)). L'hôte la livre comme le dossier `library/RDWeb`, à côté de `RDCore.Web.Host` dans sa sortie de
-génération (`RDCore.Web.Host/bin/Debug/net11.0`) et dans un hôte publié. Un projet la référence depuis son espace de travail :
-
-1. Copiez `library/RDWeb` dans le dossier qui contient `Hello`. Un espace de travail ne liste que les dossiers directement sous le sien.
-2. Dans ce dossier, enregistrez le fichier de l'espace de travail, `.rdworkspace` :
-
-   ```json
-   {
-     "Folders": [ "Hello", "RDWeb" ],
-     "Files": []
-   }
-   ```
-
-3. Dans `Hello/.rdproj`, ajoutez la référence à `References` : `{ "Name": "RDWeb", "IsProject": true }`.
-
-Ajoutez cette fonction à `Greetings.cls`, puis composez de nouveau le programme et relancez l'hôte :
-
-```vb
-'@HttpGet("goodbye/{name}")
-Public Function Goodbye(ByVal name As String) As RDWeb.Result
-    If name = "World" Then
-        Set Goodbye = RDWeb.Results.Status(403, "The world stays.")
-    Else
-        Set Goodbye = RDWeb.Results.Ok("Goodbye, " & name & "!")
-    End If
-End Function
-```
-
-`GET /api/goodbye/World` répond `403 Forbidden`, avec des détails du problème dont le `detail` est le message, et `GET /api/goodbye/Moon` répond
-`200 OK` avec `"Goodbye, Moon!"`. `RDWebOutsideProjectTests` fixe un projet qui référence le dossier que livre l'hôte.
-
----
 ## Pour la suite
 
 - [Aperçu](overview.fr.md) : comment s'agencent les parties, et leur lien avec ASP.NET Core.

@@ -372,6 +372,3 @@ MigrationBackup/
 FodyWeavers.xsd
 /RDCore.LanguageServer/Properties/launchSettings.json
 /RDCore.CLI/Properties/launchSettings.json
-
-# the RDWeb folder RDCore.Web.Host ships, copied here by Compose-Fixtures.ps1
-/RDCore.Web.Tests/Fixtures/RDWebOutside/RDWeb/

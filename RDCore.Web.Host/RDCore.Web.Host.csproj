@@ -16,9 +16,4 @@
     <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- the RDWeb library, which a project outside this repository copies into its workspace to reference RDWeb (Results, Requests, Startup). -->
-  <ItemGroup>
-    <Content Include="..\library\RDWeb\**" LinkBase="library\RDWeb" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>
