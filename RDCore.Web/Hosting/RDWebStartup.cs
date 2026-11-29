@@ -1,0 +1,109 @@
+using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Runtime.Hosting;
+using RDCore.Web.Services;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace RDCore.Web.Hosting;
+
+// a service Program.Run registers: its name, its lifetime, and the Module.Function that makes one.
+internal sealed record class RDWebRegistration(string Name, RDWebServiceLifetime Lifetime, string Factory);
+
+// what Program.Run recorded with its builder: services, filters (each a Module.Function), authentication schemes and policies, each in the order it was added.
+internal sealed record class RDWebApplicationConfiguration(
+    ImmutableArray<RDWebRegistration> Services, ImmutableArray<string> Filters, ImmutableArray<string> AuthenticationSchemes, ImmutableArray<string> Policies)
+{
+    // a program without Program.Run: no registration, no filter, no middleware.
+    public static RDWebApplicationConfiguration Empty { get; } = new([], [], [], []);
+}
+
+// the program's entry point, Program.Run, run once at startup on a machine of its own: the RDWeb library makes the builder from the host's configuration,
+// Program.Run records the application's configuration with it, and the library reads it back as JSON.
+internal static class RDWebStartup
+{
+    public const string ProgramModule = "Program";
+
+    public const string RunProcedure = "Run";
+
+    // the RDWeb library's module the host calls at startup, as a call of an invocation names a library's module.
+    public const string StartupModule = "RDWeb.Startup";
+
+    // whether the program has an entry point: a public Sub Run of a standard module named Program.
+    public static bool HasEntryPoint(IEnumerable<RDWebProgramModule> modules) => EntryPointOf(modules) is not null;
+
+    // Program.Run's invocation: the builder is made first, Program.Run is given it as the parameter it declares, and what it recorded is the invocation's
+    // value. A Run that declares no parameter is given none, and records nothing.
+    public static ProgramInvocation Invocation(JsonObject configuration, string? builderParameter)
+        => new(ProgramModule, RunProcedure, ImmutableDictionary<string, JsonNode?>.Empty)
+        {
+            Calls = [new ProgramCall("builder", StartupModule, "CreateBuilder", [new ProgramValueArgument("configuration", configuration)])],
+            ProcedureArguments = builderParameter is null ? [] : [new ProgramCallArgument(builderParameter, "builder")],
+            ResultCalls = [new ProgramCall("recorded", StartupModule, "Recorded", [new ProgramCallArgument("builder", "builder")])],
+        };
+
+    // the entry point, a public Sub Run of the standard module Program; none when the program has none.
+    private static MemberDeclarationNode? EntryPointOf(IEnumerable<RDWebProgramModule> modules)
+        => modules.Where(module => !module.IsClass && string.Equals(module.Name, ProgramModule, StringComparison.OrdinalIgnoreCase))
+            .Select(module => module.PublicSub(RunProcedure)).FirstOrDefault(run => run is not null);
+
+    // runs Program.Run on a machine made for it, which is disposed once it has run; a program without it is configured with nothing.
+    public static async Task<RDWebApplicationConfiguration> RunAsync(IComposedProgram program, IReadOnlyList<RDWebProgramModule> modules,
+        JsonObject configuration, CancellationToken cancellationToken)
+    {
+        if (EntryPointOf(modules) is not { } run)
+        {
+            return RDWebApplicationConfiguration.Empty;
+        }
+
+        var parameter = run.Children.OfType<ParameterDeclarationNode>().FirstOrDefault()?.Name;
+        ProgramInvocationResult result;
+        await using (var machine = await program.CreateMachineAsync(cancellationToken).ConfigureAwait(false))
+        {
+            result = await machine.InvokeAsync(Invocation(configuration, parameter), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (result is not { Outcome: ExecutionOutcome.Completed, HasValue: true })
+        {
+            throw new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_RunFailed, result.Outcome,
+                result.ErrorNumber, result.ErrorMessage));
+        }
+
+        return Read(result.Value);
+    }
+
+    // what RDWeb.Startup.Recorded returned, as its JSON: { services: [{ name, lifetime, factory }], filters: [...], authentication: [{ scheme, name }],
+    // policies: [{ name, ... }] }.
+    public static RDWebApplicationConfiguration Read(JsonNode? recorded)
+    {
+        if (recorded is not JsonObject configured)
+        {
+            throw Unreadable();
+        }
+
+        var services = ImmutableArray.CreateBuilder<RDWebRegistration>();
+        foreach (var entry in ArrayOf(configured, "services"))
+        {
+            var name = StringOf(entry, "name");
+            var lifetime = Enum.TryParse<RDWebServiceLifetime>(StringOf(entry, "lifetime"), ignoreCase: true, out var parsed) ? parsed : throw Unreadable();
+            services.Add(new RDWebRegistration(name, lifetime, StringOf(entry, "factory")));
+        }
+
+        return new RDWebApplicationConfiguration(services.ToImmutable(),
+            [.. ArrayOf(configured, "filters").Select(filter => filter?.GetValueKind() is System.Text.Json.JsonValueKind.String
+                ? filter.GetValue<string>() : throw Unreadable())],
+            [.. ArrayOf(configured, "authentication").Select(entry => StringOf(entry, "name"))],
+            [.. ArrayOf(configured, "policies").Select(entry => StringOf(entry, "name"))]);
+    }
+
+    // a Collection the library recorded, which is a JSON array; an empty one is an empty array.
+    private static JsonArray ArrayOf(JsonObject configured, string name) => configured[name] as JsonArray ?? throw Unreadable();
+
+    private static string StringOf(JsonNode? entry, string name)
+        => entry is JsonObject values && values[name]?.GetValueKind() is System.Text.Json.JsonValueKind.String
+            ? values[name]!.GetValue<string>()
+            : throw Unreadable();
+
+    private static RDWebStartupException Unreadable() => new(RDWebResources.Startup_RecordedUnreadable);
+}

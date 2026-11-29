@@ -45,4 +45,28 @@
   <data name="NewMachine" xml:space="preserve">
     <value>Crée la machine de la clé de la requête, puis y exécute la procédure. Permise seulement dans un contrôleur annoté '@KeptMachine.</value>
   </data>
+  <data name="ControllerFactory" xml:space="preserve">
+    <value>Nomme la fonction qui crée le contrôleur de chaque requête. Elle s'exécute sur l'instance par défaut de la classe, et chacun de ses paramètres reçoit un service. Sans cette annotation, la fonction est Create.</value>
+  </data>
+  <data name="ControllerFactory_Factory" xml:space="preserve">
+    <value>Le nom d'une fonction publique de la classe qui retourne le contrôleur.</value>
+  </data>
+  <data name="Service" xml:space="preserve">
+    <value>Fait de la classe un service : un paramètre déclaré du type du nom du service reçoit un objet de la classe, un nouvel objet ou, quand la classe a une instance par défaut, celui que retourne sa fonction Create.</value>
+  </data>
+  <data name="Service_Name" xml:space="preserve">
+    <value>Le nom du service : le type qu'un paramètre déclare pour le recevoir, que la classe est ou implémente. S'il est omis, le nom de la classe elle-même.</value>
+  </data>
+  <data name="Service_Lifetime" xml:space="preserve">
+    <value>Scoped (un objet par requête), Transient (un par paramètre) ou Singleton (un par machine). Si elle est omise, Scoped.</value>
+  </data>
+  <data name="Authorize" xml:space="preserve">
+    <value>Ne laisse qu'un utilisateur connecté atteindre le contrôleur ou l'action. Cette version de RDCore.Web ne connecte aucun utilisateur : son hôte ne sert donc pas un programme qui porte cette annotation.</value>
+  </data>
+  <data name="Authorize_Policy" xml:space="preserve">
+    <value>Le nom d'une stratégie qu'ajoute Program.Run et que l'utilisateur doit satisfaire. S'il est omis, tout utilisateur connecté.</value>
+  </data>
+  <data name="AllowAnonymous" xml:space="preserve">
+    <value>Laisse toute requête atteindre le contrôleur ou l'action, connectée ou non, même quand le contrôleur est annoté '@Authorize.</value>
+  </data>
 </root>

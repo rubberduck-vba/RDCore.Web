@@ -7,9 +7,12 @@ requests never share that state, and a procedure needs no locks. Requests run at
 The endpoints of a controller with `'@KeptMachine` run on kept machines instead ([§6.2](#62-kept-machines)): each key has a machine of its own, and its
 requests share that machine's state, one request at a time.
 
-> [!NOTE]
-> **Not implemented.** The RDCore.Web host composes no program ([§7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)), so no machine runs an RD-VBA
-> procedure. The pool runs the machines of the program an application gives it.
+The procedure of a class module runs on a new instance of the class, made for its request as `New` makes one: `Class_Initialize` runs before the
+procedure, and `Class_Terminate` once the procedure returns and its value is converted to JSON. An unhandled error or an `End` ends the run, and the
+run's end lets go of the instance. An error that `Class_Initialize` does not handle is the request's run-time error
+([§5.2](rdweb.5.0.responses.md#52-run-time-errors)), and the procedure does not run. The procedure of a class whose `VB_PredeclaredId` is `True` runs on the
+object its factory returns instead ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory)), and its default instance runs only the factory. State that
+outlives a request lives in a standard module, or in a `Singleton` service ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), on a kept machine.
 
 ---
 ## 6.1 The Machine Pool

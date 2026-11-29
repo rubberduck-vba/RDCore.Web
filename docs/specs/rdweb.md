@@ -11,10 +11,6 @@ that implement it. The API reference documents those types.
 RD-VBA itself is described by [**RD-VBAL**](https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.html), and VBA by
 [**MS-VBAL**](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/d5418146-0bd2-45eb-9c7a-fd9502722c74).
 
-> [!NOTE]
-> **Not implemented.** No RD-VBA procedure runs end to end. RDCore.Web reads the endpoints from their annotations, binds a request's values and answers
-> with what a machine returns, but no machine runs a procedure in an RDCore runtime session.
-
 ---
 ## The site
 
@@ -22,7 +18,7 @@ RD-VBA itself is described by [**RD-VBAL**](https://rubberduck-vba.github.io/RDC
 |---|---|
 |[Home](../index.md) (English and French)|What RDCore.Web is, what works, and where to go next.|
 |[Overview](../overview.md) (English and French)|How an annotated class module becomes endpoints behind any frontend, and how that relates to ASP.NET Core and to an Excel or Access project. A table maps each annotation to its ASP.NET Core counterpart.|
-|[Getting Started](../getting-started.md) (English and French)|Build and run the host, write a controller module, and call it. Where it stops: no RD-VBA procedure runs end to end.|
+|[Getting Started](../getting-started.md) (English and French)|Build and run the host, write a controller module, compose it into a program with `rdc`, and call it.|
 |This reference (English)|Each part's syntax and rules, and the types that implement it.|
 |[API reference](xref:RDCore.Web.Endpoints) (English)|The public types of RDCore.Web, generated from their xmldocs.|
 

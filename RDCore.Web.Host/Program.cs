@@ -1,3 +1,4 @@
+using RDCore.Runtime.Hosting;
 using RDCore.SDK.Client;
 using RDCore.SDK.Extensibility;
 using RDCore.SDK.Extensibility.Annotations;
@@ -17,6 +18,12 @@ using System.Runtime.CompilerServices;
 // the annotations it provides, which `rdc describe-ext` writes into its manifest with their descriptions.
 [assembly: ExtensionAnnotations(typeof(RDWebAnnotationDeclarations), RDWebAnnotationDeclarations.DescriptionsResource)]
 
+// started as the external host of its own machines, it is that and nothing else, on the process's main thread: before the first await.
+if (ProgramExternalHost.IsThisProcess)
+{
+    return ProgramExternalHost.Run(args);
+}
+
 // started by the platform, with the pipe it names, the host is the RDWeb extension; started otherwise, it serves the application.
 if (SdkCommandLine.IsServerLaunch(args))
 {
@@ -24,5 +31,6 @@ if (SdkCommandLine.IsServerLaunch(args))
     return await extension.RunAsync(args);
 }
 
-RDWebHostApplication.Create(new WebApplicationOptions { Args = args }).Run();
+await using var host = await RDWebHostApplication.CreateAsync(new WebApplicationOptions { Args = args }, CancellationToken.None);
+await host.Application.RunAsync();
 return 0;

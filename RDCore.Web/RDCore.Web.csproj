@@ -14,6 +14,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="RDCore.SDK" Version="$(RDCoreSdkVersion)" />
     <InternalsVisibleTo Include="RDCore.Web.Tests" />
+    <InternalsVisibleTo Include="RDCore.Web.Host" />
   </ItemGroup>
 
 </Project>

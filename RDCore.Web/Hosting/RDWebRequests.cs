@@ -18,11 +18,13 @@ internal static class RDWebRequests
     // how many seconds a refused request is asked to wait before it tries again: a refusal is the pool being busy, which a moment can change.
     private const string RetryAfterSeconds = "1";
 
-    public static async Task ServeAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebKeptMachines? keptMachines)
+    // dispatch is the endpoint's run with RDWeb's dispatch (RDWebDispatchPlanner); null for a program served as each endpoint's procedure alone.
+    public static async Task ServeAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebKeptMachines? keptMachines,
+        RDWebDispatch? dispatch = null)
     {
         var request = context.Request;
         var arguments = ImmutableDictionary.CreateBuilder<string, JsonNode?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var parameter in endpoint.Parameters)
+        foreach (var parameter in endpoint.Parameters.Except(endpoint.ContextParameters, StringComparer.OrdinalIgnoreCase))
         {
             if (endpoint.RouteParameters.Contains(parameter))
             {
@@ -56,7 +58,8 @@ internal static class RDWebRequests
             }
         }
 
-        var invocation = new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, arguments.ToImmutable());
+        var invocation = dispatch?.InvocationOf(RequestOf(context), arguments.ToImmutable())
+            ?? new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, arguments.ToImmutable());
         ProgramInvocationResult result;
         if (endpoint.KeptMachineKey is { } keyName)
         {
@@ -86,12 +89,90 @@ internal static class RDWebRequests
             context.Response.Headers.RetryAfter = RetryAfterSeconds;
         }
 
-        await ResponseOf(endpoint, result).ExecuteAsync(context);
+        await (dispatch is not null && result is { Outcome: ExecutionOutcome.Completed, HasValue: true }
+            ? AnswerOf(endpoint, result.Value)
+            : ResponseOf(endpoint, result)).ExecuteAsync(context);
+    }
+
+    // the request as RDWeb.Requests.ContextOf reads it: its method, its path, its headers by name (several values joined by a comma), and its user, signed
+    // in or not, with its claims.
+    internal static JsonObject RequestOf(HttpContext context)
+    {
+        var headers = new JsonObject();
+        foreach (var (name, values) in context.Request.Headers)
+        {
+            headers[name] = values.ToString();
+        }
+
+        var user = context.User;
+        var claims = new JsonArray();
+        foreach (var claim in user.Claims)
+        {
+            claims.Add(new JsonObject { ["type"] = claim.Type, ["value"] = claim.Value });
+        }
+
+        return new JsonObject
+        {
+            ["method"] = context.Request.Method,
+            ["path"] = context.Request.Path.Value ?? "/",
+            ["headers"] = headers,
+            ["user"] = new JsonObject
+            {
+                ["isAuthenticated"] = user.Identity?.IsAuthenticated ?? false,
+                ["name"] = user.Identity?.Name,
+                ["claims"] = claims,
+            },
+        };
+    }
+
+    // what RDWeb.Requests.ResponseOf made of the run's value: an RDWeb.Result's status, location, detail and body, or, for any other value, that value as
+    // the body of a Function's 200, and a Sub's 204.
+    internal static IResult AnswerOf(RDWebEndpoint endpoint, JsonNode? response)
+    {
+        if (response is not JsonObject answered || answered["isResult"]?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError,
+                title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_ResponseUnreadable, endpoint.ModuleName, endpoint.ProcedureName));
+        }
+
+        var body = answered["body"];
+        if (!answered["isResult"]!.GetValue<bool>())
+        {
+            return endpoint.ReturnsValue ? Results.Text(body?.ToJsonString() ?? "null", JsonContentType) : Results.NoContent();
+        }
+
+        var status = answered["status"]?.Deserialize<int>() ?? StatusCodes.Status200OK;
+        var location = answered["location"]?.GetValue<string>() is { Length: > 0 } written ? written : null;
+        var detail = answered["detail"]?.GetValue<string>() is { Length: > 0 } said ? said : null;
+        return status >= StatusCodes.Status400BadRequest && body is null
+            ? Results.Problem(detail: detail, statusCode: status)
+            : new Answered(status, location, body);
+    }
+
+    private const string JsonContentType = "application/json; charset=utf-8";
+
+    // a result's status, with its Location header when it has one, and its body's JSON when it has one.
+    private sealed class Answered(int status, string? location, JsonNode? body) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext context)
+        {
+            context.Response.StatusCode = status;
+            if (location is not null)
+            {
+                context.Response.Headers.Location = location;
+            }
+
+            if (body is not null)
+            {
+                context.Response.ContentType = JsonContentType;
+                await context.Response.WriteAsync(body.ToJsonString(), context.RequestAborted);
+            }
+        }
     }
 
     private static IResult ResponseOf(RDWebEndpoint endpoint, ProgramInvocationResult result) => result switch
     {
-        { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", "application/json; charset=utf-8"),
+        { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", JsonContentType),
         { Outcome: ExecutionOutcome.Completed } => Results.NoContent(),
         { Outcome: ExecutionOutcome.RuntimeError } => Results.Problem(
             detail: result.ErrorMessage,

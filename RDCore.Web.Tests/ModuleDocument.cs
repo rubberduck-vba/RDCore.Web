@@ -1,0 +1,92 @@
+using RDCore.SDK.Model;
+using RDCore.SDK.Model.AST;
+using RDCore.SDK.Model.AST.Abstract;
+using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Model.AST.Directives;
+using RDCore.SDK.Model.AST.Expressions;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Model.Values.Intrinsic;
+using RDCore.SDK.Workspace;
+
+namespace RDCore.Web.Tests;
+
+// the document of one module, its parse built as the parser builds it, one line at a time in the order the test writes them: attributes, module
+// annotations and Implements first, then each member, its annotations on the lines immediately above it, and each of its parameters with its As clause
+// (none for a type of null).
+internal sealed class ModuleDocument(string file)
+{
+    private static int _next;
+
+    private readonly Uri _file = new($"file:///c:/app/{file}");
+    private readonly List<SyntaxNode> _children = [];
+    private readonly List<SyntaxNode> _trivia = [];
+    private int _line;
+
+    public sealed record Parameter(string Name, string? Type, string? Qualifier = null);
+
+    // a class module (.cls), its file header first, or a standard module (.bas).
+    public static ModuleDocument Class(string name) => new ModuleDocument($"{name}.cls").Header("VERSION 1.0 CLASS");
+
+    public static ModuleDocument Standard(string name) => new($"{name}.bas");
+
+    private ModuleDocument Header(string source)
+    {
+        _trivia.Add(new ModuleHeaderTriviaNode(Id(), Line(_line), source));
+        _line++;
+        return this;
+    }
+
+    public ModuleDocument Predeclared()
+    {
+        _children.Add(new AttributeDirectiveNode(Id(), Line(_line), "VB_PredeclaredId", "True", null));
+        _line++;
+        return this;
+    }
+
+    public ModuleDocument Annotation(string name, params string[] arguments)
+    {
+        _trivia.AddRange(Annotated(_line++, name, arguments));
+        return this;
+    }
+
+    public ModuleDocument Implements(string name)
+    {
+        _children.Add(new ImplementsDirectiveNode(Id(), Line(_line), new SimpleNameExpressionNode(Id(), Line(_line), name)));
+        _line++;
+        return this;
+    }
+
+    public ModuleDocument Function(string name, params Parameter[] parameters) => Member(name, MemberKind.Function, [], parameters);
+
+    public ModuleDocument Sub(string name, params Parameter[] parameters) => Member(name, MemberKind.Procedure, [], parameters);
+
+    // a member with its annotations, each a name and its arguments, on the lines above it.
+    public ModuleDocument Member(string name, MemberKind kind, (string Name, string[] Arguments)[] annotations, params Parameter[] parameters)
+    {
+        foreach (var (annotation, arguments) in annotations)
+        {
+            _trivia.AddRange(Annotated(_line++, annotation, arguments));
+        }
+
+        var line = _line;
+        ParameterDeclarationNode[] declared = [.. parameters.Select((parameter, index) => new ParameterDeclarationNode(Id(), Line(line, 30 + 20 * index),
+            parameter.Name, ParameterKind.ExplicitByVal,
+            Children: parameter.Type is null ? [] : [new AsTypeExpressionNode(Id(), Line(line, 40 + 20 * index), parameter.Type, parameter.Qualifier)]))];
+        _children.Add(new MemberDeclarationNode(Id(), Line(line, 0, line + 1), [.. declared], name, kind, AccessModifier.Public));
+        _line += 2;
+        return this;
+    }
+
+    public RDCoreDocument Build()
+        => new(_file, new ModuleParseResult { SyntaxTree = new ModuleNode(Id(), Line(0, 0, _line), [.. _children]), Trivia = [.. _trivia] });
+
+    private SyntaxNodeId Id() => new(_file.ToString(), [Interlocked.Increment(ref _next)]);
+
+    private SourceLocation Line(int line, int start = 0, int? last = null)
+        => new() { Uri = _file, Range = new SourceRange(line, start, last ?? line, 60) };
+
+    private SyntaxNode[] Annotated(int line, string name, string[] arguments)
+        => [new CommentTriviaNode(Id(), Line(line), $"'@{name}"),
+            new AnnotationTriviaNode(Id(), Line(line), name,
+                [.. arguments.Select(argument => new LiteralExpressionNode(Id(), Line(line), new VBStringValue(argument)))])];
+}

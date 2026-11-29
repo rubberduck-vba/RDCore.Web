@@ -6,14 +6,19 @@ using System.Collections.Immutable;
 namespace RDCore.Web.Endpoints;
 
 // a public procedure of a controller module, the HTTP method annotations that serve it, the parameter its '@FromBody names, if any, the route parameter
-// its controller's '@KeptMachine names, if any, and whether it has '@NewMachine.
+// its controller's '@KeptMachine names, if any, and whether it has '@NewMachine. A parameter declared as the library's RequestContext is given the request,
+// and is bound from neither the route, the query nor the body; isProgramModule says which names the program's own modules have.
 internal sealed record class RDWebAction(string ModuleName, string? ControllerRoute, MemberDeclarationNode Procedure,
-    ImmutableArray<AnnotationTriviaNode> Annotations, string? ExplicitBody, string? KeptMachineKey = null, bool MakesMachine = false)
+    ImmutableArray<AnnotationTriviaNode> Annotations, string? ExplicitBody, string? KeptMachineKey = null, bool MakesMachine = false,
+    Func<string, bool>? IsProgramModule = null)
 {
     public ImmutableArray<ParameterDeclarationNode> Parameters { get; } = [.. Procedure.Children.OfType<ParameterDeclarationNode>()];
 
     // the endpoint one of the action's annotations declares (RDWebEndpoint.FromAnnotation), which throws when it cannot be served.
     public RDWebEndpoint EndpointOf(AnnotationTriviaNode annotation)
         => RDWebEndpoint.FromAnnotation(ModuleName, ControllerRoute, Procedure.Name, [.. Parameters.Select(parameter => parameter.Name)], annotation.Name,
-            annotation.GetStringArgument(), ExplicitBody, KeptMachineKey, MakesMachine)!;
+            annotation.GetStringArgument(), ExplicitBody, KeptMachineKey, MakesMachine,
+            [.. Parameters.Where(parameter => RDWebParameters.IsRequestContext(parameter, IsProgramModule ?? (_ => false)))
+                .Select(parameter => parameter.Name)],
+            returnsValue: Procedure.MemberKind is MemberKind.Function)!;
 }
