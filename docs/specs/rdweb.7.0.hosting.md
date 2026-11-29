@@ -73,8 +73,9 @@ RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroo
 ### Static Semantics
 
 The host serves a program with the RDWeb library's dispatch when the program has `Program.Run`, a `'@Service` class
-([§2.7](rdweb.2.0.annotations.md#27-service)), a controller class with a default instance, or an action with a `RequestContext` parameter. It serves any
-other program as each endpoint's procedure alone ([§7.1](#71-mapping-endpoints)).
+([§2.7](rdweb.2.0.annotations.md#27-service)), a controller class with a default instance, an action with a `RequestContext` parameter, or an action
+declared `As RDWeb.Result` ([§5.4](rdweb.5.0.responses.md#54-results)). It serves any other program as each endpoint's procedure alone
+([§7.1](#71-mapping-endpoints)).
 
 `Program.Run` is the program's entry point: a public `Sub Run` of the standard module `Program`. The host runs it once at startup, on a machine of its
 own that it disposes of once `Run` returns. `Run` is given a `WebApplicationBuilder` that the RDWeb library makes from the host's configuration (each key
