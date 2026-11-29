@@ -61,6 +61,16 @@ Public Function RemoveLine(ByVal id As Long, ByVal line As OrderLine) As String
     RemoveLine = "removed " & line.Item & " from order " & CStr(id)
 End Function
 
+'@Description("The state of the order of the route's id: order 7 is not found, with a message, and any other is accepted, with one.")
+'@HttpGet("{id}/state")
+Public Function State(ByVal id As Long) As RDWeb.Result
+    If id = 7 Then
+        Set State = RDWeb.Results.Status(404, "No order 7.")
+    Else
+        Set State = RDWeb.Results.Status(202, "Order " & CStr(id) & " is queued.")
+    End If
+End Function
+
 '@Description("Divides by the route's divisor: 0 is a run-time error.")
 '@HttpGet("ratio/{divisor}")
 Public Function Ratio(ByVal divisor As Long) As Double

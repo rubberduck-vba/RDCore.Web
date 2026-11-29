@@ -7,6 +7,8 @@ Public Sub RunAll()
     ACreatedOrARedirect_HasItsLocation_AndABadRequestItsDetail
     AResult_IsAnsweredAsOne_WithItsBody
     AnyOtherValue_IsAnsweredAsItsBody
+    AStatus_HasItsCode_ItsMessageTheDetailOfAnErrorAndTheBodyOfAnyOther
+    AStatusOutsideHttpsCodes_IsError5
     AControllerHasAHook_OnlyWhenItImplementsItsInterface
 End Sub
 
@@ -55,6 +57,42 @@ Private Sub AnyOtherValue_IsAnsweredAsItsBody()
 
     Set response = RDWeb.Requests.ResponseOf(Nothing)
     Check.IsTrue Not response.Item("isResult"), "Nothing"
+End Sub
+
+Private Sub AStatus_HasItsCode_ItsMessageTheDetailOfAnErrorAndTheBodyOfAnyOther()
+    Check.Begin "AStatus_HasItsCode_ItsMessageTheDetailOfAnErrorAndTheBodyOfAnyOther"
+    Dim response As Object
+    Set response = RDWeb.Requests.ResponseOf(RDWeb.Results.Status(404, "No order 7."))
+    Check.IsTrue response.Item("isResult"), "a result"
+    Check.AreEqual 404, response.Item("status"), "a 4xx"
+    Check.AreEqual "No order 7.", response.Item("detail"), "a 4xx's detail"
+    Check.IsTrue IsEmpty(response.Item("body")), "a 4xx has no body"
+
+    Set response = RDWeb.Requests.ResponseOf(RDWeb.Results.Status(503, "Closed for the night."))
+    Check.AreEqual 503, response.Item("status"), "a 5xx"
+    Check.AreEqual "Closed for the night.", response.Item("detail"), "a 5xx's detail"
+
+    Set response = RDWeb.Requests.ResponseOf(RDWeb.Results.Status(202, "Queued."))
+    Check.AreEqual 202, response.Item("status"), "a 2xx"
+    Check.AreEqual "Queued.", response.Item("body"), "a 2xx's body"
+    Check.AreEqual vbNullString, response.Item("detail"), "a 2xx has no detail"
+
+    Set response = RDWeb.Requests.ResponseOf(RDWeb.Results.Status(204))
+    Check.AreEqual 204, response.Item("status"), "no message"
+    Check.IsTrue IsEmpty(response.Item("body")), "no message, no body"
+End Sub
+
+Private Sub AStatusOutsideHttpsCodes_IsError5()
+    Check.Begin "AStatusOutsideHttpsCodes_IsError5"
+    Dim made As RDWeb.Result
+    On Error Resume Next
+    Set made = RDWeb.Results.Status(99)
+    Check.AreEqual 5, Err.Number, "99"
+    Err.Clear
+    Set made = RDWeb.Results.Status(600, "Too high.")
+    Check.AreEqual 5, Err.Number, "600"
+    On Error GoTo 0
+    Check.IsTrue made Is Nothing, "no result"
 End Sub
 
 Private Sub AControllerHasAHook_OnlyWhenItImplementsItsInterface()

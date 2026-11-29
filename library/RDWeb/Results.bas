@@ -35,6 +35,18 @@ Public Function NotFound() As Result
     Set NotFound = Make(404, vbNullString, vbNullString, Empty)
 End Function
 
+'@Description("The status code, from 100 to 599, with the message: the problem details' detail of a 4xx or a 5xx, the body of any other.")
+Public Function Status(ByVal code As Long, Optional ByVal message As String) As Result
+    If code < 100 Or code > 599 Then Err.Raise 5, "Results.Status"
+    If code >= 400 Then
+        Set Status = Make(code, vbNullString, message, Empty)
+    ElseIf LenB(message) = 0 Then
+        Set Status = Make(code, vbNullString, vbNullString, Empty)
+    Else
+        Set Status = Make(code, vbNullString, vbNullString, message)
+    End If
+End Function
+
 '@Description("302 Found: the client is sent to url.")
 Public Function Redirect(ByVal url As String) As Result
     RequireName url, "Results.Redirect"

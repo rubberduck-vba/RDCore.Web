@@ -138,4 +138,26 @@ public sealed class RDWebHostedControllerTests
         Assert.AreEqual(HttpStatusCode.OK, status);
         Assert.AreEqual(0.25, (double?)JsonNode.Parse(body), "the 500 above is the error's, not the action's");
     }
+
+    [TestMethod]
+    public async Task AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail()
+    {
+        var (status, mediaType, body) = await SendAsync(HttpMethod.Get, "api/orders/7/state");
+
+        Assert.AreEqual(HttpStatusCode.NotFound, status);
+        Assert.AreEqual("application/problem+json", mediaType);
+        var problem = JsonNode.Parse(body)!.AsObject();
+        Assert.AreEqual(404, (int?)problem["status"]);
+        Assert.AreEqual("No order 7.", (string?)problem["detail"]);
+    }
+
+    [TestMethod]
+    public async Task AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody()
+    {
+        var (status, mediaType, body) = await SendAsync(HttpMethod.Get, "api/orders/12/state");
+
+        Assert.AreEqual(HttpStatusCode.Accepted, status);
+        Assert.AreEqual("application/json", mediaType);
+        Assert.AreEqual("Order 12 is queued.", (string?)JsonNode.Parse(body));
+    }
 }
