@@ -11,7 +11,7 @@ namespace RDCore.Web.Diagnostics;
 /// <remarks>
 /// A request has one body, which binds one parameter. Each further parameter the route does not bind binds from the query string, as a <c>GET</c>'s do. It
 /// is reported at each such parameter, as a warning: a caller that sends it in the body does not reach it. Only an action that takes a body is read
-/// (<c>'@HttpPost</c>); a <c>GET</c> never is.
+/// (<see cref="Endpoints.RDWebAnnotations.BindsBody"/>); a <c>GET</c> never is.
 /// </remarks>
 public sealed class SeveralBodyParametersAnalyzer : IModuleAnalyzer
 {

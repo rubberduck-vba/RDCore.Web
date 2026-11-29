@@ -12,8 +12,8 @@ namespace RDCore.Web.Diagnostics;
 /// </summary>
 /// <remarks>
 /// It is reported at that parameter, as information: the binding works, and <c>'@FromBody</c> says which parameter it is. Only an action that takes a body
-/// is read (<c>'@HttpPost</c>); a <c>GET</c> never is. The fix writes <c>'@FromBody("&lt;parameter&gt;")</c> on a line of its own above the procedure,
-/// under its HTTP method annotations. It is not offered when the action's routes leave its body to more than one parameter.
+/// without one is read (<see cref="RDWebAnnotations.BindsBodyImplicitly"/>); a <c>GET</c> and a <c>DELETE</c> never are. The fix writes
+/// <c>'@FromBody("&lt;parameter&gt;")</c> on a line of its own above the procedure, under its HTTP method annotations. It is not offered when the action's routes leave its body to more than one parameter.
 /// </remarks>
 public sealed class ImplicitBodyBindingAnalyzer : IModuleAnalyzer
 {

@@ -1,9 +1,10 @@
 # 2.0 Annotations
 
-An RDCore.Web application declares its endpoints with comment annotations. `'@Controller` makes a module a controller; `'@HttpGet` and `'@HttpPost`
-make a procedure of a controller an endpoint, and `'@FromBody` names the parameter a `POST` request's body binds to. `'@KeptMachine` keeps a machine
-for each key of a controller, and `'@NewMachine` makes it. `'@Service` declares a service, `'@ControllerFactory` names the function that makes a
-controller, and `'@Authorize` and `'@AllowAnonymous` say who may reach it. They follow the comment annotation syntax of
+An RDCore.Web application declares its endpoints with comment annotations. `'@Controller` makes a module a controller; `'@HttpGet`, `'@HttpPost` and
+the annotations of the other HTTP methods make a procedure of a controller an endpoint, and `'@FromBody` names the parameter a request's body binds
+to. `'@KeptMachine` keeps a machine for each key of a controller, and `'@NewMachine` makes it. `'@Service` declares a service,
+`'@ControllerFactory` names the function that makes a controller, and `'@Authorize` and `'@AllowAnonymous` say who may reach it. They follow the
+comment annotation syntax of
 [**RD-VBAL §3.0.1.1** Comment Annotations Syntax](https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.3.0.1.token-semantics.html#3011-comment-annotations-syntax):
 to VBA they are comments, so an annotated module compiles as it is.
 
@@ -18,6 +19,7 @@ knows them, and where each one is legal, without starting the extension.
 |`'@Controller`|Module annotation|In the module's declarations section, or above the header of a block (`Module Name`, `Class Name`) in a file of blocks.|The controller's route ([§3.1](rdweb.3.0.routes.md#31-controller-routes)). Optional.|
 |`'@HttpGet`|Member annotation|Immediately above the procedure.|The endpoint's route ([§3.2](rdweb.3.0.routes.md#32-endpoint-routes)). Optional.|
 |`'@HttpPost`|Member annotation|Immediately above the procedure.|The endpoint's route. Optional.|
+|`'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead`, `'@HttpOptions`|Member annotation|Immediately above the procedure.|The endpoint's route. Optional ([§2.3](#other-http-methods)).|
 |`'@FromBody`|Member annotation|Immediately above the procedure, with its HTTP method annotations.|The body parameter's name ([§2.4](#24-frombody)).|
 |`'@KeptMachine`|Module annotation|With `'@Controller`.|The route parameter whose value is the machine's key ([§2.5](#25-keptmachine)).|
 |`'@NewMachine`|Member annotation|Immediately above the procedure, with its HTTP method annotations.|None ([§2.6](#26-newmachine)).|
@@ -143,6 +145,33 @@ A `POST` request whose path matches the endpoint's route runs the procedure. A r
 |[`RDWebAnnotations.HttpMethodOf`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpMethodOf*)|`POST` for `HttpPost`, without regard to case.|
 |[`RDWebEndpoint.BodyParameter`](xref:RDCore.Web.Endpoints.RDWebEndpoint.BodyParameter)|The parameter the body binds to.|
 
+### Other HTTP Methods
+
+```vb
+'@HttpPut("{id}")
+'@HttpPatch("{id}")
+'@HttpDelete("{id}")
+'@HttpHead("{id}")
+'@HttpOptions
+```
+
+Each annotation declares an endpoint for its HTTP method, as `'@HttpPost` does for `POST`: its argument is the optional route, a procedure may have
+several, and a request of another method on the route answers `405 Method Not Allowed`. They differ in the body they bind.
+
+|Annotation|Method|Body parameter|
+|---|---|---|
+|`'@HttpPut`|`PUT`|As a `POST`'s: the one `'@FromBody` names, else the first parameter the route does not bind.|
+|`'@HttpPatch`|`PATCH`|As a `POST`'s.|
+|`'@HttpDelete`|`DELETE`|The one `'@FromBody` names; none without it.|
+|`'@HttpHead`|`HEAD`|None. The response has the status and headers of the procedure's, and no body.|
+|`'@HttpOptions`|`OPTIONS`|None.|
+
+|Type or member|Role|
+|---|---|
+|[`RDWebAnnotations.HttpPut`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpPut), [`HttpPatch`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpPatch), [`HttpDelete`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpDelete), [`HttpHead`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpHead), [`HttpOptions`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpOptions)|The annotations' names.|
+|[`RDWebAnnotations.BindsBody`](xref:RDCore.Web.Endpoints.RDWebAnnotations.BindsBody*)|Whether a method binds a body: `POST`, `PUT`, `PATCH` and `DELETE`.|
+|[`RDWebAnnotations.BindsBodyImplicitly`](xref:RDCore.Web.Endpoints.RDWebAnnotations.BindsBodyImplicitly*)|Whether it binds one without `'@FromBody`: `POST`, `PUT` and `PATCH`.|
+
 ---
 ## 2.4 `'@FromBody`
 
@@ -162,12 +191,12 @@ The argument is a string literal: the name of a parameter of the procedure. The 
 
 |Case|Effect|
 |---|---|
-|A `POST` endpoint|The body binds to the parameter named, matched without regard to case and written as the procedure spells it. The other parameters the route does not bind are bound from the query string.|
-|A `GET` endpoint|None: a `GET` has no body, whatever `'@FromBody` names.|
-|A `POST` whose name is not a parameter of the procedure|An error: `FromAnnotation` throws `RDWebEndpointException`, whose message names the parameter, the module and the procedure.|
-|A `POST` whose name is a parameter the route binds|The same error.|
+|A `POST`, `PUT`, `PATCH` or `DELETE` endpoint|The body binds to the parameter named, matched without regard to case and written as the procedure spells it. The other parameters the route does not bind are bound from the query string.|
+|A `GET`, `HEAD` or `OPTIONS` endpoint|None: it binds no body, whatever `'@FromBody` names.|
+|A name that is not a parameter of the procedure|An error: `FromAnnotation` throws `RDWebEndpointException`, whose message names the parameter, the module and the procedure.|
+|A name that is a parameter the route binds|The same error.|
 
-A `POST` with no `'@FromBody` still binds its body, to the first parameter the route does not bind. Diagnostic
+A `POST`, a `PUT` or a `PATCH` with no `'@FromBody` still binds its body, to the first parameter the route does not bind; a `DELETE` binds none. Diagnostic
 [RDW00001](../diagnostics/rdw00001.md) reports it, with a quick fix that adds the annotation, and [RDW00002](../diagnostics/rdw00002.md) reports each
 further parameter that neither the route nor the body binds.
 
@@ -346,12 +375,14 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |---|---|
 |`'@HttpGet` serves `GET`, on the controller's route and its own|`RDWebEndpointTests.AnHttpGetAnnotation_ServesTheProcedureForGet_OnTheControllersRouteAndItsOwn`|
 |`'@HttpPost` serves `POST`|`RDWebEndpointTests.AnHttpPostAnnotation_ServesTheProcedureForPost`|
+|`'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead` and `'@HttpOptions` serve their methods|`RDWebEndpointTests.EachRestVerbsAnnotation_ServesTheProcedureForItsMethod_OnItsRoute`|
+|A request of each method runs the controller's action, with the body its method binds, and its value is the response|`RDWebHostDispatchTests.ARequestOfEachVerb_RunsTheControllersActionOfItsAnnotation_WithTheBodyItBinds_AndItsValueIsTheResponse`|
 |Names are compared without regard to case|`RDWebEndpointTests.AnAnnotationName_IsComparedWithoutRegardToCase`|
 |Another annotation declares no endpoint|`RDWebEndpointTests.AnAnnotationOfNoHttpMethod_DeclaresNoEndpoint`|
-|The body parameter of a `POST`; none for a `GET`|`RDWebEndpointTests.ThePostBody_BindsTheFirstParameterTheRouteDoesNotBind`, `RDWebEndpointTests.APostWhoseRouteBindsEveryParameter_HasNoBodyParameter`, `RDWebEndpointTests.AGet_HasNoBodyParameter`|
+|The body parameter of a `POST`, a `PUT` and a `PATCH`; none for a `GET`, a `HEAD`, an `OPTIONS`, or a `DELETE` without `'@FromBody`|`RDWebEndpointTests.ThePostBody_BindsTheFirstParameterTheRouteDoesNotBind`, `RDWebEndpointTests.APutOrPatchBody_BindsTheFirstParameterTheRouteDoesNotBind_AsAPostsDoes`, `RDWebEndpointTests.APostWhoseRouteBindsEveryParameter_HasNoBodyParameter`, `RDWebEndpointTests.AGetDeleteHeadOrOptions_WithNoFromBody_HasNoBodyParameter`|
 |Another method answers `405` and runs nothing|`RDWebEndpointsHostingTests.AnEndpoint_ServesOnlyItsOwnMethod`|
-|`'@FromBody` names the body parameter of a `POST`; a `GET` binds none|`RDWebEndpointTests.ThePostBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure`, `RDWebEndpointTests.AGet_BindsNoBody_WhateverFromBodyNames`, `RDWebEndpointReaderTests.AFromBodyAnnotationOfAProcedure_NamesTheBodyParameterOfItsPost_AndItsGetBindsNone`|
-|A `'@FromBody` the `POST` cannot bind is an error|`RDWebEndpointTests.AFromBodyParameterThePostCannotBind_IsAnEndpointException_NamingIt`|
+|`'@FromBody` names the body parameter of a `POST`, a `PUT`, a `PATCH` and a `DELETE`; a `GET`, a `HEAD` and an `OPTIONS` bind none|`RDWebEndpointTests.TheBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure`, `RDWebEndpointTests.AGetHeadOrOptions_BindsNoBody_WhateverFromBodyNames`, `RDWebEndpointReaderTests.AFromBodyAnnotationOfAProcedure_NamesTheBodyParameterOfItsPost_AndItsGetBindsNone`|
+|A `'@FromBody` the request cannot bind is an error|`RDWebEndpointTests.AFromBodyParameterTheRequestCannotBind_IsAnEndpointException_NamingIt`|
 |The body binds the parameter `'@FromBody` names; the query string binds the others|`RDWebEndpointsHostingTests.APostedJsonBody_BindsTheParameterFromBodyNames_AndTheQueryStringStillBindsTheOthers`|
 |A module is read: a controller's procedures are its endpoints|`RDWebEndpointReaderTests.AnHttpGetProcedureOfAController_IsAnEndpoint_OnTheControllersRouteAndItsOwn`, `RDWebEndpointReaderTests.AModuleThatIsNoController_DeclaresNoEndpoint`|
 |A controller serves its endpoints with a default instance or without; a predeclared class that is not a controller declares none|`RDWebEndpointReaderTests.AController_ServesItsEndpoints_WhetherOrNotItHasADefaultInstance`, `RDWebEndpointReaderTests.AClassWithADefaultInstanceThatIsNoController_DeclaresNoEndpoint_AndIsNoError`|

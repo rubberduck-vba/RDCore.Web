@@ -36,6 +36,36 @@
   <data name="HttpPost_Route" xml:space="preserve">
     <value>La route du point de terminaison, sous celle du contrôleur.</value>
   </data>
+  <data name="HttpPut" xml:space="preserve">
+    <value>Sert la procédure pour la méthode HTTP PUT : le corps JSON de la requête se lie à l'un de ses paramètres.</value>
+  </data>
+  <data name="HttpPut_Route" xml:space="preserve">
+    <value>La route du point de terminaison, sous celle du contrôleur.</value>
+  </data>
+  <data name="HttpPatch" xml:space="preserve">
+    <value>Sert la procédure pour la méthode HTTP PATCH : le corps JSON de la requête se lie à l'un de ses paramètres.</value>
+  </data>
+  <data name="HttpPatch_Route" xml:space="preserve">
+    <value>La route du point de terminaison, sous celle du contrôleur.</value>
+  </data>
+  <data name="HttpDelete" xml:space="preserve">
+    <value>Sert la procédure pour la méthode HTTP DELETE : le corps JSON de la requête se lie seulement au paramètre que nomme '@FromBody.</value>
+  </data>
+  <data name="HttpDelete_Route" xml:space="preserve">
+    <value>La route du point de terminaison, sous celle du contrôleur.</value>
+  </data>
+  <data name="HttpHead" xml:space="preserve">
+    <value>Sert la procédure pour la méthode HTTP HEAD : la réponse n'a pas de corps.</value>
+  </data>
+  <data name="HttpHead_Route" xml:space="preserve">
+    <value>La route du point de terminaison, sous celle du contrôleur.</value>
+  </data>
+  <data name="HttpOptions" xml:space="preserve">
+    <value>Sert la procédure pour la méthode HTTP OPTIONS.</value>
+  </data>
+  <data name="HttpOptions_Route" xml:space="preserve">
+    <value>La route du point de terminaison, sous celle du contrôleur.</value>
+  </data>
   <data name="FromBody" xml:space="preserve">
     <value>Nomme le paramètre auquel se lie le corps JSON de la requête.</value>
   </data>

@@ -71,6 +71,11 @@ public sealed class RDWebAnnotationDeclarationsTests
     [DataRow(RDWebAnnotations.KeptMachine, AnnotationTargets.Module)]
     [DataRow(RDWebAnnotations.HttpGet, AnnotationTargets.Member)]
     [DataRow(RDWebAnnotations.HttpPost, AnnotationTargets.Member)]
+    [DataRow(RDWebAnnotations.HttpPut, AnnotationTargets.Member)]
+    [DataRow(RDWebAnnotations.HttpPatch, AnnotationTargets.Member)]
+    [DataRow(RDWebAnnotations.HttpDelete, AnnotationTargets.Member)]
+    [DataRow(RDWebAnnotations.HttpHead, AnnotationTargets.Member)]
+    [DataRow(RDWebAnnotations.HttpOptions, AnnotationTargets.Member)]
     [DataRow(RDWebAnnotations.FromBody, AnnotationTargets.Member)]
     [DataRow(RDWebAnnotations.NewMachine, AnnotationTargets.Member)]
     [DataRow(RDWebAnnotations.Authorize, AnnotationTargets.Module)]
@@ -107,6 +112,16 @@ public sealed class RDWebAnnotationDeclarationsTests
     [TestMethod]
     [DataRow(RDWebAnnotations.HttpGet)]
     [DataRow(RDWebAnnotations.HttpPost)]
-    public void AnHttpMethodAnnotation_MayBeWrittenMoreThanOnce(string name)
-        => Assert.IsTrue(new AnnotationCatalogue([Read()]).Find(name)!.Repeats);
+    [DataRow(RDWebAnnotations.HttpPut)]
+    [DataRow(RDWebAnnotations.HttpPatch)]
+    [DataRow(RDWebAnnotations.HttpDelete)]
+    [DataRow(RDWebAnnotations.HttpHead)]
+    [DataRow(RDWebAnnotations.HttpOptions)]
+    public void AnHttpMethodAnnotation_MayBeWrittenMoreThanOnce_WithItsOptionalRoute(string name)
+    {
+        var declaration = new AnnotationCatalogue([Read()]).Find(name)!;
+
+        Assert.IsTrue(declaration.Repeats);
+        Assert.IsTrue(declaration.Parameters.Single() is { Name: "Route", IsOptional: true });
+    }
 }

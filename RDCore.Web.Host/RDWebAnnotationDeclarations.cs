@@ -26,16 +26,13 @@ internal sealed class RDWebAnnotationDeclarations : IAnnotationDeclarations
             Parameters = [Required("Key")],
         },
         // a procedure serves an endpoint for each of its HTTP method annotations, so each may be written more than once, with another route.
-        new()
-        {
-            Name = RDWebAnnotations.HttpGet, Targets = AnnotationTargets.Member, ModuleKinds = ControllerModules, Repeats = true,
-            Parameters = [Optional("Route")],
-        },
-        new()
-        {
-            Name = RDWebAnnotations.HttpPost, Targets = AnnotationTargets.Member, ModuleKinds = ControllerModules, Repeats = true,
-            Parameters = [Optional("Route")],
-        },
+        HttpMethod(RDWebAnnotations.HttpGet),
+        HttpMethod(RDWebAnnotations.HttpPost),
+        HttpMethod(RDWebAnnotations.HttpPut),
+        HttpMethod(RDWebAnnotations.HttpPatch),
+        HttpMethod(RDWebAnnotations.HttpDelete),
+        HttpMethod(RDWebAnnotations.HttpHead),
+        HttpMethod(RDWebAnnotations.HttpOptions),
         new()
         {
             Name = RDWebAnnotations.FromBody, Targets = AnnotationTargets.Member, ModuleKinds = ControllerModules,
@@ -61,6 +58,11 @@ internal sealed class RDWebAnnotationDeclarations : IAnnotationDeclarations
             Parameters = [Optional("Name"), Optional("Lifetime")],
         },
     ];
+
+    private static AnnotationDeclaration HttpMethod(string name) => new()
+    {
+        Name = name, Targets = AnnotationTargets.Member, ModuleKinds = ControllerModules, Repeats = true, Parameters = [Optional("Route")],
+    };
 
     private static AnnotationParameter Required(string name) => new() { Name = name, Takes = AnnotationArgumentKind.Text };
 
