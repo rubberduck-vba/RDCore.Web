@@ -7,7 +7,7 @@
 <hr/>
 
 > [!NOTE]
-> RDCore.Web est en pré-alpha. Son hôte sert les points de terminaison d'un programme composé : voir [Ce qui fonctionne](#ce-qui-fonctionne).
+> RDCore.Web est une préversion alpha ([v0.1.0-alpha](https://github.com/rubberduck-vba/RDCore.Web/releases/tag/v0.1.0-alpha)). Son hôte sert les points de terminaison d'un programme composé : voir [Ce qui fonctionne](#ce-qui-fonctionne).
 
 ---
 ## Ce que c'est

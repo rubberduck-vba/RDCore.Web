@@ -7,7 +7,7 @@
 <hr/>
 
 > [!NOTE]
-> RDCore.Web is pre-alpha. Its host serves the endpoints of a composed program: see [What works](#what-works).
+> RDCore.Web is an alpha prerelease ([v0.1.0-alpha](https://github.com/rubberduck-vba/RDCore.Web/releases/tag/v0.1.0-alpha)). Its host serves the endpoints of a composed program: see [What works](#what-works).
 
 ---
 ## What it is
