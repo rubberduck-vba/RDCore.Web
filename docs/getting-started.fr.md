@@ -137,6 +137,8 @@ lit : [§9.3 A TypeScript Client](specs/rdweb.9.0.openapi.md#93-a-typescript-cli
 `RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas` fixe le document.
 
 Ouvrez <http://localhost:5000/swagger> dans un navigateur : la page liste l'opération, et **Try it out** l'appelle avec le `name` qui y est tapé.
+L'hôte sert le document et la page dans l'environnement Development, que ses paramètres de lancement donnent à `dotnet run`; un hôte démarré autrement
+les sert avec `--RDWeb:OpenApi true`.
 
 ---
 ## Pour la suite

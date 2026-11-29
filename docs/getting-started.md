@@ -133,7 +133,9 @@ Its operation `Greetings_Hello` is `GET /api/hello/{name}`, with the JSON Schema
 [§9.3 A TypeScript Client](specs/rdweb.9.0.openapi.md#93-a-typescript-client) makes a typed `fetch` client from it.
 `RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas` pins the document.
 
-Open <http://localhost:5000/swagger> in a browser: the page lists the operation, and **Try it out** calls it with the `name` typed there.
+Open <http://localhost:5000/swagger> in a browser: the page lists the operation, and **Try it out** calls it with the `name` typed there. The host
+serves the document and the page in the Development environment, which its launch settings give `dotnet run`; a host started otherwise serves them with
+`--RDWeb:OpenApi true`.
 
 ---
 ## Next

@@ -127,7 +127,7 @@ public sealed class RDWebHostApplicationTests
                 return new ProgramJsonSchemas((module, procedure) => $"{module}.{procedure}" == "Greetings.Hello" ? hello : null, _ => null, prefix);
             },
         };
-        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "NavalBattle.rdcomposition");
+        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "NavalBattle.rdcomposition", "--RDWeb:OpenApi", "true");
         await using var app = await StartAsync(host);
 
         using var response = await app.Client.GetAsync(RDWebOpenApi.DocumentPath.TrimStart('/'), TestContext.CancellationToken);
@@ -147,7 +147,7 @@ public sealed class RDWebHostApplicationTests
     {
         var program = Program(_ => ProgramInvocationResult.Completed(),
             ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello")));
-        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "NavalBattle.rdcomposition");
+        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "NavalBattle.rdcomposition", "--RDWeb:OpenApi", "true");
         await using var app = await StartAsync(host);
 
         using var page = await app.Client.GetAsync($"{RDWebHostApplication.SwaggerPath.TrimStart('/')}/index.html", TestContext.CancellationToken);
@@ -159,19 +159,31 @@ public sealed class RDWebHostApplicationTests
         StringAssert.Contains(await script.Content.ReadAsStringAsync(TestContext.CancellationToken), $"\"..{RDWebOpenApi.DocumentPath}\"");
     }
 
+    // the RDWeb:OpenApi key decides it when it is given, and the environment when it is not: Development serves them, any other does not.
     [TestMethod]
-    public async Task WithOpenApiFalse_TheDocumentIsNotServed_NorItsSwaggerPage()
+    [DataRow("Development", null, true)]
+    [DataRow("Production", null, false)]
+    [DataRow("Staging", null, false)]
+    [DataRow("Production", "true", true)]
+    [DataRow("Development", "false", false)]
+    public async Task TheDocumentAndItsSwaggerPage_AreServedInDevelopment_OrAsOpenApiSays(string environment, string? openApi, bool served)
     {
         var program = Program(_ => ProgramInvocationResult.Completed(),
             ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello")));
-        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", "false");
+        string[] args = openApi is null
+            ? ["--RDWeb:Composition", "app.rdcomposition"]
+            : ["--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", openApi];
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory, EnvironmentName = environment }, Returns(program),
+            TestContext.CancellationToken);
         await using var app = await StartAsync(host);
 
         using var response = await app.Client.GetAsync(RDWebOpenApi.DocumentPath.TrimStart('/'), TestContext.CancellationToken);
         using var page = await app.Client.GetAsync($"{RDWebHostApplication.SwaggerPath.TrimStart('/')}/index.html", TestContext.CancellationToken);
 
-        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.AreEqual(HttpStatusCode.NotFound, page.StatusCode);
+        var expected = served ? HttpStatusCode.OK : HttpStatusCode.NotFound;
+        Assert.AreEqual(expected, response.StatusCode, "the document");
+        Assert.AreEqual(expected, page.StatusCode, "the page");
     }
 
     [TestMethod]

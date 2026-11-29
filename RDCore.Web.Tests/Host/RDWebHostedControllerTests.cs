@@ -28,7 +28,9 @@ public sealed class RDWebHostedControllerTests
         s_host = await RDWebHostApplication.CreateAsync(
             new WebApplicationOptions
             {
-                Args = ["--RDWeb:Composition", Composition], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
+                Args = ["--RDWeb:Composition", Composition, "--RDWeb:OpenApi", "true"],
+                ContentRootPath = AppContext.BaseDirectory,
+                EnvironmentName = "Production",
             },
             context.CancellationToken);
         s_host.Application.Urls.Add("http://127.0.0.1:0");

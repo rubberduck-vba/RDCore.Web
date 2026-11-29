@@ -32,8 +32,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     public const string KeptMachinesSection = "RDWeb:KeptMachines";
 
     /// <summary>
-    /// The configuration key that says whether the host serves the OpenAPI document of its endpoints at <see cref="RDWebOpenApi.DocumentPath"/>:
-    /// <see langword="true"/> unless it is <c>false</c> (<c>--RDWeb:OpenApi false</c>).
+    /// The configuration key that says whether the host serves the OpenAPI document of its endpoints at <see cref="RDWebOpenApi.DocumentPath"/>: by
+    /// default in the Development environment only, and otherwise as it says (<c>--RDWeb:OpenApi true</c>, <c>--RDWeb:OpenApi false</c>).
     /// </summary>
     public const string OpenApiKey = "RDWeb:OpenApi";
 
@@ -125,7 +125,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
                 cancellationToken);
             var kept = new RDWebKeptMachines(program, app.Configuration.GetSection(KeptMachinesSection).Get<RDWebKeptMachinesOptions>() ?? new());
             app.MapRDWebEndpoints(endpoints, pool, kept, dispatches);
-            if (app.Configuration.GetValue(OpenApiKey, defaultValue: true))
+            if (app.Configuration.GetValue(OpenApiKey, defaultValue: app.Environment.IsDevelopment()))
             {
                 MapOpenApi(app, program, Path.GetFileNameWithoutExtension(composition), endpoints, dispatched: dispatches is not null);
             }

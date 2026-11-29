@@ -45,7 +45,7 @@ public static class RDWebOpenApi
     /// </param>
     /// <returns>
     /// The document. Each endpoint is an operation of its route's path, named <c>Module_Procedure</c>, followed by its method when another operation
-    /// has the name, tagged with its module, and described by its procedure's description; each module's tag is described by the module's. A route
+    /// has the name, tagged with its module, and summarized by its procedure's description; each module's tag is described by the module's. A route
     /// parameter is a <c>path</c> parameter, and any other parameter the request binds a <c>query</c> parameter, required unless it is <c>Optional</c>.
     /// A <c>POST</c>'s body parameter is its request body and a query parameter, required in neither: a request without a body binds it from the query
     /// string. Its components are the schemas the operations refer to.
@@ -159,7 +159,7 @@ public static class RDWebOpenApi
         var operation = new JsonObject { ["operationId"] = name, ["tags"] = new JsonArray(endpoint.ModuleName) };
         if (endpoint.Description is { } description)
         {
-            operation["description"] = description;
+            operation["summary"] = description;
         }
 
         if (parameters.Count > 0)
