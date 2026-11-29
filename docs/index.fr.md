@@ -12,10 +12,7 @@
 ---
 ## Ce que c'est
 
-**RDCore.Web** est le cadriciel web de [RDCore](https://rubberduck-vba.github.io/RDCore/index.fr.html). Il sert les procédures des modules d'un projet
-RD-VBA comme points de terminaison HTTP, au moyen d'ASP.NET Core. Des annotations Rubberduck en commentaire les déclarent : `'@Controller` sur
-le module, `'@HttpGet` et `'@HttpPost` sur ses procédures. Les arguments et la valeur d'une procédure passent en JSON, alors l'interface peut être toute
-application qui envoie des requêtes HTTP, comme une application Node.js ou React.
+**RDCore.Web** est le cadriciel web de [RDCore](https://rubberduck-vba.github.io/RDCore/index.fr.html). Il sert les procédures des modules d'un projet RD-VBA comme points de terminaison HTTP, au moyen d'ASP.NET Core. Des annotations Rubberduck en commentaire les déclarent : `'@Controller` sur le module, `'@HttpGet` et `'@HttpPost` sur ses procédures. Les arguments et la valeur d'une procédure passent en JSON, alors l'interface peut être toute application qui envoie des requêtes HTTP, comme une application Node.js ou React.
 
 ```vb
 '@Controller("api")

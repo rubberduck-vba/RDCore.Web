@@ -12,9 +12,7 @@
 ---
 ## What it is
 
-**RDCore.Web** is the web framework of [RDCore](https://rubberduck-vba.github.io/RDCore/). It serves the procedures of an RD-VBA project's modules
-as HTTP endpoints, through ASP.NET Core. Rubberduck comment annotations declare them: `'@Controller` on the module, `'@HttpGet` and `'@HttpPost` on
-its procedures. A procedure's arguments and value pass as JSON, so the frontend can be any app that sends HTTP requests, such as a Node.js or React app.
+**RDCore.Web** is the web framework of [RDCore](https://rubberduck-vba.github.io/RDCore/). It serves the procedures of an RD-VBA project's modules as HTTP endpoints, through ASP.NET Core. Rubberduck comment annotations declare them: `'@Controller` on the module, `'@HttpGet` and `'@HttpPost` on its procedures. A procedure's arguments and value pass as JSON, so the frontend can be any app that sends HTTP requests, such as a Node.js or React app.
 
 ```vb
 '@Controller("api")
