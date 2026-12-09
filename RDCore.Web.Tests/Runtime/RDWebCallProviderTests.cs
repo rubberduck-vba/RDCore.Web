@@ -32,7 +32,7 @@ public sealed class RDWebCallProviderTests
         = LibraryJson.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Symbols", "RDWeb.json")));
 
     // the library's members as the platform reads them from the extension's description, by their key (Library.Owner.Member/kind).
-    private static readonly IReadOnlyDictionary<string, VBTypeMemberSymbol> Members = new LibrarySymbolReader(new Uri("file:///c:/workspace/"))
+    private static readonly IReadOnlyDictionary<string, VBTypeMemberSymbol> Members = new LibrarySymbolReader(new Uri("file:///c:/workspace/"), Environment.Is64BitProcess)
         .Read([Description])
         .SelectMany(symbol => symbol is VBClassModuleSymbol { Members: var members } ? [.. members] : new[] { symbol })
         .OfType<VBTypeMemberSymbol>()
