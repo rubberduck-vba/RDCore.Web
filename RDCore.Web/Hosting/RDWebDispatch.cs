@@ -123,7 +123,7 @@ internal sealed class RDWebDispatchPlanner
         ProgramFactoryCall? factory = null;
         if (controller.IsClass && controller.SyntaxTree!.IsPredeclared())
         {
-            var name = controller.Parse.GetModuleAnnotations().FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory))
+            var name = controller.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory))
                 ?.GetStringArgument() is { Length: > 0 } written ? written : RDWebServiceReader.DefaultFactory;
             var function = FunctionOf(controller, name, controller.Name);
             factory = new ProgramFactoryCall(function.Name, ArgumentsOf(plan, function, $"{controller.Name}.{function.Name}", []));
@@ -232,8 +232,9 @@ internal sealed class RDWebDispatchPlanner
 
     // whether a controller module, or one of its procedures, has one of the annotations.
     private static bool HasAnnotation(RDWebProgramModule module, params string[] names)
-        => module.Parse.GetModuleAnnotations()
-            .Concat(module.SyntaxTree!.Children.OfType<MemberDeclarationNode>().SelectMany(member => module.Parse.GetAnnotations(member)))
+        => module.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue)
+            .Concat(module.SyntaxTree!.Children.OfType<MemberDeclarationNode>()
+                .SelectMany(member => module.Parse.GetAnnotations(member, RDWebAnnotations.Catalogue)))
             .Any(annotation => names.Any(annotation.IsNamed));
 
     private static RDWebStartupException Refused(string format, params object[] arguments)

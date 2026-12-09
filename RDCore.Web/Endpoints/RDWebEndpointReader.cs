@@ -61,7 +61,7 @@ public static class RDWebEndpointReader
     internal static IEnumerable<RDWebAction> Actions(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule = null)
     {
         if (parse.SyntaxTree is not { } module
-            || parse.GetModuleAnnotations().FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.Controller)) is not { } controller)
+            || parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.Controller)) is not { } controller)
         {
             yield break;
         }
@@ -69,13 +69,13 @@ public static class RDWebEndpointReader
         var controllerRoute = controller.GetStringArgument();
 
         // a '@KeptMachine without an argument names an empty key, which no route parameter has: each endpoint of the module refuses it.
-        var keptMachineKey = parse.GetModuleAnnotations().FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.KeptMachine)) is { } kept
+        var keptMachineKey = parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.KeptMachine)) is { } kept
             ? kept.GetStringArgument() ?? string.Empty
             : null;
         var controllerDescription = parse.GetModuleDescription();
         foreach (var procedure in module.Children.OfType<MemberDeclarationNode>().Where(IsPublicProcedure))
         {
-            var annotations = parse.GetAnnotations(procedure);
+            var annotations = parse.GetAnnotations(procedure, RDWebAnnotations.Catalogue);
             var methods = annotations.Where(annotation => RDWebAnnotations.HttpMethodOf(annotation.Name) is not null).ToImmutableArray();
             if (methods.Length > 0)
             {

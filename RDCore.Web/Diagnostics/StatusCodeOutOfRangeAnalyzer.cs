@@ -49,7 +49,7 @@ public sealed class StatusCodeOutOfRangeAnalyzer : IModuleAnalyzer
             if (CodeOf(call) is { StaticValue: VBNumericTypedValue value } literal && value.AsDouble is < LeastCode or > GreatestCode)
             {
                 var written = literal.Spelling ?? value.AsDouble.ToString(CultureInfo.InvariantCulture);
-                yield return new AnalyzerFinding(RDWebDiagnostics.StatusCodeOutOfRange, literal.Location.Range, DiagnosticSeverity.Error,
+                yield return new AnalyzerFinding(RDWebDiagnostics.StatusCodeOutOfRange, literal.SourceLocation.Range, DiagnosticSeverity.Error,
                     AnalyzerMessages.Format(RDWebResources.StatusCodeOutOfRange_Message, written, LeastCode, GreatestCode));
             }
         }

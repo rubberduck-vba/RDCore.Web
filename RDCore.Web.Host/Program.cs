@@ -5,6 +5,7 @@ using RDCore.SDK.Extensibility.Annotations;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Server.Configuration;
 using RDCore.Web.Diagnostics;
+using RDCore.Web.Endpoints;
 using RDCore.Web.Host;
 using RDCore.Web.Runtime;
 using System.Runtime.CompilerServices;
