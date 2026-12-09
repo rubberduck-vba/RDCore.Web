@@ -6,6 +6,7 @@ using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Model.Diagnostics;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.Web.Diagnostics;
@@ -46,7 +47,7 @@ public sealed class RDWebExtensionTests
             .ToArray();
         Assert.IsNotEmpty(declared);
 
-        CollectionAssert.AreEquivalent(declared, RDWebExtensionApp.Analyzers.Select(analyzer => analyzer.GetType()).ToArray());
+        CollectionAssert.AreEquivalent(declared, RDWebExtensionApp.ModuleAnalyzers.Select(analyzer => analyzer.GetType()).ToArray());
     }
 
     [TestMethod]
@@ -63,7 +64,7 @@ public sealed class RDWebExtensionTests
             SyntaxTree = new ModuleNode(Id(0), Lines(0, 4), [procedure]),
             Trivia = [.. Annotated(0, RDWebAnnotations.Controller), .. Annotated(1, RDWebAnnotations.HttpPost)],
         };
-        var handler = new AnalyzerDiagnosticsHandler(RDWebExtensionApp.Diagnostics, RDWebExtensionApp.Analyzers,
+        var handler = new AnalyzerDiagnosticsHandler(DiagnosticFactory.DeclaredBy(typeof(RDWebExtensionApp).Assembly), RDWebExtensionApp.ModuleAnalyzers,
             NullLogger<AnalyzerDiagnosticsHandler>.Instance);
 
         var result = await handler.Handle(new DiagnoseDocumentParams { Json = PlatformJson.Serialize(new DiagnoseDocumentPayload(File, 3, parse)) },
