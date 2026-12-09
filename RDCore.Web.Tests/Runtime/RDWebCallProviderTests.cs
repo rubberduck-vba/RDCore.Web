@@ -4,7 +4,9 @@ using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
+using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Values;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Bindings;
@@ -26,9 +28,12 @@ namespace RDCore.Web.Tests.Runtime;
 [TestClass]
 public sealed class RDWebCallProviderTests
 {
+    private static readonly LibraryDescription Description
+        = LibraryJson.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Symbols", "RDWeb.json")));
+
     // the library's members as the platform reads them from the extension's description, by their key (Library.Owner.Member/kind).
     private static readonly IReadOnlyDictionary<string, VBTypeMemberSymbol> Members = new LibrarySymbolReader(new Uri("file:///c:/workspace/"))
-        .Read([LibraryJson.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Symbols", "RDWeb.json")))])
+        .Read([Description])
         .SelectMany(symbol => symbol is VBClassModuleSymbol { Members: var members } ? [.. members] : new[] { symbol })
         .OfType<VBTypeMemberSymbol>()
         .Where(member => member.GetProperty(SymbolProperties.ExternalTarget) is not null)
@@ -36,50 +41,64 @@ public sealed class RDWebCallProviderTests
 
     private static readonly SourceLocation CallSite = new(new Uri("file:///c:/workspace/OrdersController.cls"), new SourceRange(9, 4, 9, 40));
 
-    // the session's external objects, as a session keeps them: by identity, and each handle by reference.
-    private sealed class ExternalObjects : ISessionExternalObjects
+    // the library's runtime, as a session gives it: one object of a class of the library for each handle, by reference, and what each object holds. Its
+    // let-coercion is never needed: the calls here pass each argument as its parameter's type.
+    private sealed class LibraryRuntime : IExtensionRuntime
     {
-        private readonly Dictionary<VBRuntimeObjectId, (IExternalObjectOwner Owner, object Handle)> _bound = [];
+        private readonly Dictionary<object, VBRuntimeObjectId> _objects = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<VBRuntimeObjectId, (object Handle, string ClassName)> _handles = [];
 
-        public void Bind(VBRuntimeObjectId objectId, IExternalObjectOwner owner, object handle) => _bound[objectId] = (owner, handle);
+        // each value held, with the handle of the object that holds it.
+        public List<(object Holder, VBTypedValue Value)> Held { get; } = [];
 
-        public bool TryGet(VBRuntimeObjectId objectId, [NotNullWhen(true)] out IExternalObjectOwner? owner, [NotNullWhen(true)] out object? handle)
+        public bool TryClassOf(VBRuntimeObjectId identity, [NotNullWhen(true)] out string? className)
         {
-            var found = _bound.TryGetValue(objectId, out var bound);
-            (owner, handle) = found ? bound : (null, null);
-            return found;
+            className = _handles.TryGetValue(identity, out var bound) ? bound.ClassName : null;
+            return className is not null;
         }
 
-        public bool TryFind(IExternalObjectOwner owner, object handle, out VBRuntimeObjectId objectId)
+        public object HandleOf(VBRuntimeObjectId identity) => _handles[identity].Handle;
+
+        public VBObjectValue Wrap(object handle, string className, Action<object>? released = null)
         {
-            objectId = _bound.FirstOrDefault(entry => ReferenceEquals(entry.Value.Owner, owner) && ReferenceEquals(entry.Value.Handle, handle)).Key;
-            return !objectId.Equals(default(VBRuntimeObjectId));
-        }
-
-        public bool TryBeginListening(VBRuntimeObjectId objectId) => false;
-
-        public bool TryEndListening(VBRuntimeObjectId objectId) => false;
-
-        public void Release(VBRuntimeObjectId objectId)
-        {
-            if (_bound.Remove(objectId, out var bound))
+            if (!Description.Classes.Any(declared => declared.Name.Equals(className, StringComparison.OrdinalIgnoreCase)))
             {
-                bound.Owner.Release(bound.Handle);
+                throw new ArgumentException($"'{className}' is not a class of the library.", nameof(className));
             }
-        }
 
-        public void ReleaseAll()
-        {
-            foreach (var objectId in _bound.Keys.ToList())
+            if (!_objects.TryGetValue(handle, out var identity))
             {
-                Release(objectId);
+                identity = new VBRuntimeObjectId();
+                _objects[handle] = identity;
+                _handles[identity] = (handle, className);
             }
-        }
-    }
 
-    // a runtime whose let-coercion this library never needs: the calls here pass each argument as its parameter's type.
-    private sealed class NoCoercion : IExtensionRuntime
-    {
+            return new VBObjectValue(identity);
+        }
+
+        public bool TryUnwrap<T>(IRuntimeValue value, [NotNullWhen(true)] out T? handle) where T : class
+        {
+            handle = value is IRuntimeValue<VBRuntimeObjectId> { StoredValue: var identity } && _handles.TryGetValue(identity, out var bound)
+                ? bound.Handle as T
+                : null;
+            return handle is not null;
+        }
+
+        public VBTypedValue Hold(object handle, VBTypedValue value)
+        {
+            Assert.IsTrue(_objects.ContainsKey(handle), "an object holds a value once it is made");
+            while (value is VBVariantValue variant)
+            {
+                value = variant.TypedValue;
+            }
+
+            Held.Add((handle, value));
+            return value;
+        }
+
+        public RuntimeSemanticsEvaluationResult Error(int number, SourceLocation location, string verbose)
+            => RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(number, location, $"error {number}", verbose));
+
         public IExtensionComparison Compare => throw new AssertFailedException("the library compares nothing");
 
         public RuntimeSemanticsEvaluationResult LetCoerce(VBTypedValue value, VBType type)
@@ -88,18 +107,11 @@ public sealed class RDWebCallProviderTests
         public void Report(string kind, string? message, SourceLocation callSite) => throw new AssertFailedException("the library reports nothing");
     }
 
-    private readonly ExternalObjects _objects = new();
-    private IRuntimeSession _session = null!;
+    private readonly LibraryRuntime _runtime = new();
     private IExternalCallProvider _provider = null!;
 
     [TestInitialize]
-    public void Initialize()
-    {
-        _session = Substitute.For<IRuntimeSession>();
-        _session.ExternalObjects.Returns(_objects);
-        _session.Objects.CreateObject().Returns(_ => new VBRuntimeObjectId());
-        _provider = new RDWebLibraryFactory().Create(_session, new NoCoercion());
-    }
+    public void Initialize() => _provider = new RDWebLibraryFactory().Create(Substitute.For<IRuntimeSession>(), _runtime);
 
     private static IRuntimeValue S(string value) => new VBStringValue(value).RuntimeValue;
 
@@ -125,14 +137,22 @@ public sealed class RDWebCallProviderTests
         return result.Result!;
     }
 
-    // an object a call returns: one of the session's, of the library's own.
+    // an object a call returns: one of the library's own, of the class its member declares it returns.
     private VBRuntimeObjectId ObjectOf(string key, params IRuntimeValue[] arguments)
     {
         var value = (VBObjectValue)Value(key, arguments);
-        Assert.IsTrue(_objects.TryGet(value.Value, out var owner, out _), $"what {key} returns is an object of the library's");
-        Assert.AreSame<object>(_provider, owner);
+        Assert.IsTrue(_runtime.TryClassOf(value.Value, out var className), $"what {key} returns is an object of the library's");
+        Assert.AreEqual(DeclaredClassOf(Members[key]), className, true, $"what {key} returns is of the class it declares");
         return value.Value;
     }
+
+    // the class a member declares it returns, which may be a class read after it, resolved by its name when it is used.
+    private static string DeclaredClassOf(VBTypeMemberSymbol member) => member.ResolvedType switch
+    {
+        VBClassType { Symbol.Name: var name } => name,
+        VBUnresolvedType { DeclaredName: var name } => name[(name.LastIndexOf('.') + 1)..],
+        var type => throw new AssertFailedException($"{member.Name} returns a {type.Name}, not an object"),
+    };
 
     private string StringOf(string key, params IRuntimeValue[] arguments) => ((VBStringValue)Value(key, arguments)).Value;
 
@@ -233,18 +253,29 @@ public sealed class RDWebCallProviderTests
         Assert.AreEqual("order 7", ((VBStringValue)Value("RDWeb.Response.Body/get", O(response))).Value);
     }
 
+    // the body is held for the object that keeps it, and goes with it: a result's for the result, and a response's, a result's body, for the response.
     [TestMethod]
-    public void AnObjectAResultHolds_IsAReferenceOfTheSession_LetGoOfWithTheResult()
+    public void AnObjectABodyIs_IsHeldForTheResult_AndForItsResponse()
     {
         var order = new VBRuntimeObjectId();
 
         var result = ObjectOf("RDWeb.Results.Ok/method", V(new VBObjectValue(order)));
+        var response = ObjectOf("RDWeb.Requests.ResponseOf/method", V(new VBObjectValue(result)));
 
-        _session.Objects.Received(1).AddRef(order, Arg.Any<IBindingHandle>());
         Assert.AreEqual(order, ((VBObjectValue)Value("RDWeb.Result.Body/get", O(result))).Value, "the body is the object");
-        _session.DidNotReceiveWithAnyArgs().ReleaseReference(default, null!);
-        _objects.Release(result);
-        _session.Received(1).ReleaseReference(order, Arg.Any<IBindingHandle>());
+        Assert.AreEqual(order, ((VBObjectValue)Value("RDWeb.Response.Body/get", O(response))).Value, "the response's body is the result's");
+        CollectionAssert.AreEqual(new[] { _runtime.HandleOf(result), _runtime.HandleOf(response) }, _runtime.Held.Select(held => held.Holder).ToArray());
+        Assert.IsTrue(_runtime.Held.All(held => held.Value is VBObjectValue { Value: var value } && value.Equals(order)), "each holds the order");
+    }
+
+    [TestMethod]
+    public void AMemberAnObjectDoesNotHave_IsError438()
+    {
+        var context = ObjectOf("RDWeb.Requests.ContextOf/method", S(Request()));
+
+        var result = Call("RDWeb.Result.StatusCode/get", O(context));
+
+        Assert.AreEqual(438, result.ErrorInfo!.ErrorId, "error 438, Object doesn't support this property or method");
     }
 
     // the request as the host writes it (RDWebRequests.RequestOf).
