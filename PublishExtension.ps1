@@ -5,7 +5,7 @@ Publishes RDCore.Web.Host as the RDWeb extension of an RDCore platform.
 .DESCRIPTION
 The host is published to <PlatformRoot>/Extensions/RDCore.Web/, and `rdc describe-ext` writes its extension.manifest.json there: the language server
 discovers the extension by that manifest, and loads it when "RDCore.Web" is in its Allowed list. The manifest records the SHA-512 of the executable, so
-nothing may change the executable after this script runs.
+nothing may change the executable after this script runs. The folder is deleted first, so that no file of an earlier publish stays in it.
 
 The platform's rdc describes the extension, through the dotnet host (`dotnet runtime/rdc.dll`, the root's rdc being one file), so a tree published for
 another system is described the same way.
