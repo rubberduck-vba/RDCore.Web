@@ -1,41 +1,31 @@
 using RDCore.SDK.Model.Values.Abstract;
-using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
-using RDCore.SDK.Model.Values.Runtime;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime;
 
-// the objects of the RDWeb library, which the provider binds to the session's objects of its classes (RDWebCallProvider). Each is the class of
+// the objects of the RDWeb library, each an object of the session of the library's class of its kind (RDWebCallProvider). Each is the class of
 // Symbols/RDWeb.json of the same name, and holds what the RD-VBA library's class of that name held.
 
-// a value an object of the library holds for the program: an object is held as a reference of the session (Holder), which the provider lets go of with
-// the object that holds the value.
-internal sealed class RDWebHeldValue(VBTypedValue value, VBRuntimeObjectId? held = null, IBindingHandle? holder = null)
+// an object of the library that keeps a body for the program: the object is made first, and then holds its body (IExtensionRuntime.Hold), which goes
+// with it.
+internal abstract class RDWebBodied
 {
-    public VBTypedValue Value { get; } = value;
-
-    public VBRuntimeObjectId? Held { get; } = held;
-
-    public IBindingHandle? Holder { get; } = holder;
-
-    public static RDWebHeldValue Empty { get; } = new(VBEmptyValue.Empty);
+    public VBTypedValue Body { get; set; } = VBEmptyValue.Empty;
 }
 
 // Results' response: a status, and the location, detail and body that go with it.
-internal sealed class RDWebResult(int statusCode, string location, string detail, RDWebHeldValue body)
+internal sealed class RDWebResult(int statusCode, string location, string detail) : RDWebBodied
 {
     public int StatusCode { get; } = statusCode;
 
     public string Location { get; } = location;
 
     public string Detail { get; } = detail;
-
-    public RDWebHeldValue Body { get; } = body;
 }
 
 // what the host answers for the value an action, a filter or a hook returned: a result's parts, or the value as the body.
-internal sealed class RDWebResponse(bool isResult, int statusCode, string location, string detail, RDWebHeldValue body)
+internal sealed class RDWebResponse(bool isResult, int statusCode, string location, string detail) : RDWebBodied
 {
     public bool IsResult { get; } = isResult;
 
@@ -44,8 +34,6 @@ internal sealed class RDWebResponse(bool isResult, int statusCode, string locati
     public string Location { get; } = location;
 
     public string Detail { get; } = detail;
-
-    public RDWebHeldValue Body { get; } = body;
 }
 
 // the user a request is made by: no claims, and not authenticated, when its authentication gave none.

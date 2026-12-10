@@ -65,7 +65,7 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
     // the factory of a controller ('@ControllerFactory, or Create) or of a service (Create); none for a module that is neither.
     private static string? FactoryNameOf(ModuleParseResult parse)
     {
-        var annotations = parse.GetModuleAnnotations();
+        var annotations = parse.GetModuleAnnotations(RDWebAnnotations.Catalogue);
         if (annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.Controller)))
         {
             var factory = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory))?.GetStringArgument();
