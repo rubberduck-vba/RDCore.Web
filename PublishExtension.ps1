@@ -51,6 +51,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $root "runtime/rdc.dll")))
 }
 
 $extensionFolder = Join-Path $root "Extensions/RDCore.Web"
+
+# a folder an earlier publish left holds that build's files (its deps.json, the packages it copied): published over it, they stay, and the extension
+# reads as built on the earlier SDK. Only the extension's own folder is deleted, never the platform root or its other extensions.
+if (Test-Path -LiteralPath $extensionFolder)
+{
+    Remove-Item -LiteralPath $extensionFolder -Recurse -Force
+}
 $arguments = @("publish", (Join-Path $PSScriptRoot "RDCore.Web.Host/RDCore.Web.Host.csproj"), "-c", $Configuration, "-o", $extensionFolder)
 if ($RuntimeIdentifier) { $arguments += @("-r", $RuntimeIdentifier, "--self-contained", "false") }
 if ($SdkVersion) { $arguments += "-p:RDCoreSdkVersion=$SdkVersion" }
