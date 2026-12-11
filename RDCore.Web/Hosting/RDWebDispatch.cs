@@ -82,11 +82,6 @@ internal sealed class RDWebDispatchPlanner
             throw Refused(RDWebResources.Startup_AuthenticationNotServed, asked);
         }
 
-        if (modules.FirstOrDefault(module => HasAnnotation(module, RDWebAnnotations.Authorize, RDWebAnnotations.AllowAnonymous)) is { } annotated)
-        {
-            throw Refused(RDWebResources.Startup_AuthenticationNotServed, annotated.Name);
-        }
-
         var makers = new Dictionary<string, Maker>(StringComparer.OrdinalIgnoreCase);
         foreach (var service in services)
         {
@@ -229,13 +224,6 @@ internal sealed class RDWebDispatchPlanner
 
         return (module, function);
     }
-
-    // whether a controller module, or one of its procedures, has one of the annotations.
-    private static bool HasAnnotation(RDWebProgramModule module, params string[] names)
-        => module.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue)
-            .Concat(module.SyntaxTree!.Children.OfType<MemberDeclarationNode>()
-                .SelectMany(member => module.Parse.GetAnnotations(member, RDWebAnnotations.Catalogue)))
-            .Any(annotation => names.Any(annotation.IsNamed));
 
     private static RDWebStartupException Refused(string format, params object[] arguments)
         => new(string.Format(CultureInfo.CurrentUICulture, format, arguments));
