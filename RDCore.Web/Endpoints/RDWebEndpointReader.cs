@@ -64,7 +64,9 @@ public static class RDWebEndpointReader
     /// <exception cref="RDWebEndpointException">
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
-    /// <exception cref="RDWebStartupException">A module has <c>'@Authorize</c> or <c>'@AllowAnonymous</c> (<see cref="Read(ModuleParseResult, string)"/>).</exception>
+    /// <exception cref="RDWebStartupException">
+    /// A module has <c>'@Authorize</c> or <c>'@AllowAnonymous</c> (<see cref="Read(ModuleParseResult, string)"/>).
+    /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
