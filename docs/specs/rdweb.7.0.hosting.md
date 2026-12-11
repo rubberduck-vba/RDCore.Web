@@ -131,7 +131,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |Services need each other, so none of them can be made first.|Break the cycle.|
 |A `Singleton` is given a `Scoped` or a `Transient` service.|Make that service a `Singleton`, or the singleton shorter-lived.|
 |A factory is not a public `Function` of its class, or a registration or a filter names no public `Function` of a standard module.|Name a public `Function`.|
-|The program asks for authentication or authorization: `'@Authorize`, or a scheme or a policy that `Program.Run` adds.|Remove it. RDCore.Web signs no user in.|
+|The program asks for authentication or authorization: `'@Authorize` or `'@AllowAnonymous` on a controller or an action, or a scheme or a policy that `Program.Run` adds.|Remove it. RDCore.Web signs no user in.|
 
 ---
 ## Implementation
