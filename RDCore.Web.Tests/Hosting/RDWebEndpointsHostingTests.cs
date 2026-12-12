@@ -1,7 +1,9 @@
+using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
+using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -32,6 +34,34 @@ public sealed class RDWebEndpointsHostingTests
         => RunningApplication.StartAsync(app => app.MapRDWebEndpoints(endpoints, pool), TestContext.CancellationToken);
 
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
+
+    // the endpoints a program's controller declares, read as the host reads them: a program of one standard-module controller with one GET action.
+    private static ImmutableArray<RDWebEndpoint> ReadOrders(params string[] moduleAnnotations)
+    {
+        var document = ModuleDocument.Standard("OrdersController").Annotation(RDWebAnnotations.Controller, "api/orders");
+        foreach (var annotation in moduleAnnotations)
+        {
+            document.Annotation(annotation);
+        }
+
+        document.Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"));
+        return RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document.Build()]));
+    }
+
+    [TestMethod]
+    public async Task AnEndpointOfAControllerThatAsksForNoAuthentication_IsMappedAndServed()
+    {
+        await using var pool = await PoolOfAsync(new ScriptedMachine(_ => ProgramInvocationResult.Returned(JsonValue.Create("order 7"))));
+        await using var app = await StartAsync(pool, [.. ReadOrders()]);
+
+        using var response = await app.Client.GetAsync("api/orders/7", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public void AnEndpointOfAControllerThatAsksForAuthorization_IsNeverRead_SoNoMappingServesItToAnyone()
+        => Assert.ThrowsExactly<RDWebStartupException>(() => ReadOrders(RDWebAnnotations.Authorize));
 
     [TestMethod]
     public async Task TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse()

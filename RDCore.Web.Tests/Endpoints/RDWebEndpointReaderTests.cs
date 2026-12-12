@@ -8,6 +8,7 @@ using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Workspace;
 using RDCore.Web.Endpoints;
+using RDCore.Web.Hosting;
 
 namespace RDCore.Web.Tests.Endpoints;
 
@@ -257,6 +258,38 @@ public sealed class RDWebEndpointReaderTests
 
         Assert.AreEqual("Qualified Unqualified", Returning(Controller()));
         Assert.AreEqual("Qualified", Returning(Controller(), ModuleDocument.Class("Result").Build()), "an unqualified Result is the program's own");
+    }
+
+    // a standard-module controller with one action: none a dispatch would serve, so only the reader sees what it asks for.
+    private static ModuleDocument Orders() => ModuleDocument.Standard("OrdersController").Annotation(RDWebAnnotations.Controller, "api/orders");
+
+    private static RDWebStartupException Refused(ModuleDocument document)
+        => Assert.ThrowsExactly<RDWebStartupException>(
+            () => RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document.Build()])));
+
+    [TestMethod]
+    [DataRow(RDWebAnnotations.Authorize, true)]
+    [DataRow(RDWebAnnotations.AllowAnonymous, true)]
+    [DataRow(RDWebAnnotations.Authorize, false)]
+    [DataRow(RDWebAnnotations.AllowAnonymous, false)]
+    public void AModuleThatAsksForAuthentication_OnItselfOrOnAProcedure_IsRefused_NamingIt(string annotation, bool onModule)
+    {
+        var action = (RDWebAnnotations.HttpGet, new[] { "list" });
+        var document = onModule
+            ? Orders().Annotation(annotation).Member("GetOrder", MemberKind.Function, [action])
+            : Orders().Member("GetOrder", MemberKind.Function, [(annotation, []), action]);
+
+        StringAssert.Contains(Refused(document).Message, "OrdersController");
+    }
+
+    [TestMethod]
+    public void AControllerThatAsksForNoAuthentication_IsRead()
+    {
+        var document = Orders().Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["list"])]).Build();
+
+        var endpoint = RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document])).Single();
+
+        Assert.AreEqual("GetOrder", endpoint.ProcedureName);
     }
 
     [TestMethod]
