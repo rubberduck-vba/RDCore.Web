@@ -107,7 +107,7 @@ internal sealed class RDWebRequestContext(string method, string path, IReadOnlyD
     }
 }
 
-// the application's own configuration values, read-only by key in any case.
+// the application's own configuration values, read-only, by key in any case.
 internal sealed class RDWebConfiguration(IReadOnlyDictionary<string, string> values)
 {
     public string? Item(string key) => values.TryGetValue(key, out var value) ? value : null;
