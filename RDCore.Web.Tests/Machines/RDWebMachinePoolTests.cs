@@ -354,9 +354,12 @@ public sealed class RDWebMachinePoolTests
 
         Assert.AreEqual(ExecutionOutcome.Completed, result.Outcome);
         Assert.AreEqual(2, pool.Size);
-        Assert.IsFalse(lost.Waiting[0].IsCompleted, "the request that waited still waits for the survivor");
-        lost.Survivor.Release.SetResult();
+        // the machine the request made returns to the pool as the request ends, and goes to the request that waited longest, while the survivor still
+        // runs: when it is served is not the answer's to say, so the test waits for it.
         Assert.AreEqual(ExecutionOutcome.Completed, (await AnswerOfAsync(lost.Waiting[0])).Outcome);
+        Assert.HasCount(1, lost.Survivor.Machine.Invocations, "the request that waited was not served by the survivor");
+        Assert.AreEqual(2, pool.Size);
+        lost.Survivor.Release.SetResult();
     }
 
     [TestMethod]
