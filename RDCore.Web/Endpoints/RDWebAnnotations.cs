@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using RDCore.SDK.Extensibility.Annotations;
 
 namespace RDCore.Web.Endpoints;
 
@@ -14,6 +15,9 @@ namespace RDCore.Web.Endpoints;
 /// </remarks>
 public static class RDWebAnnotations
 {
+    // the annotations the readers look for are this extension's: the catalogue that says what each annotates (RDWebAnnotationDeclarations).
+    internal static AnnotationCatalogue Catalogue { get; } = new([new AnnotationSet { Declarations = [.. new RDWebAnnotationDeclarations().Declarations] }]);
+
     /// <summary>
     /// The module annotation that makes a module a controller: <c>'@Controller("orders")</c>. Its argument is the route that prefixes the routes of the
     /// module's endpoints; without one, the module's name less a <c>Controller</c> suffix is (<see cref="RDWebEndpoint.ConventionalRouteOf"/>).

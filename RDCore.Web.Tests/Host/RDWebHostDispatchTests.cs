@@ -367,6 +367,8 @@ public sealed class RDWebHostDispatchTests
         StringAssert.Contains(exception.Message, named);
         Assert.IsTrue(program.Made.All(machine => machine.Invocations.All(invocation => invocation.Module == RDWebStartup.ProgramModule)),
             "no request ran");
-        Assert.HasCount(1, program.Made, "the pool made no machine");
+
+        // the endpoints are read before Program.Run runs, so a controller that asks for authorization is refused before any machine is made.
+        Assert.HasCount(why == "authorize" ? 0 : 1, program.Made, "the pool made no machine");
     }
 }

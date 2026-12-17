@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Model;
+using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
@@ -195,6 +196,42 @@ public sealed class RDWebHostApplicationTests
             "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:Pool:MinMachines", "2", "--RDWeb:Pool:MaxMachines", "2");
 
         Assert.HasCount(2, program.Made, "the pool starts with MinMachines machines; its default is 1");
+    }
+
+    // a program with no Program.Run and no service, one standard-module controller whose action takes no context: the host does not dispatch it.
+    private static ScriptedProgram Undispatched(params string[] moduleAnnotations)
+    {
+        var document = ModuleDocument.Standard("OrdersController").Annotation(RDWebAnnotations.Controller, "api/orders");
+        foreach (var annotation in moduleAnnotations)
+        {
+            document.Annotation(annotation);
+        }
+
+        document.Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"));
+        return Program(_ => ProgramInvocationResult.Returned(JsonValue.Create("order 7")), document.Build());
+    }
+
+    [TestMethod]
+    public async Task AnUndispatchedProgramThatAsksForNoAuthentication_IsServed()
+    {
+        await using var host = await CreateAsync(Returns(Undispatched()), "--RDWeb:Composition", "app.rdcomposition");
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync("api/orders/7", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task AnUndispatchedProgramWhoseControllerHasAuthorize_IsAStartupError_AndMakesNoMachine()
+    {
+        var program = Undispatched(RDWebAnnotations.Authorize);
+
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(
+            () => CreateAsync(Returns(program), "--RDWeb:Composition", "app.rdcomposition"));
+
+        StringAssert.Contains(exception.Message, "OrdersController");
+        Assert.IsEmpty(program.Made, "nothing it protects is served: not even a machine is made");
     }
 
     [TestMethod]

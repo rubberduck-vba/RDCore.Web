@@ -346,8 +346,9 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 `'@AllowAnonymous` lets any request reach the controller or the action, even when the controller has `'@Authorize`.
 
 > [!NOTE]
-> **Not implemented.** RDCore.Web signs no user in. A program with `'@Authorize`, or whose `Program.Run` adds an authentication scheme or a policy, is a
-> startup error, and the host serves nothing of it ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+> **Not implemented.** RDCore.Web signs no user in. A program with `'@Authorize` or `'@AllowAnonymous`, on a controller or on an action, or whose
+> `Program.Run` adds an authentication scheme or a policy, is a startup error that names the module, however the program is mapped (`MapRDWebEndpoints`
+> included), and the host serves nothing of it ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
 ### Implementation
 

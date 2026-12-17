@@ -38,7 +38,7 @@ public static class RDWebServiceReader
     public static RDWebService? Read(ModuleParseResult parse, string moduleName, ModuleType moduleType)
     {
         if (parse.SyntaxTree is not { } module
-            || parse.GetModuleAnnotations().FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.Service)) is not { } service)
+            || parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.Service)) is not { } service)
         {
             return null;
         }

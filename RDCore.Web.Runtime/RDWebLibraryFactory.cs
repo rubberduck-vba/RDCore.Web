@@ -10,5 +10,5 @@ namespace RDCore.Web.Runtime;
 public sealed class RDWebLibraryFactory : IExtensionLibraryFactory
 {
     /// <inheritdoc/>
-    public IExternalCallProvider Create(IRuntimeSession session, IExtensionRuntime runtime) => new RDWebCallProvider(session, runtime);
+    public IExternalCallProvider Create(IRuntimeSession session, IExtensionRuntime runtime) => new RDWebCallProvider(runtime);
 }

@@ -1,13 +1,13 @@
 using RDCore.SDK.Extensibility.Annotations;
-using RDCore.Web.Endpoints;
 
-namespace RDCore.Web.Host;
+namespace RDCore.Web.Endpoints;
 
 // the annotations of the RDWeb extension, which `rdc describe-ext` writes into its manifest (ExtensionAnnotationsAttribute, in Program.cs): completion and the
-// platform's checks of where an annotation is legal know them without starting the extension. What each one does is RDWebEndpointReader's.
+// platform's checks of where an annotation is legal know them without starting the extension. What each one does is RDWebEndpointReader's. They live in
+// RDCore.Web, with the readers that need them as a catalogue (RDWebAnnotations.Catalogue), and the host's assembly attribute names them.
 internal sealed class RDWebAnnotationDeclarations : IAnnotationDeclarations
 {
-    // the base name of the resources that describe them: AnnotationDescriptions.resx and its .fr.resx.
+    // the base name of the resources that describe them, which are the host's: AnnotationDescriptions.resx and its .fr.resx.
     public const string DescriptionsResource = "RDCore.Web.Host.AnnotationDescriptions";
 
     // a controller is a standard module or a class module (rdweb.2.0.annotations.md).
