@@ -38,13 +38,13 @@ The pool's size and limits are its options. A pool whose options are out of rang
 |A request arrives and a machine is idle|Runs the procedure on that machine.|
 |No machine is idle, and the pool holds fewer than `MaxMachines`|Makes a machine for the request.|
 |No machine is idle, and the pool holds `MaxMachines`|The request waits for a machine, without holding a thread. A pool of one machine serves its requests one at a time.|
-|A machine cannot be made|A request that was making it fails. The next request that waits makes one in its place, before any request that arrives later.|
+|A machine cannot be made|The request that was making it fails with the error, and the next request that waits tries in its place, before any request that arrives later. A machine that is lost and cannot be replaced leaves its place to the first request that waits, the same way. While machines cannot be made, each request that waits fails with the error in turn, in the order they arrived, even when another machine of the pool is running; a machine that becomes idle serves the request next in line.|
 |The client aborts a request while it waits|The request does not run, and the machine serves the next one.|
 |The procedure completed, raised a run-time error, ran an `End` statement, or was not found|Resets the machine, then makes it idle.|
 |The procedure ended any other way, or the machine failed|Recycles the machine: disposes it, and makes another.|
 |The machine has served `RecycleAfter` requests|Recycles the machine.|
 |A reset fails, or does not complete within `ResetTimeout`|Recycles the machine.|
-|It is disposed|Takes no more requests. It disposes each idle machine at once, and each other machine when its request ends.|
+|It is disposed|Takes no more requests. It disposes each idle machine at once, and each other machine when its request ends, and waits for the machines it is making, resetting or disposing.|
 
 A reset returns the machine to the state it was made in. It releases the module-level variables and `Static` locals, running the `Class_Terminate` of each
 object it releases, closes the open files, clears the error state and restores the current directory. Nothing of one request reaches the next.
