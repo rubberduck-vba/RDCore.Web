@@ -4,11 +4,13 @@ using System.Collections.Concurrent;
 
 namespace RDCore.Web.Tests;
 
-// a program of the test's documents, none unless it gives some, whose machines the test makes: the machines it made, in the order it made them. Its JSON
-// schemas are the test's (Schemas), with the prefix each call asks for.
+// a program of the test's documents, none unless it gives some, whose machines the test makes: the machines it made, in the order it made them. Each
+// machine is made at once, or once what Making gives has ended. Its JSON schemas are the test's (Schemas), with the prefix each call asks for.
 internal sealed class ScriptedProgram(Func<ScriptedMachine> make, IReadOnlyList<RDCoreDocument>? documents = null) : IComposedProgram
 {
     public Func<string, ProgramJsonSchemas>? Schemas { get; init; }
+
+    public Func<CancellationToken, Task>? Making { get; init; }
 
     public ValueTask<ProgramJsonSchemas?> JsonSchemasAsync(string referencePrefix, CancellationToken cancellationToken)
         => ValueTask.FromResult(Schemas?.Invoke(referencePrefix));
@@ -19,11 +21,16 @@ internal sealed class ScriptedProgram(Func<ScriptedMachine> make, IReadOnlyList<
 
     public IReadOnlyList<RDCoreDocument> Documents { get; } = documents ?? [];
 
-    public ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken)
+    public async ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken)
     {
+        if (Making is { } making)
+        {
+            await making(cancellationToken);
+        }
+
         var machine = make();
         Made.Enqueue(machine);
-        return ValueTask.FromResult<IProgramMachine>(machine);
+        return machine;
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

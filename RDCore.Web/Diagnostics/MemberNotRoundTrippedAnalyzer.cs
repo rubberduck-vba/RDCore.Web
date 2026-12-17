@@ -48,7 +48,7 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
             foreach (var parameter in bodies.Select(body => BodyBindings.ParameterOf(action, body)))
             {
                 var fact = semantics.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
-                    && IsNamed(declaration, parameter.Name) && Contains(action.Procedure.SourceLocation.Range, declaration.Location.Range.Start));
+                    && IsNamed(declaration, parameter.Name) && action.Procedure.SourceLocation.Range.Contains(declaration.Location.Range.Start));
                 if (FindingOf(fact, parameter.Name, parameter.NameRange ?? parameter.SourceLocation.Range) is { } finding)
                 {
                     yield return finding;
@@ -69,10 +69,6 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
     }
 
     private static bool IsNamed(DeclarationFactDto declaration, string name) => string.Equals(declaration.Name, name, StringComparison.OrdinalIgnoreCase);
-
-    private static bool Contains(SourceRange range, SourcePosition position)
-        => (position.Line > range.Start.Line || position.Line == range.Start.Line && position.Character >= range.Start.Character)
-            && (position.Line < range.End.Line || position.Line == range.End.Line && position.Character <= range.End.Character);
 
     private static AnalyzerFinding? FindingOf(DeclarationFactDto? declaration, string name, SourceRange range)
     {

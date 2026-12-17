@@ -1,6 +1,5 @@
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
-using System.Collections.Concurrent;
 using System.Threading.Channels;
 
 namespace RDCore.Web.Machines;
@@ -27,10 +26,14 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     private readonly Func<CancellationToken, Task<IProgramMachine>> _create;
     private readonly RDWebMachinePoolOptions _options;
     private readonly TimeProvider _time;
-    private readonly Channel<Pooled> _idle = Channel.CreateUnbounded<Pooled>();
-    private readonly ConcurrentDictionary<Task, bool> _pending = new();
+
+    // the idle machines, and a null for each vacant place, one that a machine left with no other in it: the request that reads it has the place.
+    private readonly Channel<Pooled?> _idle = Channel.CreateUnbounded<Pooled?>();
+
+    private readonly MachineWork _work = new();
     private readonly Lock _gate = new();
     private int _size;
+    private int _vacant;
     private int _abandoned;
     private bool _disposed;
 
@@ -127,52 +130,41 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// <exception cref="ObjectDisposedException">The pool is disposed.</exception>
     public async Task<ProgramInvocationResult> InvokeAsync(ProgramInvocation invocation, CancellationToken cancellationToken)
     {
-        // every deadline of the request is set before anything waits, so that each one runs from the request's arrival.
-        using var deadline = new CancellationTokenSource(_options.RequestTimeout, _time);
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
-        using var answered = new CancellationTokenSource();
-        var abandonment = Task.Delay(_options.RequestTimeout + _options.StopTimeout, _time, answered.Token);
+        await using var deadline = new MachineDeadline(_options.RequestTimeout, _options.StopTimeout, _time, cancellationToken);
+        Pooled pooled;
         try
         {
-            Pooled pooled;
-            try
-            {
-                pooled = await BorrowAsync(request.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-            {
-                return ProgramInvocationResult.Ended(ExecutionOutcome.Refused, RDWebResources.Pool_NoMachineInTime);
-            }
-
-            var invoking = InvokeOnAsync(pooled.Machine, invocation, request.Token);
-            if (await Task.WhenAny(invoking, abandonment).ConfigureAwait(false) != invoking)
-            {
-                Abandon(pooled, invoking);
-                cancellationToken.ThrowIfCancellationRequested();
-                return ProgramInvocationResult.Ended(ExecutionOutcome.Interrupted, RDWebResources.Pool_MachineDidNotStop);
-            }
-
-            ProgramInvocationResult result;
-            try
-            {
-                result = await invoking.ConfigureAwait(false);
-            }
-            catch
-            {
-                Track(RecycleAsync(pooled));
-                throw;
-            }
-
-            // an outcome that leaves the session as a run leaves it; any other leaves it stopped part-way, and the machine goes.
-            var reusable = result.Outcome is ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.Halted
-                or ExecutionOutcome.NotFound;
-            Track(ReturnAsync(pooled, reusable));
-            return result;
+            pooled = await BorrowAsync(deadline.Token).ConfigureAwait(false);
         }
-        finally
+        catch (OperationCanceledException) when (deadline.Expired)
         {
-            await answered.CancelAsync().ConfigureAwait(false);
+            return ProgramInvocationResult.Ended(ExecutionOutcome.Refused, RDWebResources.Pool_NoMachineInTime);
         }
+
+        var invoking = MachineWork.InvokeOnAsync(pooled.Machine, invocation, deadline.Token);
+        if (!await deadline.EndsInTimeAsync(invoking).ConfigureAwait(false))
+        {
+            Abandon(pooled, invoking);
+            cancellationToken.ThrowIfCancellationRequested();
+            return ProgramInvocationResult.Ended(ExecutionOutcome.Interrupted, RDWebResources.Pool_MachineDidNotStop);
+        }
+
+        ProgramInvocationResult result;
+        try
+        {
+            result = await invoking.ConfigureAwait(false);
+        }
+        catch
+        {
+            _work.Start(() => RecycleAsync(pooled));
+            throw;
+        }
+
+        // an outcome that leaves the session as a run leaves it; any other leaves it stopped part-way, and the machine goes.
+        var reusable = result.Outcome is ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.Halted
+            or ExecutionOutcome.NotFound;
+        _work.Start(() => ReturnAsync(pooled, reusable));
+        return result;
     }
 
     /// <summary>
@@ -193,62 +185,94 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             _idle.Writer.TryComplete();
         }
 
-        await Task.WhenAll(_pending.Keys).ConfigureAwait(false);
+        await _work.WhenAllAsync().ConfigureAwait(false);
         while (_idle.Reader.TryRead(out var pooled))
         {
-            await DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
+            await MachineWork.DisposeQuietlyAsync(pooled?.Machine).ConfigureAwait(false);
         }
     }
 
     private async Task<Pooled> BorrowAsync(CancellationToken cancellationToken)
     {
-        bool grows;
+        bool waits;
+        ValueTask<Pooled?> waiting = default;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_idle.Reader.TryRead(out var idle))
+            while (_idle.Reader.TryRead(out var idle))
             {
-                return idle;
+                if (idle is not null)
+                {
+                    return idle;
+                }
+
+                // nobody waits for the place, or it would have been handed over: the pool has it back.
+                _vacant--;
             }
 
-            grows = _size < _options.MaxMachines;
-            if (grows)
+            waits = _size + _vacant >= _options.MaxMachines;
+            if (waits)
+            {
+                // the wait starts under the gate, so that no place left after it goes to another request.
+                waiting = _idle.Reader.ReadAsync(cancellationToken);
+            }
+            else
             {
                 _size++;
             }
         }
 
-        if (grows)
+        if (waits)
         {
             try
             {
-                return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
-            }
-            catch
-            {
-                lock (_gate)
+                if (await waiting.ConfigureAwait(false) is { } returned)
                 {
-                    _size--;
+                    return returned;
                 }
+            }
+            catch (ChannelClosedException)
+            {
+                throw new ObjectDisposedException(GetType().FullName);
+            }
 
-                throw;
+            // the place is this request's: the pool counted it until now, so that no request that came later has it.
+            lock (_gate)
+            {
+                _vacant--;
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _size++;
             }
         }
 
+        return await MakeAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // makes a machine for a place the pool counts already, which the next request that waits has when the machine cannot be made. A request cancelled as it
+    // was handed the place makes none.
+    private async Task<Pooled> MakeAsync(CancellationToken cancellationToken)
+    {
         try
         {
-            return await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
         }
-        catch (ChannelClosedException)
+        catch
         {
-            throw new ObjectDisposedException(GetType().FullName);
+            lock (_gate)
+            {
+                _size--;
+                if (_idle.Writer.TryWrite(null))
+                {
+                    _vacant++;
+                }
+            }
+
+            throw;
         }
     }
 
-    // a machine that throws as it is called is a machine whose invocation threw.
-    private static async Task<ProgramInvocationResult> InvokeOnAsync(IProgramMachine machine, ProgramInvocation invocation, CancellationToken token)
-        => await machine.InvokeAsync(invocation, token).ConfigureAwait(false);
-
+    // a machine that throws as it is called is a machine whose reset threw.
     private static async Task<bool> ResetOnAsync(IProgramMachine machine, CancellationToken token)
         => await machine.ResetAsync(token).ConfigureAwait(false);
 
@@ -260,14 +284,10 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             return;
         }
 
-        // the reset's deadline cancels it; one that has not ended the stop timeout after that is abandoned with its machine.
-        using var deadline = new CancellationTokenSource(_options.ResetTimeout, _time);
-        using var ended = new CancellationTokenSource();
-        var abandonment = Task.Delay(_options.ResetTimeout + _options.StopTimeout, _time, ended.Token);
+        // the reset timeout cancels the reset; one that has not ended the stop timeout after that is abandoned with its machine.
+        await using var deadline = new MachineDeadline(_options.ResetTimeout, _options.StopTimeout, _time, CancellationToken.None);
         var resetting = ResetOnAsync(pooled.Machine, deadline.Token);
-        var first = await Task.WhenAny(resetting, abandonment).ConfigureAwait(false);
-        await ended.CancelAsync().ConfigureAwait(false);
-        if (first != resetting)
+        if (!await deadline.EndsInTimeAsync(resetting).ConfigureAwait(false))
         {
             Abandon(pooled, resetting);
             return;
@@ -289,22 +309,22 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         }
         else if (!TryIdle(pooled))
         {
-            await DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
+            await MachineWork.DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
         }
     }
 
     private async Task RecycleAsync(Pooled pooled)
     {
-        Track(ReplaceAsync());
-        await DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
+        _work.Start(ReplaceAsync);
+        await MachineWork.DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
     }
 
     // the abandoned machine is not waited for: it may never end. It is disposed if it does.
     private void Abandon(Pooled pooled, Task pending)
     {
         Interlocked.Increment(ref _abandoned);
-        _ = DisposeOnceEndedAsync(pooled.Machine, pending);
-        Track(ReplaceAsync());
+        _ = MachineWork.DisposeOnceEndedAsync(pooled.Machine, pending);
+        _work.Start(ReplaceAsync);
     }
 
     // the machine that takes the place of one that went: the pool's size is unchanged, unless it cannot be made.
@@ -319,21 +339,20 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             }
         }
 
+        Pooled made;
         try
         {
-            var machine = await _create(CancellationToken.None).ConfigureAwait(false);
-            if (!TryIdle(new Pooled(machine)))
-            {
-                await DisposeQuietlyAsync(machine).ConfigureAwait(false);
-            }
+            made = await MakeAsync(CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            // the next request that finds no machine idle makes one.
-            lock (_gate)
-            {
-                _size--;
-            }
+            // a request that waits makes one in its place, or the next that finds none idle.
+            return;
+        }
+
+        if (!TryIdle(made))
+        {
+            await MachineWork.DisposeQuietlyAsync(made.Machine).ConfigureAwait(false);
         }
     }
 
@@ -342,39 +361,6 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         lock (_gate)
         {
             return !_disposed && _idle.Writer.TryWrite(pooled);
-        }
-    }
-
-    private void Track(Task work)
-    {
-        _pending.TryAdd(work, true);
-        _ = work.ContinueWith(done => _pending.TryRemove(done, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-    }
-
-    private static async Task DisposeOnceEndedAsync(IProgramMachine machine, Task pending)
-    {
-        try
-        {
-            await pending.ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            // how the abandoned machine's work ended does not matter: the machine goes either way.
-        }
-
-        await DisposeQuietlyAsync(machine).ConfigureAwait(false);
-    }
-
-    // a machine that fails as it is disposed is gone all the same: nothing of it is used again.
-    private static async Task DisposeQuietlyAsync(IProgramMachine machine)
-    {
-        try
-        {
-            await machine.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
         }
     }
 }

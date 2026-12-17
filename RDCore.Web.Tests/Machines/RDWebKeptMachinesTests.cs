@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
-using RDCore.SDK.Workspace;
 using RDCore.Web.Machines;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 
@@ -140,7 +140,7 @@ public sealed class RDWebKeptMachinesTests
     {
         var making = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var machine = Answering(ProgramInvocationResult.Completed());
-        await using var kept = new RDWebKeptMachines(new SlowProgram(making.Task, machine), Options);
+        await using var kept = new RDWebKeptMachines(new ScriptedProgram(() => machine) { Making = making.Task.WaitAsync }, Options);
 
         var first = MakeAsync(kept);
         var second = InvokeAsync(kept);
@@ -186,7 +186,7 @@ public sealed class RDWebKeptMachinesTests
         Assert.AreEqual(outcome, answer.Result?.Outcome, "the request is answered as its machine answered it");
         Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, (await InvokeAsync(kept)).Status);
         Assert.AreEqual(0, kept.Count);
-        await maker[0].Disposed.WaitAsync(Token);
+        await maker[0].AssertDisposedAsync("a machine whose request ended so is disposed", Token);
     }
 
     [TestMethod]
@@ -228,7 +228,7 @@ public sealed class RDWebKeptMachinesTests
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => InvokeAsync(kept));
 
         Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, (await InvokeAsync(kept)).Status);
-        await maker[0].Disposed.WaitAsync(Token);
+        await maker[0].AssertDisposedAsync("a machine whose invocation threw is disposed", Token);
     }
 
     [TestMethod]
@@ -263,7 +263,25 @@ public sealed class RDWebKeptMachinesTests
 
         time.Advance(TimeSpan.FromSeconds(1));
         Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, (await InvokeAsync(kept)).Status);
-        await maker[0].Disposed.WaitAsync(Token);
+        await maker[0].AssertDisposedAsync("a machine idle past its timeout is disposed", Token);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AnIdleTimeoutThatPassedBeforeARequest_DoesNotEndTheMachine_WhenItIsHandledAfterIt()
+    {
+        var time = new LateTimeProvider();
+        await using var kept = new RDWebKeptMachines(Completing(), Options, time);
+        await MakeAsync(kept);
+
+        time.Late = true;
+        time.Advance(Options.IdleTimeout);
+        Assert.AreEqual(RDWebKeptMachineStatus.Served, (await InvokeAsync(kept)).Status);
+        Assert.AreEqual(1, time.RunLate(), "the idle timeout passed, and nothing had handled it");
+
+        Assert.AreEqual(RDWebKeptMachineStatus.Served, (await InvokeAsync(kept)).Status, "the request restarted the idle timeout");
+        time.Advance(Options.IdleTimeout);
+        Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, (await InvokeAsync(kept)).Status);
     }
 
     [TestMethod]
@@ -345,7 +363,9 @@ public sealed class RDWebKeptMachinesTests
 
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
-    public async Task ARequestWhoseMachineDoesNotStopAfterItsDeadline_AnswersInterrupted_AndItsMachineIsDisposedOnceItEnds()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ARequestWhoseMachineDoesNotStopAfterItsDeadline_AnswersInterrupted_AndItsMachineIsDisposedOnceItEnds(bool endsWithAnException)
     {
         var time = new FakeTimeProvider();
         var stuck = new HeldMachine(stopsWhenCancelled: false);
@@ -359,8 +379,16 @@ public sealed class RDWebKeptMachinesTests
         Assert.AreEqual(ExecutionOutcome.Interrupted, answer.Result?.Outcome);
         Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, (await InvokeAsync(kept)).Status);
         Assert.IsFalse(stuck.Machine.IsDisposed, "an abandoned machine is disposed only once it ends");
-        stuck.Release.SetResult();
-        await stuck.Machine.Disposed.WaitAsync(Token);
+        if (endsWithAnException)
+        {
+            stuck.Release.SetException(new InvalidOperationException("the session failed"));
+        }
+        else
+        {
+            stuck.Release.SetResult();
+        }
+
+        await stuck.Machine.AssertDisposedAsync("an abandoned machine is disposed once it ends", Token);
     }
 
     [TestMethod]
@@ -382,7 +410,81 @@ public sealed class RDWebKeptMachinesTests
         await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => InvokeAsync(kept, "game-1"));
         held.Release.SetResult();
         await request;
-        await held.Machine.Disposed.WaitAsync(Token);
+        await held.Machine.AssertDisposedAsync("a machine serving a request is disposed once it ends", Token);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AMachineAbandonedOnceTheRegistryIsDisposed_IsDisposedOnlyOnceItEnds()
+    {
+        // the registry and the request each let go of the machine, in either order: several machines, so that a second disposal does not go unseen.
+        var time = new FakeTimeProvider();
+        var stuck = Enumerable.Range(0, 20).Select(_ => new HeldMachine(stopsWhenCancelled: false)).ToArray();
+        var made = 0;
+        var kept = new RDWebKeptMachines(new ScriptedProgram(() => stuck[made++].Machine), Options, time);
+        var requests = stuck.Select((_, game) => MakeAsync(kept, $"game-{game}")).ToArray();
+        foreach (var machine in stuck)
+        {
+            await machine.Entered.Reader.ReadAsync(Token);
+        }
+
+        await kept.DisposeAsync();
+        time.Advance(Options.RequestTimeout + Options.StopTimeout);
+        foreach (var answer in await Task.WhenAll(requests))
+        {
+            Assert.AreEqual(ExecutionOutcome.Interrupted, answer.Result?.Outcome);
+        }
+
+        foreach (var machine in stuck)
+        {
+            machine.Release.SetResult();
+            await machine.Machine.AssertDisposedAsync("an abandoned machine is disposed once it ends", Token);
+        }
+
+        Assert.IsTrue(stuck.All(machine => !machine.Machine.WasDisposedWhileItRan && machine.Machine.Disposals == 1));
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DisposingTheRegistry_WaitsForAMachineItIsDisposing(bool idle)
+    {
+        var time = new FakeTimeProvider();
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = ResultOf(idle ? ExecutionOutcome.Completed : ExecutionOutcome.Halted);
+        var kept = new RDWebKeptMachines(new ScriptedProgram(() => new ScriptedMachine(_ => result) { Ending = ending.Task }), Options, time);
+        await MakeAsync(kept);
+        time.Advance(Options.IdleTimeout);
+        Assert.AreEqual(0, kept.Count, "its request, or its idle timeout, ended the machine");
+
+        var disposing = kept.DisposeAsync().AsTask();
+        Assert.IsFalse(disposing.IsCompleted, "the machine is still being disposed");
+
+        ending.SetResult();
+        await disposing.WaitAsync(Token);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task DisposingTheRegistry_WaitsForAnIdleMachineItIsTaking()
+    {
+        // the idle timer's disposal is held: the machine has left the registry by then, and its own disposal has not begun.
+        using var time = new HeldTimerProvider();
+        var maker = Completing();
+        var kept = new RDWebKeptMachines(maker, Options, time);
+        await MakeAsync(kept);
+        time.Holds = true;
+        var advancing = Task.Run(() => time.Advance(Options.IdleTimeout), Token);
+        await time.Held.WaitAsync(Token);
+
+        var disposing = kept.DisposeAsync().AsTask();
+        Assert.AreEqual(0, kept.Count);
+        Assert.IsFalse(disposing.IsCompleted || maker[0].IsDisposed, "the machine is the registry's own work");
+
+        time.Release();
+        await Task.WhenAll(advancing, disposing).WaitAsync(Token);
+        Assert.AreEqual(1, maker[0].Disposals);
     }
 
     [TestMethod]
@@ -410,17 +512,77 @@ public sealed class RDWebKeptMachinesTests
         _ => ProgramInvocationResult.Ended(outcome, "It ended."),
     };
 
-    // a program that makes its one machine once the test lets it.
-    private sealed class SlowProgram(Task made, ScriptedMachine machine) : IComposedProgram
+    // a clock that holds the disposal of its timers once Holds is set, until the test releases it.
+    private sealed class HeldTimerProvider : FakeTimeProvider, IDisposable
     {
-        public IReadOnlyList<RDCoreDocument> Documents { get; } = [];
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _release = new(false);
 
-        public async ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken)
+        public bool Holds { get; set; }
+
+        public Task Held => _held.Task;
+
+        public void Release() => _release.Set();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => new Timer(this, base.CreateTimer(callback, state, dueTime, period));
+
+        public void Dispose() => _release.Set();
+
+        private sealed class Timer(HeldTimerProvider time, ITimer timer) : ITimer
         {
-            await made.WaitAsync(cancellationToken);
-            return machine;
-        }
+            public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            public void Dispose()
+            {
+                if (time.Holds)
+                {
+                    time._held.TrySetResult();
+                    time._release.Wait();
+                }
+
+                timer.Dispose();
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+
+    // a clock whose timers' callbacks run when the test lets them, once Late is set, as a thread pool with no free thread runs them.
+    private sealed class LateTimeProvider : FakeTimeProvider
+    {
+        private readonly ConcurrentQueue<Action> _waiting = new();
+
+        public bool Late { get; set; }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => base.CreateTimer(passed =>
+            {
+                if (Late)
+                {
+                    _waiting.Enqueue(() => callback(passed));
+                }
+                else
+                {
+                    callback(passed);
+                }
+            }, state, dueTime, period);
+
+        // runs the callbacks that wait, and says how many there were.
+        public int RunLate()
+        {
+            Late = false;
+            var run = 0;
+            for (; _waiting.TryDequeue(out var callback); run++)
+            {
+                callback();
+            }
+
+            return run;
+        }
     }
 }

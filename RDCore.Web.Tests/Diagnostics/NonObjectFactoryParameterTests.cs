@@ -63,13 +63,16 @@ public sealed class NonObjectFactoryParameterTests
 
     // the facts of the factory's parameters: each one's name, and the kind of type it resolved to.
     private static ModuleSemanticsDto Semantics(params (string Name, DeclaredTypeKind? Kind, bool IsArray)[] parameters)
+        => Semantics([.. parameters.Select(parameter => (5, parameter.Name, parameter.Kind, parameter.IsArray))]);
+
+    private static ModuleSemanticsDto Semantics(params (int Line, string Name, DeclaredTypeKind? Kind, bool IsArray)[] parameters)
         => ModuleSemanticsDto.From(new ModuleSemanticModel(File, [], [])
         {
             Declarations =
             [
                 .. parameters.Select((parameter, index) => new DeclarationFact(
                     new SemanticId(new UriBuilder(File) { Fragment = $"OrdersController.Create.{parameter.Name}" }.Uri), parameter.Name,
-                    DeclarationKind.Parameter, AccessModifier.Public, false, Lines(5, 5, 30 + (20 * index), 34 + (20 * index)), null)
+                    DeclarationKind.Parameter, AccessModifier.Public, false, Lines(parameter.Line, parameter.Line, 30 + (20 * index), 34 + (20 * index)), null)
                 {
                     TypeKind = parameter.Kind,
                     IsArray = parameter.IsArray,
@@ -131,6 +134,14 @@ public sealed class NonObjectFactoryParameterTests
 
         Assert.HasCount(reported ? 1 : 0, findings);
     }
+
+    // the factory is on lines 5 to 9.
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(12)]
+    public void AParameterOfAnotherProcedure_WithTheSameName_DecidesNothing(int line)
+        => Assert.IsEmpty(Findings(Controller(Parameter("kind", "OrderKind", 0)),
+            Semantics((line, "kind", DeclaredTypeKind.Enum, false), (5, "kind", DeclaredTypeKind.Class, false))));
 
     [TestMethod]
     public void AControllerFactoryAnnotation_NamesTheFactoryThatIsRead()

@@ -167,6 +167,19 @@ public sealed class MemberNotRoundTrippedTests
         Assert.IsEmpty(Findings(parse, Semantics(("lead", DeclarationKind.Parameter, 3, [Person]))));
     }
 
+    // the action is on lines 3 to 5; the parameter of that name on the other line is of a class whose members all come back.
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(8)]
+    public void AParameterOfAnotherProcedure_WithTheSameName_IsNotTheBody(int line)
+    {
+        var parse = Parse([Action("Place", MemberKind.Function, 3, 5, "order")],
+            Annotated(0, RDWebAnnotations.Controller), Annotated(2, RDWebAnnotations.HttpPost));
+        var plain = new DeclaredClassFact(TeamClass, "Plain", [Variable("Name", DeclaredTypeKind.Intrinsic, "String")]);
+
+        Assert.HasCount(1, Findings(parse, Semantics(("order", DeclarationKind.Parameter, line, [plain]), ("order", DeclarationKind.Parameter, 3, [Person]))));
+    }
+
     [TestMethod]
     public void WithoutTheHostsFacts_NothingIsReported()
     {
