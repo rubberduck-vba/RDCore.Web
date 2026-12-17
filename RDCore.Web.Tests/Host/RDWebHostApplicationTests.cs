@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Declarations;
@@ -185,6 +187,52 @@ public sealed class RDWebHostApplicationTests
         var expected = served ? HttpStatusCode.OK : HttpStatusCode.NotFound;
         Assert.AreEqual(expected, response.StatusCode, "the document");
         Assert.AreEqual(expected, page.StatusCode, "the page");
+    }
+
+    // ASP.NET Core's own appsettings.json source reloads when the file changes, and so does the host's: the source's setting is read, never a file watcher.
+    [TestMethod]
+    public async Task TheHostsOwnAppsettingsJson_IsReloadedWhenItChanges_AsTheApplicationsIs()
+    {
+        await using var host = await CreateAsync(NoLoad);
+
+        var sources = ((IConfigurationBuilder)host.Application.Configuration).Sources.OfType<JsonConfigurationSource>()
+            .Where(source => source.Path == "appsettings.json").ToList();
+
+        Assert.IsGreaterThanOrEqualTo(2, sources.Count, "the host's file and the application's");
+        Assert.IsTrue(sources.All(source => source.ReloadOnChange), "every appsettings.json source reloads on change");
+    }
+
+    // an application's folder of its own, which is not the host's: the host's appsettings.json is beside its assembly, as a publish has it, and says Warning.
+    [TestMethod]
+    [DataRow(null, null, "Warning")]
+    [DataRow("Error", null, "Error")]
+    [DataRow("Error", "Critical", "Critical")]
+    public async Task TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheApplicationsFile_WhichIsUnderTheCommandLine(
+        string? file, string? commandLine, string expected)
+    {
+        const string key = "Logging:LogLevel:Microsoft.AspNetCore";
+        var folder = Directory.CreateTempSubdirectory("rdweb-app-");
+        try
+        {
+            if (file is not null)
+            {
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.json"),
+                    $$"""{ "Logging": { "LogLevel": { "Microsoft.AspNetCore": "{{file}}" } } }""", TestContext.CancellationToken);
+            }
+
+            await using var host = await RDWebHostApplication.CreateAsync(
+                new WebApplicationOptions
+                {
+                    Args = commandLine is null ? [] : [$"--{key}", commandLine], ContentRootPath = folder.FullName, EnvironmentName = "Production",
+                },
+                NoLoad, TestContext.CancellationToken);
+
+            Assert.AreEqual(expected, host.Application.Configuration[key]);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     [TestMethod]

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Runtime.Hosting;
@@ -80,6 +82,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
 
     /// <summary>
     /// Builds the application. It serves the files of its web root (<c>wwwroot</c>, or <c>--webroot &lt;folder&gt;</c>), <c>index.html</c> at the root.
+    /// Its configuration is ASP.NET Core's for its content root, over the <c>appsettings.json</c> beside the host.
     /// When its configuration names a composition (<see cref="CompositionKey"/>), it loads the program, is the external host of its machines
     /// (<see cref="ProgramExternalHost"/>), starts the machine pool and the kept machines with the options of their sections, and maps the endpoints of
     /// the program's controller modules.
@@ -99,7 +102,9 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     internal static async Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options,
         Func<string, ComposedProgramOptions, CancellationToken, Task<IComposedProgram>> load, CancellationToken cancellationToken)
     {
-        var app = WebApplication.CreateBuilder(options).Build();
+        var builder = WebApplication.CreateBuilder(options);
+        builder.Configuration.Sources.Insert(0, HostSettings());
+        var app = builder.Build();
         app.UseDefaultFiles();
         app.UseStaticFiles();
         if (app.Configuration[CompositionKey] is not { Length: > 0 } composition)
@@ -164,6 +169,16 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             throw;
         }
     }
+
+    // the appsettings.json beside the host, wherever it is started from. It is the first source, and each later one wins over it: the appsettings.json of the
+    // content root, the folder of the application it serves, is one of them.
+    private static JsonConfigurationSource HostSettings() => new()
+    {
+        FileProvider = new PhysicalFileProvider(AppContext.BaseDirectory),
+        Path = "appsettings.json",
+        Optional = true,
+        ReloadOnChange = true,
+    };
 
     // the host's configuration as Program.Run's builder is given it: each key that has a value, with its value, as a string.
     private static JsonObject ConfigurationOf(IConfiguration configuration)

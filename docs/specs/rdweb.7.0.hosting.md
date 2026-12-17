@@ -42,9 +42,20 @@ A request to an endpoint's route with another HTTP method answers `405 Method No
 |---|---|
 |By the RDCore platform, with the pipe the platform names|The RDWeb extension: it reports the `RDW` diagnostics of the documents the language server sends it, each linked to its page ([Diagnostics](../diagnostics/rdw00001.md)).|
 |By itself, as the external host of its machines|The process that makes their forms, the objects of automation servers and their native calls. A deployed host needs no `rdc` beside it.|
-|Any other way|An ASP.NET Core application that serves the files of its web root, `index.html` at the root, and the program its configuration names. It reads its command-line arguments and `appsettings.json` as ASP.NET Core does.|
+|Any other way|An ASP.NET Core application that serves the files of its web root, `index.html` at the root, and the program its configuration names.|
 
-The application's configuration:
+The host is started from the application's folder, which is its content root: its web root, its `appsettings.json` and the relative paths of the command line
+are there. The configuration is ASP.NET Core's, over the host's own settings. Where two sources give a key, the later one wins:
+
+1. the `appsettings.json` beside the host, in its own folder;
+2. `appsettings.json` in the application's folder, then `appsettings.{Environment}.json`;
+3. `{ApplicationName}.settings.json` in the application's folder, then `{ApplicationName}.settings.{Environment}.json`;
+4. environment variables;
+5. the command line.
+
+The host has no `UserSecretsId`, so it loads no user secrets.
+
+The host reads these keys:
 
 |Key|Meaning|
 |---|---|
@@ -174,6 +185,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A composed RD-VBA project's actions run in RD-VBA: a `GET` with its route and query arguments, a `POST` with its JSON body as an object of its class, each value as the response|`RDWebHostedControllerTests.AGetAction_RunsInRDVBA_WithItsRouteAndQueryArguments_AndItsValueIsTheResponse`, `RDWebHostedControllerTests.APostAction_RunsInRDVBA_WithItsBodyAsAnObjectOfItsClass_AndTheObjectItReturnsIsTheResponse`|
 |A run-time error of a composed project's action answers `500`, with its number|`RDWebHostedControllerTests.ARunTimeErrorOfAnAction_IsA500_WithTheErrorsNumberInItsProblemDetails`|
 |A composition is loaded from its full path, with the host as its machines' external host, and its endpoints are served|`RDWebHostApplicationTests.AComposition_IsLoadedFromItsFullPath_WithTheHostAsItsMachinesExternalHost_AndItsControllersEndpointsAreServed`|
+|The host's own settings apply wherever it is started from, and the application's file and the command line win over them|`RDWebHostApplicationTests.TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheApplicationsFile_WhichIsUnderTheCommandLine`|
 |The pool's options are read from `RDWeb:Pool`|`RDWebHostApplicationTests.ThePoolsOptions_AreReadFromTheirSection`|
 |A kept machine's endpoint is served by the kept machines, with the options of `RDWeb:KeptMachines`|`RDWebHostApplicationTests.AKeptMachinesEndpoint_IsServedByTheKeptMachines_WithTheOptionsOfTheirSection`|
 |A program's endpoints are those of every module of its documents|`RDWebEndpointReaderTests.AProgramsEndpoints_AreThoseOfEveryModuleOfItsDocuments_BlocksIncluded_EachNamedAsItsDocumentNamesIt`|
