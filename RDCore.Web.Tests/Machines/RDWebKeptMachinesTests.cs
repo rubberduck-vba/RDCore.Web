@@ -445,6 +445,49 @@ public sealed class RDWebKeptMachinesTests
     }
 
     [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DisposingTheRegistry_WaitsForAMachineItIsDisposing(bool idle)
+    {
+        var time = new FakeTimeProvider();
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = ResultOf(idle ? ExecutionOutcome.Completed : ExecutionOutcome.Halted);
+        var kept = new RDWebKeptMachines(new ScriptedProgram(() => new ScriptedMachine(_ => result) { Ending = ending.Task }), Options, time);
+        await MakeAsync(kept);
+        time.Advance(Options.IdleTimeout);
+        Assert.AreEqual(0, kept.Count, "its request, or its idle timeout, ended the machine");
+
+        var disposing = kept.DisposeAsync().AsTask();
+        Assert.IsFalse(disposing.IsCompleted, "the machine is still being disposed");
+
+        ending.SetResult();
+        await disposing.WaitAsync(Token);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task DisposingTheRegistry_WaitsForAnIdleMachineItIsTaking()
+    {
+        // the idle timer's disposal is held: the machine has left the registry by then, and its own disposal has not begun.
+        using var time = new HeldTimerProvider();
+        var maker = Completing();
+        var kept = new RDWebKeptMachines(maker, Options, time);
+        await MakeAsync(kept);
+        time.Holds = true;
+        var advancing = Task.Run(() => time.Advance(Options.IdleTimeout), Token);
+        await time.Held.WaitAsync(Token);
+
+        var disposing = kept.DisposeAsync().AsTask();
+        Assert.AreEqual(0, kept.Count);
+        Assert.IsFalse(disposing.IsCompleted || maker[0].IsDisposed, "the machine is the registry's own work");
+
+        time.Release();
+        await Task.WhenAll(advancing, disposing).WaitAsync(Token);
+        Assert.AreEqual(1, maker[0].Disposals);
+    }
+
+    [TestMethod]
     [DataRow(nameof(RDWebKeptMachinesOptions.MaxMachines))]
     [DataRow(nameof(RDWebKeptMachinesOptions.IdleTimeout))]
     [DataRow(nameof(RDWebKeptMachinesOptions.RequestTimeout))]
@@ -468,6 +511,46 @@ public sealed class RDWebKeptMachinesTests
         ExecutionOutcome.RuntimeError => ProgramInvocationResult.RuntimeError(11, "Division by zero", "VBR00011"),
         _ => ProgramInvocationResult.Ended(outcome, "It ended."),
     };
+
+    // a clock that holds the disposal of its timers once Holds is set, until the test releases it.
+    private sealed class HeldTimerProvider : FakeTimeProvider, IDisposable
+    {
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _release = new(false);
+
+        public bool Holds { get; set; }
+
+        public Task Held => _held.Task;
+
+        public void Release() => _release.Set();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => new Timer(this, base.CreateTimer(callback, state, dueTime, period));
+
+        public void Dispose() => _release.Set();
+
+        private sealed class Timer(HeldTimerProvider time, ITimer timer) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+
+            public void Dispose()
+            {
+                if (time.Holds)
+                {
+                    time._held.TrySetResult();
+                    time._release.Wait();
+                }
+
+                timer.Dispose();
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
 
     // a clock whose timers' callbacks run when the test lets them, once Late is set, as a thread pool with no free thread runs them.
     private sealed class LateTimeProvider : FakeTimeProvider
