@@ -11,7 +11,8 @@ internal sealed class MachineWork
     private TaskCompletionSource? _ended;
 
     // the work counts from before it starts, so that what it does before it first waits, and the work it starts itself, are waited for too. A machine is
-    // taken out of the pool or the registry inside the work, never before it: a disposal finds the machine there, or waits for the work that has it.
+    // taken out of the pool or the registry inside the work, never before it: a disposal finds the machine there, or waits for the work that has it. Only
+    // the machine of a request that still runs, and an abandoned one, are not waited for: they may never end.
     public void Start(Func<Task> work) => _ = RunAsync(work);
 
     // ends once no work runs.

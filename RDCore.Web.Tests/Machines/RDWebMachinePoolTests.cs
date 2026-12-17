@@ -125,7 +125,7 @@ public sealed class RDWebMachinePoolTests
         var maker = new ScriptedProgram(() => Interlocked.Increment(ref makes) switch
         {
             1 => held.Machine,
-            2 => throw new InvalidOperationException("no session"),
+            2 or 4 => throw new InvalidOperationException("no session"),
             _ => Answering(ProgramInvocationResult.Completed()),
         });
         await using var pool = await StartAsync(maker, OneMachine with { RecycleAfter = 1 });
@@ -138,6 +138,10 @@ public sealed class RDWebMachinePoolTests
 
         Assert.AreEqual(ExecutionOutcome.Completed, (await AnswerOfAsync(waiting)).Outcome);
         Assert.HasCount(1, maker[1].Invocations);
+
+        // the machine it made went too, and its replacement failed: the place is whole, and the next request makes one.
+        Assert.AreEqual(ExecutionOutcome.Completed, (await AnswerOfAsync(InvokeAsync(pool))).Outcome);
+        Assert.HasCount(1, maker[2].Invocations);
     }
 
     [TestMethod]
