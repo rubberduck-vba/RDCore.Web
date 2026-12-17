@@ -155,6 +155,7 @@ public sealed class RDWebKeptMachinesTests
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
     [DataRow(ExecutionOutcome.Completed)]
+    [DataRow(ExecutionOutcome.RuntimeError)]
     [DataRow(ExecutionOutcome.NotFound)]
     public async Task AMachineWhoseRequestEndedAsARunEnds_IsKept(ExecutionOutcome outcome)
     {
@@ -171,7 +172,6 @@ public sealed class RDWebKeptMachinesTests
 
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
-    [DataRow(ExecutionOutcome.RuntimeError)]
     [DataRow(ExecutionOutcome.Halted)]
     [DataRow(ExecutionOutcome.Interrupted)]
     [DataRow(ExecutionOutcome.Suspended)]

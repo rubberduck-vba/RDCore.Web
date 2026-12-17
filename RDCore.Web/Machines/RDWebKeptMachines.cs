@@ -12,9 +12,9 @@ namespace RDCore.Web.Machines;
 /// <item>A request that makes a machine makes it for its key, then runs on it; one whose key has a machine already is not run. Any other request runs on
 /// the machine of its key, once its machine is free: one invocation at a time per machine, in the order they arrive. A request waits without holding a
 /// thread.</item>
-/// <item>A request that ends with <see cref="ExecutionOutcome.Completed"/> or <see cref="ExecutionOutcome.NotFound"/> leaves its machine kept. Any other
-/// outcome, among them <see cref="ExecutionOutcome.RuntimeError"/> (an error nothing handles ends the program), an invocation that throws, and a machine that
-/// is abandoned end it: the machine is disposed, and its key has no machine afterwards. The answer of the request that ends it is not changed.</item>
+/// <item>A request that ends with <see cref="ExecutionOutcome.Completed"/>, <see cref="ExecutionOutcome.RuntimeError"/> or
+/// <see cref="ExecutionOutcome.NotFound"/> leaves its machine kept. Any other outcome, an invocation that throws, and a machine that is abandoned end it:
+/// the machine is disposed, and its key has no machine afterwards.</item>
 /// <item>A machine that has had no request for <see cref="RDWebKeptMachinesOptions.IdleTimeout"/> is disposed.</item>
 /// <item>A request that waits for its machine past <see cref="RDWebKeptMachinesOptions.RequestTimeout"/> answers <see cref="ExecutionOutcome.Refused"/>.
 /// One that runs past it is cancelled, and a machine that has not stopped <see cref="RDWebKeptMachinesOptions.StopTimeout"/> later is abandoned: its
@@ -192,7 +192,7 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
             }
 
             // an outcome that leaves the session as a run leaves it keeps the machine; any other leaves it stopped part-way, or ended, and the machine goes.
-            if (result.Outcome is not (ExecutionOutcome.Completed or ExecutionOutcome.NotFound))
+            if (result.Outcome is not (ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.NotFound))
             {
                 End(kept);
             }
