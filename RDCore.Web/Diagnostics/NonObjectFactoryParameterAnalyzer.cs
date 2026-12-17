@@ -3,7 +3,6 @@ using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Expressions;
-using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Semantics;
 using RDCore.Web.Endpoints;
@@ -84,7 +83,7 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
 
         var fact = context.Semantics?.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
             && string.Equals(declaration.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)
-            && Contains(factory.SourceLocation.Range, declaration.Location.Range.Start));
+            && factory.SourceLocation.Range.Contains(declaration.Location.Range.Start));
         if (fact is not null)
         {
             return (fact.TypeKind is null or DeclaredTypeKind.Object or DeclaredTypeKind.Class) && !fact.IsArray;
@@ -95,8 +94,4 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
             && !(IntrinsicTypes.Contains(declared.TypeName)
                 && (declared.QualifierName is null || string.Equals(declared.QualifierName, "VBA", StringComparison.OrdinalIgnoreCase)));
     }
-
-    private static bool Contains(SourceRange range, SourcePosition position)
-        => (position.Line > range.Start.Line || position.Line == range.Start.Line && position.Character >= range.Start.Character)
-            && (position.Line < range.End.Line || position.Line == range.End.Line && position.Character <= range.End.Character);
 }
