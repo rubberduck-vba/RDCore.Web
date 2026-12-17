@@ -183,6 +183,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         FileProvider = new PhysicalFileProvider(AppContext.BaseDirectory),
         Path = "appsettings.json",
         Optional = true,
+        ReloadOnChange = true,
     };
 
     // the application's configuration as Program.Run's builder is given it: each key under App that has a value, by its full name, with its value as a string.

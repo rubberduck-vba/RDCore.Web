@@ -49,8 +49,11 @@ are there. The configuration is ASP.NET Core's, over the host's own settings. Wh
 
 1. the `appsettings.json` beside the host, in its own folder;
 2. `appsettings.json` in the application's folder, then `appsettings.{Environment}.json`;
-3. environment variables;
-4. the command line.
+3. `{ApplicationName}.settings.json` in the application's folder, then `{ApplicationName}.settings.{Environment}.json`;
+4. environment variables;
+5. the command line.
+
+The host has no `UserSecretsId`, so it loads no user secrets.
 
 The host reads these keys:
 
