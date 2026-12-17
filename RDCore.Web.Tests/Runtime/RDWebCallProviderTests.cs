@@ -399,10 +399,10 @@ public sealed class RDWebCallProviderTests
     [TestMethod]
     public void TheConfiguration_ReadsAKeyInAnyCase_AndIsEmptyForAKeyItHasNot()
     {
-        var configuration = ObjectOf("RDWeb.WebApplicationBuilder.Configuration/get", O(Builder(new JsonObject { ["RDWeb:App:Name"] = "Orders" })));
+        var configuration = ObjectOf("RDWeb.WebApplicationBuilder.Configuration/get", O(Builder(new JsonObject { ["App:Name"] = "Orders" })));
 
-        Assert.AreEqual("Orders", ((VBStringValue)Value("RDWeb.Configuration.Item/get", O(configuration), S("rdweb:app:name"))).Value);
-        Assert.IsInstanceOfType<VBEmptyValue>(Value("RDWeb.Configuration.Item/get", O(configuration), S("RDWeb:App:Port")));
+        Assert.AreEqual("Orders", ((VBStringValue)Value("RDWeb.Configuration.Item/get", O(configuration), S("app:name"))).Value);
+        Assert.IsInstanceOfType<VBEmptyValue>(Value("RDWeb.Configuration.Item/get", O(configuration), S("App:Port")));
     }
 
     [TestMethod]

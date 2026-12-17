@@ -42,6 +42,12 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     public const string OpenApiKey = "RDWeb:OpenApi";
 
     /// <summary>
+    /// The configuration section of the application's own values, such as <c>App:Name</c>: the only ones RD-VBA code is given
+    /// (<c>RDWeb.WebApplicationBuilder.Configuration</c>). The others, the environment variables and the connection strings among them, stay the host's.
+    /// </summary>
+    public const string AppSection = "App";
+
+    /// <summary>
     /// The path of the page that shows the OpenAPI document and calls each endpoint from it (Swagger UI), served with the document
     /// (<see cref="OpenApiKey"/>).
     /// </summary>
@@ -179,13 +185,14 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         Optional = true,
     };
 
-    // the host's configuration as Program.Run's builder is given it: each key that has a value, with its value, as a string.
+    // the application's configuration as Program.Run's builder is given it: each key under App that has a value, by its full name, with its value as a string.
+    // A value of the key App itself is not under it: an environment variable named APP is nobody's setting.
     private static JsonObject ConfigurationOf(IConfiguration configuration)
     {
         var values = new JsonObject();
-        foreach (var (key, value) in configuration.AsEnumerable())
+        foreach (var (key, value) in configuration.GetSection(AppSection).AsEnumerable())
         {
-            if (value is not null)
+            if (value is not null && key.Length > AppSection.Length)
             {
                 values[key] = value;
             }

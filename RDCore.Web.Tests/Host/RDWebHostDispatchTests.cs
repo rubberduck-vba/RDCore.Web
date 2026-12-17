@@ -83,19 +83,69 @@ public sealed class RDWebHostDispatchTests
     {
         var program = Program(_ => Body(null), Recorded(), EntryPoint(), OrdersController());
 
-        await using var host = await CreateAsync(program, "--RDWeb:App:Name", "Orders");
+        await using var host = await CreateAsync(program, "--App:Name", "Orders");
 
         var startup = program[0].Invocations.Single();
         Assert.AreEqual("Program.Run", $"{startup.Module}.{startup.Procedure}");
         var builder = startup.Calls.Single();
         Assert.AreEqual("builder RDWeb.Startup.CreateBuilder", $"{builder.Name} {builder.Module}.{builder.Procedure}");
         var configuration = TextOf(builder.Arguments.Single());
-        Assert.AreEqual("Orders", configuration["RDWeb:App:Name"]?.GetValue<string>());
+        Assert.AreEqual("Orders", configuration["App:Name"]?.GetValue<string>());
         Assert.AreEqual("builder", ((ProgramCallArgument)startup.ProcedureArguments.Single()).Call, "Run's own parameter is given the builder");
         var recorded = startup.ResultCalls.Single();
         Assert.AreEqual("RDWeb.Startup.Recorded", $"{recorded.Module}.{recorded.Procedure}");
         Assert.IsTrue(program[0].IsDisposed, "Program.Run's machine is disposed once it has run");
         Assert.IsTrue(program.Made.Skip(1).All(machine => machine.Invocations.IsEmpty), "the pool's machines run nothing at startup");
+    }
+
+    // every source of the host's configuration, each with a value under App and one that is not: RD-VBA code is given exactly the first ones. The variables'
+    // names are the test's own, and they are set only while the host is made.
+    [TestMethod]
+    public async Task ProgramRun_IsGivenTheValuesUnderApp_AndNoOther_WhateverTheirSource()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        (string Name, string Value)[] variables =
+        [
+            ($"App__Env{id}", "named"), ($"SECRET_{id}", "no"), ($"APPLICATION__{id}", "no"), ($"RDWeb__App__{id}", "no"), ($"SQLCONNSTR_{id}", "no"),
+        ];
+        var folder = Directory.CreateTempSubdirectory("rdweb-app-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.json"),
+                """{ "App": { "Name": "Orders", "Hosts": [ "a", "b" ] }, "ConnectionStrings": { "Main": "no" }, "AppSecret": "no" }""",
+                TestContext.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.Production.json"),
+                """{ "App": { "Page": { "Size": 20 } }, "RDWeb": { "Pool": { "MaxMachines": 1 } } }""", TestContext.CancellationToken);
+            foreach (var (name, value) in variables)
+            {
+                Environment.SetEnvironmentVariable(name, value);
+            }
+
+            var program = Program(_ => Body(null), Recorded(), EntryPoint(), OrdersController());
+            await using var host = await RDWebHostApplication.CreateAsync(
+                new WebApplicationOptions
+                {
+                    Args = ["--RDWeb:Composition", "app.rdcomposition", "--app:Port", "80", "--App", "no", "--Token", "no"],
+                    ContentRootPath = folder.FullName,
+                    EnvironmentName = "Production",
+                },
+                (_, _, _) => Task.FromResult<IComposedProgram>(program), TestContext.CancellationToken);
+
+            Assert.AreEqual("no", host.Application.Configuration[$"ConnectionStrings:{id}"], "premise: the host has the values that are not given");
+            var given = TextOf(program[0].Invocations.Single().Calls.Single().Arguments.Single());
+            CollectionAssert.AreEquivalent(
+                new[] { "app:name=Orders", "app:hosts:0=a", "app:hosts:1=b", "app:page:size=20", $"app:env{id}=named", "app:port=80" },
+                given.Select(pair => $"{pair.Key.ToLowerInvariant()}={pair.Value}").ToArray());
+        }
+        finally
+        {
+            foreach (var (name, _) in variables)
+            {
+                Environment.SetEnvironmentVariable(name, null);
+            }
+
+            folder.Delete(recursive: true);
+        }
     }
 
     [TestMethod]
