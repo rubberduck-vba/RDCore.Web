@@ -98,6 +98,9 @@ The path is a full one because `dotnet run` starts the host in its project folde
 maps the endpoints of its controllers before it serves any request. [§7.2 The RDCore.Web Host](specs/rdweb.7.0.hosting.md#72-the-rdcoreweb-host) lists
 its other options.
 
+A program reads the environment variables of the host's process with `Environ`, unless the execution policy of the platform that composed it forbids it
+([Execution Policy](specs/rdweb.7.0.hosting.md#execution-policy)).
+
 `RDWebHostApplicationTests.AComposition_IsLoadedFromItsFullPath_WithTheHostAsItsMachinesExternalHost_AndItsControllersEndpointsAreServed` pins the
 loading and the endpoints.
 
