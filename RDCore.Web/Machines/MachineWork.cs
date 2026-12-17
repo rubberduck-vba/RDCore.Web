@@ -1,28 +1,56 @@
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
-using System.Collections.Concurrent;
 
 namespace RDCore.Web.Machines;
 
 // what the pool and the kept machines do with their machines, and the work of theirs that their disposal waits for.
 internal sealed class MachineWork
 {
-    private readonly ConcurrentDictionary<Task, bool> _pending = new();
+    private readonly Lock _gate = new();
+    private int _running;
+    private TaskCompletionSource? _ended;
 
-    public void Track(Task work)
+    // the work counts from before it starts, so that what it does before it first waits, and the work it starts itself, are waited for too.
+    public void Start(Func<Task> work) => _ = RunAsync(work);
+
+    // ends once no work runs.
+    public Task WhenAllAsync()
     {
-        _pending.TryAdd(work, true);
-        _ = work.ContinueWith(done => _pending.TryRemove(done, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+        lock (_gate)
+        {
+            return _running == 0 ? Task.CompletedTask : (_ended ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        }
     }
 
-    public Task WhenAllAsync() => Task.WhenAll(_pending.Keys);
+    private async Task RunAsync(Func<Task> work)
+    {
+        lock (_gate)
+        {
+            _running++;
+        }
+
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (--_running == 0)
+                {
+                    _ended?.SetResult();
+                    _ended = null;
+                }
+            }
+        }
+    }
 
     // a machine that throws as it is called is a machine whose invocation threw.
     public static async Task<ProgramInvocationResult> InvokeOnAsync(IProgramMachine machine, ProgramInvocation invocation, CancellationToken token)
         => await machine.InvokeAsync(invocation, token).ConfigureAwait(false);
 
-    public static async Task DisposeOnceEndedAsync(IProgramMachine machine, Task pending)
+    public static async Task DisposeOnceEndedAsync(IProgramMachine? machine, Task pending)
     {
         try
         {
@@ -36,7 +64,8 @@ internal sealed class MachineWork
         await DisposeQuietlyAsync(machine).ConfigureAwait(false);
     }
 
-    // a machine that fails as it is disposed is gone all the same: nothing of it is used again. A machine still being made has nothing to dispose.
+    // a machine that fails as it is disposed is gone all the same: nothing of it is used again. There is nothing to dispose of a machine that was
+    // never made, or that another took.
     public static async Task DisposeQuietlyAsync(IProgramMachine? machine)
     {
         if (machine is null)

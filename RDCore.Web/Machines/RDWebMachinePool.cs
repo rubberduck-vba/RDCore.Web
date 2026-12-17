@@ -26,7 +26,10 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     private readonly Func<CancellationToken, Task<IProgramMachine>> _create;
     private readonly RDWebMachinePoolOptions _options;
     private readonly TimeProvider _time;
-    private readonly Channel<Pooled> _idle = Channel.CreateUnbounded<Pooled>();
+
+    // the idle machines, and a null for each place a machine left with no other in it: a request that waits then makes one.
+    private readonly Channel<Pooled?> _idle = Channel.CreateUnbounded<Pooled?>();
+
     private readonly MachineWork _work = new();
     private readonly Lock _gate = new();
     private int _size;
@@ -152,14 +155,14 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         }
         catch
         {
-            _work.Track(RecycleAsync(pooled));
+            _work.Start(() => RecycleAsync(pooled));
             throw;
         }
 
         // an outcome that leaves the session as a run leaves it; any other leaves it stopped part-way, and the machine goes.
         var reusable = result.Outcome is ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.Halted
             or ExecutionOutcome.NotFound;
-        _work.Track(ReturnAsync(pooled, reusable));
+        _work.Start(() => ReturnAsync(pooled, reusable));
         return result;
     }
 
@@ -184,52 +187,72 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         await _work.WhenAllAsync().ConfigureAwait(false);
         while (_idle.Reader.TryRead(out var pooled))
         {
-            await MachineWork.DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
+            await MachineWork.DisposeQuietlyAsync(pooled?.Machine).ConfigureAwait(false);
         }
     }
 
     private async Task<Pooled> BorrowAsync(CancellationToken cancellationToken)
     {
-        bool grows;
-        lock (_gate)
+        while (true)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_idle.Reader.TryRead(out var idle))
+            ValueTask<Pooled?>? waiting = null;
+            lock (_gate)
             {
-                return idle;
-            }
-
-            grows = _size < _options.MaxMachines;
-            if (grows)
-            {
-                _size++;
-            }
-        }
-
-        if (grows)
-        {
-            try
-            {
-                return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
-            }
-            catch
-            {
-                lock (_gate)
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                while (_idle.Reader.TryRead(out var idle))
                 {
-                    _size--;
+                    if (idle is not null)
+                    {
+                        return idle;
+                    }
                 }
 
-                throw;
+                if (_size < _options.MaxMachines)
+                {
+                    _size++;
+                }
+                else
+                {
+                    // the wait starts under the gate, so that no place left after it goes to another request.
+                    waiting = _idle.Reader.ReadAsync(cancellationToken);
+                }
+            }
+
+            if (waiting is null)
+            {
+                return await MakeAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            try
+            {
+                if (await waiting.Value.ConfigureAwait(false) is { } returned)
+                {
+                    return returned;
+                }
+            }
+            catch (ChannelClosedException)
+            {
+                throw new ObjectDisposedException(GetType().FullName);
             }
         }
+    }
 
+    // makes a machine for a place the pool counts already, which is left when the machine cannot be made.
+    private async Task<Pooled> MakeAsync(CancellationToken cancellationToken)
+    {
         try
         {
-            return await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
         }
-        catch (ChannelClosedException)
+        catch
         {
-            throw new ObjectDisposedException(GetType().FullName);
+            lock (_gate)
+            {
+                _size--;
+                _idle.Writer.TryWrite(null);
+            }
+
+            throw;
         }
     }
 
@@ -276,7 +299,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
 
     private async Task RecycleAsync(Pooled pooled)
     {
-        _work.Track(ReplaceAsync());
+        _work.Start(ReplaceAsync);
         await MachineWork.DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
     }
 
@@ -285,7 +308,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     {
         Interlocked.Increment(ref _abandoned);
         _ = MachineWork.DisposeOnceEndedAsync(pooled.Machine, pending);
-        _work.Track(ReplaceAsync());
+        _work.Start(ReplaceAsync);
     }
 
     // the machine that takes the place of one that went: the pool's size is unchanged, unless it cannot be made.
@@ -300,21 +323,20 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             }
         }
 
+        Pooled made;
         try
         {
-            var machine = await _create(CancellationToken.None).ConfigureAwait(false);
-            if (!TryIdle(new Pooled(machine)))
-            {
-                await MachineWork.DisposeQuietlyAsync(machine).ConfigureAwait(false);
-            }
+            made = await MakeAsync(CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            // the next request that finds no machine idle makes one.
-            lock (_gate)
-            {
-                _size--;
-            }
+            // a request that waits makes one in its place, or the next that finds none idle.
+            return;
+        }
+
+        if (!TryIdle(made))
+        {
+            await MachineWork.DisposeQuietlyAsync(made.Machine).ConfigureAwait(false);
         }
     }
 
