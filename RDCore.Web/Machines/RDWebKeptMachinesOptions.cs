@@ -24,4 +24,10 @@ public sealed record class RDWebKeptMachinesOptions
     /// How long a machine whose request was cancelled has to stop, past <see cref="RequestTimeout"/>, before it is abandoned. 5 seconds by default.
     /// </summary>
     public TimeSpan StopTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How long the reset that ends a machine may take, so that the <c>Class_Terminate</c> of the objects it holds run under a deadline. A machine whose
+    /// reset has not stopped <see cref="StopTimeout"/> later is abandoned. 5 seconds by default.
+    /// </summary>
+    public TimeSpan ResetTimeout { get; init; } = TimeSpan.FromSeconds(5);
 }

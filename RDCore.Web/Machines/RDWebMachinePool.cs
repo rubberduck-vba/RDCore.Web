@@ -30,7 +30,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     // the idle machines, and a null for each vacant place, one that a machine left with no other in it: the request that reads it has the place.
     private readonly Channel<Pooled?> _idle = Channel.CreateUnbounded<Pooled?>();
 
-    private readonly MachineWork _work = new();
+    private readonly MachineWork _work;
     private readonly Lock _gate = new();
     private int _size;
     private int _vacant;
@@ -42,6 +42,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         _create = create;
         _options = options;
         _time = time;
+        _work = new MachineWork(options.ResetTimeout, options.StopTimeout, time);
     }
 
     // a machine of the pool, and how many requests it served: only the request or the return that holds the machine reads or writes it.
@@ -81,7 +82,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// <returns>The pool, started.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="RDWebMachinePoolOptions.MaxMachines"/> is less than 1, <see cref="RDWebMachinePoolOptions.MinMachines"/> is negative or more than the
-    /// maximum, <see cref="RDWebMachinePoolOptions.RecycleAfter"/> is less than 1, or a timeout is not positive.
+    /// maximum, <see cref="RDWebMachinePoolOptions.RecycleAfter"/> is less than 1, a timeout is not positive, or a timeout with the stop timeout is more than 49 days.
     /// </exception>
     public static async Task<RDWebMachinePool> StartAsync(IComposedProgram program, RDWebMachinePoolOptions options,
         CancellationToken cancellationToken, TimeProvider? timeProvider = null)
@@ -93,8 +94,8 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(options), options, RDWebResources.Pool_InvalidSize);
         }
 
-        if (options.RecycleAfter < 1 || options.RequestTimeout <= TimeSpan.Zero || options.StopTimeout <= TimeSpan.Zero
-            || options.ResetTimeout <= TimeSpan.Zero)
+        if (options.RecycleAfter < 1 || !MachineDeadline.CanCount(options.RequestTimeout, options.StopTimeout)
+            || !MachineDeadline.CanCount(options.ResetTimeout, options.StopTimeout))
         {
             throw new ArgumentOutOfRangeException(nameof(options), options, RDWebResources.Pool_InvalidLimit);
         }
@@ -144,7 +145,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         var invoking = MachineWork.InvokeOnAsync(pooled.Machine, invocation, deadline.Token);
         if (!await deadline.EndsInTimeAsync(invoking).ConfigureAwait(false))
         {
-            Abandon(pooled, invoking);
+            Abandon(pooled, invoking, reset: true);
             cancellationToken.ThrowIfCancellationRequested();
             return ProgramInvocationResult.Ended(ExecutionOutcome.Interrupted, RDWebResources.Pool_MachineDidNotStop);
         }
@@ -186,10 +187,15 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         }
 
         await _work.WhenAllAsync().ConfigureAwait(false);
+
+        // together, so that stopping the host takes one deadline, not one for each machine.
+        var ending = new List<Task>();
         while (_idle.Reader.TryRead(out var pooled))
         {
-            await MachineWork.DisposeQuietlyAsync(pooled?.Machine).ConfigureAwait(false);
+            ending.Add(_work.EndAsync(pooled?.Machine));
         }
+
+        await Task.WhenAll(ending).ConfigureAwait(false);
     }
 
     private async Task<Pooled> BorrowAsync(CancellationToken cancellationToken)
@@ -222,59 +228,73 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             }
         }
 
-        if (waits)
+        while (true)
         {
+            if (waits)
+            {
+                try
+                {
+                    if (await waiting.ConfigureAwait(false) is { } returned)
+                    {
+                        return returned;
+                    }
+                }
+                catch (ChannelClosedException)
+                {
+                    throw new ObjectDisposedException(GetType().FullName);
+                }
+
+                // the place is this request's: the pool counted it until now, so that no request that came later has it.
+                lock (_gate)
+                {
+                    _vacant--;
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+                    _size++;
+                }
+            }
+
             try
             {
-                if (await waiting.ConfigureAwait(false) is { } returned)
+                return await MakeAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (_gate)
                 {
-                    return returned;
+                    // a request that cannot make a machine waits again while the pool holds another one, which serves it or leaves a place; with none, it
+                    // fails, and leaves its place to the request that waits next. A request that was cancelled waits no more.
+                    if (cancellationToken.IsCancellationRequested || _size <= 1)
+                    {
+                        LeavePlace();
+                        throw;
+                    }
+
+                    _size--;
+                    waiting = _idle.Reader.ReadAsync(cancellationToken);
+                    waits = true;
                 }
             }
-            catch (ChannelClosedException)
-            {
-                throw new ObjectDisposedException(GetType().FullName);
-            }
-
-            // the place is this request's: the pool counted it until now, so that no request that came later has it.
-            lock (_gate)
-            {
-                _vacant--;
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                _size++;
-            }
         }
-
-        return await MakeAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    // makes a machine for a place the pool counts already, which the next request that waits has when the machine cannot be made. A request cancelled as it
-    // was handed the place makes none.
+    // makes a machine for a place the pool counts already; the caller gives the place up when it cannot be made. A request cancelled as it was handed the
+    // place makes none.
     private async Task<Pooled> MakeAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
-        }
-        catch
-        {
-            lock (_gate)
-            {
-                _size--;
-                if (_idle.Writer.TryWrite(null))
-                {
-                    _vacant++;
-                }
-            }
-
-            throw;
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
     }
 
-    // a machine that throws as it is called is a machine whose reset threw.
-    private static async Task<bool> ResetOnAsync(IProgramMachine machine, CancellationToken token)
-        => await machine.ResetAsync(token).ConfigureAwait(false);
+    // gives up a place the pool counted, for the next request that waits: it is written to the queue unless nobody can take it, and is then the pool's own,
+    // for the next request that finds no machine idle. Under the gate.
+    private void LeavePlace()
+    {
+        _size--;
+        if (_idle.Writer.TryWrite(null))
+        {
+            _vacant++;
+        }
+    }
 
     private async Task ReturnAsync(Pooled pooled, bool reusable)
     {
@@ -286,10 +306,10 @@ public sealed class RDWebMachinePool : IAsyncDisposable
 
         // the reset timeout cancels the reset; one that has not ended the stop timeout after that is abandoned with its machine.
         await using var deadline = new MachineDeadline(_options.ResetTimeout, _options.StopTimeout, _time, CancellationToken.None);
-        var resetting = ResetOnAsync(pooled.Machine, deadline.Token);
+        var resetting = MachineWork.ResetOnAsync(pooled.Machine, deadline.Token);
         if (!await deadline.EndsInTimeAsync(resetting).ConfigureAwait(false))
         {
-            Abandon(pooled, resetting);
+            Abandon(pooled, resetting, reset: false);
             return;
         }
 
@@ -309,23 +329,27 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         }
         else if (!TryIdle(pooled))
         {
-            await MachineWork.DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
+            await _work.EndAsync(pooled.Machine).ConfigureAwait(false);
         }
     }
 
     private async Task RecycleAsync(Pooled pooled)
     {
-        _work.Start(ReplaceAsync);
-        await MachineWork.DisposeQuietlyAsync(pooled.Machine).ConfigureAwait(false);
+        StartReplacing();
+        await _work.EndAsync(pooled.Machine).ConfigureAwait(false);
     }
 
-    // the abandoned machine is not waited for: it may never end. It is disposed if it does.
-    private void Abandon(Pooled pooled, Task pending)
+    // the abandoned machine is not waited for: it may never end. It is ended if it does: by a reset after an invocation, and only disposed after a reset.
+    private void Abandon(Pooled pooled, Task pending, bool reset)
     {
         Interlocked.Increment(ref _abandoned);
-        _ = MachineWork.DisposeOnceEndedAsync(pooled.Machine, pending);
-        _work.Start(ReplaceAsync);
+        _ = _work.EndOnceEndedAsync(pooled.Machine, pending, reset);
+        StartReplacing();
     }
+
+    // the work starts on a thread of the pool's own: a machine takes 1 to 2 seconds to make, and the request whose machine went, which got here on its thread,
+    // is answered before.
+    private void StartReplacing() => _work.Start(() => Task.Run(ReplaceAsync));
 
     // the machine that takes the place of one that went: the pool's size is unchanged, unless it cannot be made.
     private async Task ReplaceAsync()
@@ -347,12 +371,17 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         catch (Exception)
         {
             // a request that waits makes one in its place, or the next that finds none idle.
+            lock (_gate)
+            {
+                LeavePlace();
+            }
+
             return;
         }
 
         if (!TryIdle(made))
         {
-            await MachineWork.DisposeQuietlyAsync(made.Machine).ConfigureAwait(false);
+            await _work.EndAsync(made.Machine).ConfigureAwait(false);
         }
     }
 

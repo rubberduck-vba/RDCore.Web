@@ -4,7 +4,7 @@ using RDCore.SDK.Runtime.Hosting;
 namespace RDCore.Web.Machines;
 
 // what the pool and the kept machines do with their machines, and the work of theirs that their disposal waits for.
-internal sealed class MachineWork
+internal sealed class MachineWork(TimeSpan resetTimeout, TimeSpan stopTimeout, TimeProvider time)
 {
     private readonly Lock _gate = new();
     private int _running;
@@ -52,7 +52,13 @@ internal sealed class MachineWork
     public static async Task<ProgramInvocationResult> InvokeOnAsync(IProgramMachine machine, ProgramInvocation invocation, CancellationToken token)
         => await machine.InvokeAsync(invocation, token).ConfigureAwait(false);
 
-    public static async Task DisposeOnceEndedAsync(IProgramMachine? machine, Task pending)
+    // a machine that throws as it is called is a machine whose reset threw.
+    public static async Task<bool> ResetOnAsync(IProgramMachine machine, CancellationToken token)
+        => await machine.ResetAsync(token).ConfigureAwait(false);
+
+    // ends an abandoned machine once its work has ended. An abandoned invocation leaves the machine to end as any other does; an abandoned reset already
+    // was that, and the machine is only disposed.
+    public async Task EndOnceEndedAsync(IProgramMachine? machine, Task pending, bool reset)
     {
         try
         {
@@ -63,18 +69,50 @@ internal sealed class MachineWork
             // how the abandoned machine's work ended does not matter: the machine goes either way.
         }
 
-        await DisposeQuietlyAsync(machine).ConfigureAwait(false);
+        if (reset)
+        {
+            await EndAsync(machine).ConfigureAwait(false);
+        }
+        else if (machine is not null)
+        {
+            await DisposeQuietlyAsync(machine).ConfigureAwait(false);
+        }
     }
 
-    // a machine that fails as it is disposed is gone all the same: nothing of it is used again. There is nothing to dispose of a machine that was
+    // ends a machine: a reset lets go of what it holds, so that each object's Class_Terminate runs under a deadline, and then it is disposed, which finds
+    // nothing left to let go of. A Class_Terminate that never ends would hold a disposal for good, since a disposal takes no token. A machine whose reset
+    // does not stop within the deadlines is abandoned: it is disposed once the reset ends, if it ever does. There is nothing to end of a machine that was
     // never made, or that another took.
-    public static async Task DisposeQuietlyAsync(IProgramMachine? machine)
+    public async Task EndAsync(IProgramMachine? machine)
     {
         if (machine is null)
         {
             return;
         }
 
+        await using var deadline = new MachineDeadline(resetTimeout, stopTimeout, time, CancellationToken.None);
+        var resetting = ResetOnAsync(machine, deadline.Token);
+        if (!await deadline.EndsInTimeAsync(resetting).ConfigureAwait(false))
+        {
+            _ = EndOnceEndedAsync(machine, resetting, reset: false);
+            return;
+        }
+
+        try
+        {
+            await resetting.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // a reset that fails or is cut short has wiped the session all the same, or the machine is disposed regardless.
+        }
+
+        await DisposeQuietlyAsync(machine).ConfigureAwait(false);
+    }
+
+    // a machine that fails as it is disposed is gone all the same: nothing of it is used again.
+    private static async Task DisposeQuietlyAsync(IProgramMachine machine)
+    {
         try
         {
             await machine.DisposeAsync().ConfigureAwait(false);

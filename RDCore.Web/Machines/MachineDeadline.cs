@@ -10,6 +10,14 @@ internal sealed class MachineDeadline : IAsyncDisposable
     private readonly CancellationTokenSource _answered = new();
     private readonly Task _abandonment;
 
+    // the longest a timer, a delay or a cancellation source counts: a millisecond more throws.
+    public static readonly TimeSpan Longest = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
+    // whether the deadlines of a timeout and a stop timeout can be counted: both are over zero, and the two together are at most Longest, since the
+    // abandonment counts them in one delay. Written so that nothing overflows.
+    public static bool CanCount(TimeSpan timeout, TimeSpan stopTimeout)
+        => timeout > TimeSpan.Zero && stopTimeout > TimeSpan.Zero && timeout <= Longest && stopTimeout <= Longest - timeout;
+
     public MachineDeadline(TimeSpan timeout, TimeSpan stopTimeout, TimeProvider time, CancellationToken aborted)
     {
         _aborted = aborted;

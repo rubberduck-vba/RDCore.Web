@@ -27,7 +27,7 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
     private readonly RDWebKeptMachinesOptions _options;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, Kept> _kept = new(StringComparer.Ordinal);
-    private readonly MachineWork _work = new();
+    private readonly MachineWork _work;
     private readonly Lock _gate = new();
     private bool _disposed;
 
@@ -38,14 +38,14 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
     /// <param name="options">The registry's limits.</param>
     /// <param name="timeProvider">The clock of the deadlines; <see cref="TimeProvider.System"/> by default.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="RDWebKeptMachinesOptions.MaxMachines"/> is less than 1, or a timeout is not positive.
+    /// <see cref="RDWebKeptMachinesOptions.MaxMachines"/> is less than 1, a timeout is not positive, or a timeout (the request's with the stop timeout) is more than 49 days.
     /// </exception>
     public RDWebKeptMachines(IComposedProgram program, RDWebKeptMachinesOptions options, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(options);
-        if (options.MaxMachines < 1 || options.IdleTimeout <= TimeSpan.Zero || options.RequestTimeout <= TimeSpan.Zero
-            || options.StopTimeout <= TimeSpan.Zero)
+        if (options.MaxMachines < 1 || options.IdleTimeout <= TimeSpan.Zero || options.IdleTimeout > MachineDeadline.Longest
+            || !MachineDeadline.CanCount(options.RequestTimeout, options.StopTimeout) || !MachineDeadline.CanCount(options.ResetTimeout, options.StopTimeout))
         {
             throw new ArgumentOutOfRangeException(nameof(options), options, RDWebResources.KeptMachines_InvalidLimit);
         }
@@ -53,6 +53,7 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
         _program = program;
         _options = options;
         _time = timeProvider ?? TimeProvider.System;
+        _work = new MachineWork(options.ResetTimeout, options.StopTimeout, _time);
     }
 
     // a kept machine: its key, the machine once it is made, and the turn that one request at a time holds. Gone is set, under the registry's gate, when the
@@ -174,7 +175,7 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
             var invoking = MachineWork.InvokeOnAsync(kept.Machine!, invocation, deadline.Token);
             if (!await deadline.EndsInTimeAsync(invoking).ConfigureAwait(false))
             {
-                _ = MachineWork.DisposeOnceEndedAsync(Take(kept), invoking);
+                _ = _work.EndOnceEndedAsync(Take(kept), invoking, reset: true);
                 cancellationToken.ThrowIfCancellationRequested();
                 return Served(ProgramInvocationResult.Ended(ExecutionOutcome.Interrupted, RDWebResources.Pool_MachineDidNotStop));
             }
@@ -237,20 +238,24 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
             }
         }
 
+        // the free machines end together, so that stopping the host takes one deadline, not one for each machine.
+        var ending = new List<Task>();
         foreach (var kept in all)
         {
             if (await kept.Turn.WaitAsync(0).ConfigureAwait(false))
             {
-                await MachineWork.DisposeQuietlyAsync(Take(kept)).ConfigureAwait(false);
+                var machine = Take(kept);
                 kept.Turn.Release();
+                ending.Add(_work.EndAsync(machine));
             }
             else
             {
-                // a request holds the machine: it is disposed once that request lets go of it, and the registry does not wait for that.
-                _ = DisposeWhenFreeAsync(kept);
+                // a request holds the machine: it is ended once that request lets go of it, and the registry does not wait for that.
+                _ = EndWhenFreeAsync(kept);
             }
         }
 
+        await Task.WhenAll(ending).ConfigureAwait(false);
         await _work.WhenAllAsync().ConfigureAwait(false);
     }
 
@@ -264,7 +269,7 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
         }
     }
 
-    private void End(Kept kept) => _work.Start(() => MachineWork.DisposeQuietlyAsync(Take(kept)));
+    private void End(Kept kept) => _work.Start(() => _work.EndAsync(Take(kept)));
 
     // takes the machine out of the registry, for the one that holds its turn to dispose: whoever takes it next finds none. There is none either when it
     // was never made.
@@ -296,13 +301,14 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
 
         var machine = kept.Uses == uses ? Take(kept) : null;
         kept.Turn.Release();
-        await MachineWork.DisposeQuietlyAsync(machine).ConfigureAwait(false);
+        await _work.EndAsync(machine).ConfigureAwait(false);
     }
 
-    private async Task DisposeWhenFreeAsync(Kept kept)
+    private async Task EndWhenFreeAsync(Kept kept)
     {
         await kept.Turn.WaitAsync().ConfigureAwait(false);
-        await MachineWork.DisposeQuietlyAsync(Take(kept)).ConfigureAwait(false);
+        var machine = Take(kept);
         kept.Turn.Release();
+        await _work.EndAsync(machine).ConfigureAwait(false);
     }
 }

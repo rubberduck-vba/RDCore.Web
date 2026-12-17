@@ -488,21 +488,133 @@ public sealed class RDWebKeptMachinesTests
     }
 
     [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AMachineIdlePastItsIdleTimeout_IsEndedByAResetWithADeadline_AndDisposedOnceItIsCut()
+    {
+        var time = new FakeTimeProvider();
+        var terminate = new ResetThatWaits(stopsWhenCancelled: true);
+        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()) { Reset = terminate.ResetAsync });
+        await using var kept = new RDWebKeptMachines(maker, Options, time);
+        await MakeAsync(kept);
+
+        time.Advance(Options.IdleTimeout);
+        var token = await terminate.EnteredAsync(Token);
+
+        Assert.IsFalse(token.IsCancellationRequested);
+        Assert.IsFalse(maker[0].IsDisposed, "its Class_Terminate has not ended");
+        time.Advance(Options.ResetTimeout);
+        await maker[0].AssertDisposedAsync("a reset cut short ends the machine", Token);
+        Assert.IsTrue(token.IsCancellationRequested);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AMachineWhoseRequestEndsIt_IsEndedByAResetWithADeadline()
+    {
+        var time = new FakeTimeProvider();
+        var terminate = new ResetThatWaits(stopsWhenCancelled: true);
+        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ResultOf(ExecutionOutcome.Halted)) { Reset = terminate.ResetAsync });
+        await using var kept = new RDWebKeptMachines(maker, Options, time);
+        await MakeAsync(kept);
+
+        var token = await terminate.EnteredAsync(Token);
+        time.Advance(Options.ResetTimeout);
+
+        await maker[0].AssertDisposedAsync("a reset cut short ends the machine", Token);
+        Assert.IsTrue(token.IsCancellationRequested);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task DisposingTheRegistry_EndsEachFreeMachineByAResetWithADeadline_AllTogether()
+    {
+        var time = new FakeTimeProvider();
+        var terminate = new ResetThatWaits(stopsWhenCancelled: false);
+        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()) { Reset = terminate.ResetAsync });
+        var kept = new RDWebKeptMachines(maker, Options, time);
+        await MakeAsync(kept, "game-1");
+        await MakeAsync(kept, "game-2");
+        await MakeAsync(kept, "game-3");
+
+        var disposing = kept.DisposeAsync().AsTask();
+        await terminate.EnteredAsync(Token);
+        Assert.IsFalse(disposing.IsCompleted);
+        time.Advance(Options.ResetTimeout + Options.StopTimeout);
+
+        await disposing.WaitAsync(Token);
+        Assert.IsTrue(maker.Made.All(machine => machine.Resets == 1), "every machine was reset at once, none after another's deadline");
+        Assert.IsTrue(maker.Made.All(machine => !machine.IsDisposed), "a machine that has not stopped is disposed only once it ends");
+        terminate.Release.SetResult(true);
+        foreach (var machine in maker.Made)
+        {
+            await machine.AssertDisposedAsync("an abandoned machine is disposed once its reset ends", Token);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task AMachineWhoseResetFailsOrAnswersFalseAsItEnds_IsDisposed(bool throws)
+    {
+        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed())
+        {
+            Reset = _ => throws ? throw new InvalidOperationException("the reset failed") : Task.FromResult(false),
+        });
+        var kept = new RDWebKeptMachines(maker, Options);
+        await MakeAsync(kept);
+
+        await kept.DisposeAsync();
+
+        Assert.AreEqual(1, maker[0].Disposals);
+    }
+
+    [TestMethod]
     [DataRow(nameof(RDWebKeptMachinesOptions.MaxMachines))]
     [DataRow(nameof(RDWebKeptMachinesOptions.IdleTimeout))]
     [DataRow(nameof(RDWebKeptMachinesOptions.RequestTimeout))]
     [DataRow(nameof(RDWebKeptMachinesOptions.StopTimeout))]
-    public void ARegistryWithALimitThatIsNotPositive_IsRefused(string limit)
+    [DataRow("IdleTimeoutMax")]
+    [DataRow("IdleTimeoutOverLongest")]
+    [DataRow("RequestTimeoutMax")]
+    [DataRow("StopTimeoutMax")]
+    [DataRow("RequestAndStopOverLongest")]
+    [DataRow(nameof(RDWebKeptMachinesOptions.ResetTimeout))]
+    [DataRow("ResetTimeoutMax")]
+    [DataRow("ResetAndStopOverLongest")]
+    public void ARegistryWithALimitThatIsOutOfRange_IsRefused(string limit)
     {
         var options = limit switch
         {
             nameof(RDWebKeptMachinesOptions.MaxMachines) => Options with { MaxMachines = 0 },
             nameof(RDWebKeptMachinesOptions.IdleTimeout) => Options with { IdleTimeout = TimeSpan.Zero },
             nameof(RDWebKeptMachinesOptions.RequestTimeout) => Options with { RequestTimeout = TimeSpan.Zero },
-            _ => Options with { StopTimeout = TimeSpan.Zero },
+            nameof(RDWebKeptMachinesOptions.StopTimeout) => Options with { StopTimeout = TimeSpan.Zero },
+            "IdleTimeoutMax" => Options with { IdleTimeout = TimeSpan.MaxValue },
+            "IdleTimeoutOverLongest" => Options with { IdleTimeout = MachineDeadline.Longest + TimeSpan.FromMilliseconds(1) },
+            "RequestTimeoutMax" => Options with { RequestTimeout = TimeSpan.MaxValue },
+            "StopTimeoutMax" => Options with { StopTimeout = TimeSpan.MaxValue },
+            nameof(RDWebKeptMachinesOptions.ResetTimeout) => Options with { ResetTimeout = TimeSpan.Zero },
+            "ResetTimeoutMax" => Options with { ResetTimeout = TimeSpan.MaxValue },
+            "ResetAndStopOverLongest" => Options with { ResetTimeout = MachineDeadline.Longest, StopTimeout = TimeSpan.FromMilliseconds(1) },
+            _ => Options with { RequestTimeout = MachineDeadline.Longest, StopTimeout = TimeSpan.FromMilliseconds(1) },
         };
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new RDWebKeptMachines(Completing(), options));
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task TheLongestTimeoutsThatCount_AreAccepted_AndARequestCompletesAndLeavesItsMachineIdle()
+    {
+        var options = Options with { IdleTimeout = MachineDeadline.Longest, RequestTimeout = MachineDeadline.Longest - Options.StopTimeout };
+        await using var kept = new RDWebKeptMachines(Completing(), options, new FakeTimeProvider());
+
+        var made = await MakeAsync(kept);
+        var later = await InvokeAsync(kept);
+
+        Assert.AreEqual(ExecutionOutcome.Completed, made.Result?.Outcome);
+        Assert.AreEqual(ExecutionOutcome.Completed, later.Result?.Outcome);
     }
 
     private static ProgramInvocationResult ResultOf(ExecutionOutcome outcome) => outcome switch
