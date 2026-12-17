@@ -67,6 +67,19 @@ Each request runs its action in RD-VBA, on a machine of the program: the action'
 RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroot web/dist --urls http://localhost:5000
 ```
 
+### Execution Policy
+
+The program runs under the execution policy of the platform that composed it: `rdc compose` writes the policy of its `platform-settings.json` into the
+composition, and the host adds none of its own. A changed policy applies once the program is composed again.
+
+|The program calls|Then|
+|---|---|
+|A member of a category the policy blocks (`Block`), such as `Environ` or `Shell`|Run-time error 70, *Permission denied*, which the program can handle ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).|
+|A `Declare` procedure the policy allows|It runs in the machines' external host, also when the policy trusts its library: the host runs no native code in its own process.|
+
+The policy allows every category by default, so a program reads the environment variables of the host's process with `Environ`, unless the platform that
+composed it blocks the `Environment` category.
+
 ---
 ## 7.3 The Request Dispatch
 
