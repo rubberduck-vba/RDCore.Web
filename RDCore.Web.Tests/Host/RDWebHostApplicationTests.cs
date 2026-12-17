@@ -187,6 +187,39 @@ public sealed class RDWebHostApplicationTests
         Assert.AreEqual(expected, page.StatusCode, "the page");
     }
 
+    // an application's folder of its own, which is not the host's: the host's appsettings.json is beside its assembly, as a publish has it, and says Warning.
+    [TestMethod]
+    [DataRow(null, null, "Warning")]
+    [DataRow("Error", null, "Error")]
+    [DataRow("Error", "Critical", "Critical")]
+    public async Task TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheApplicationsFile_WhichIsUnderTheCommandLine(
+        string? file, string? commandLine, string expected)
+    {
+        const string key = "Logging:LogLevel:Microsoft.AspNetCore";
+        var folder = Directory.CreateTempSubdirectory("rdweb-app-");
+        try
+        {
+            if (file is not null)
+            {
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.json"),
+                    $$"""{ "Logging": { "LogLevel": { "Microsoft.AspNetCore": "{{file}}" } } }""", TestContext.CancellationToken);
+            }
+
+            await using var host = await RDWebHostApplication.CreateAsync(
+                new WebApplicationOptions
+                {
+                    Args = commandLine is null ? [] : [$"--{key}", commandLine], ContentRootPath = folder.FullName, EnvironmentName = "Production",
+                },
+                NoLoad, TestContext.CancellationToken);
+
+            Assert.AreEqual(expected, host.Application.Configuration[key]);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [TestMethod]
     public async Task ThePoolsOptions_AreReadFromTheirSection()
     {
