@@ -27,12 +27,13 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     private readonly RDWebMachinePoolOptions _options;
     private readonly TimeProvider _time;
 
-    // the idle machines, and a null for each place a machine left with no other in it: a request that waits then makes one.
+    // the idle machines, and a null for each vacant place, one that a machine left with no other in it: the request that reads it has the place.
     private readonly Channel<Pooled?> _idle = Channel.CreateUnbounded<Pooled?>();
 
     private readonly MachineWork _work = new();
     private readonly Lock _gate = new();
     private int _size;
+    private int _vacant;
     private int _abandoned;
     private bool _disposed;
 
@@ -193,39 +194,39 @@ public sealed class RDWebMachinePool : IAsyncDisposable
 
     private async Task<Pooled> BorrowAsync(CancellationToken cancellationToken)
     {
-        while (true)
+        bool waits;
+        ValueTask<Pooled?> waiting = default;
+        lock (_gate)
         {
-            ValueTask<Pooled?>? waiting = null;
-            lock (_gate)
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            while (_idle.Reader.TryRead(out var idle))
             {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                while (_idle.Reader.TryRead(out var idle))
+                if (idle is not null)
                 {
-                    if (idle is not null)
-                    {
-                        return idle;
-                    }
+                    return idle;
                 }
 
-                if (_size < _options.MaxMachines)
-                {
-                    _size++;
-                }
-                else
-                {
-                    // the wait starts under the gate, so that no place left after it goes to another request.
-                    waiting = _idle.Reader.ReadAsync(cancellationToken);
-                }
+                // nobody waits for the place, or it would have been handed over: the pool has it back.
+                _vacant--;
             }
 
-            if (waiting is null)
+            waits = _size + _vacant >= _options.MaxMachines;
+            if (waits)
             {
-                return await MakeAsync(cancellationToken).ConfigureAwait(false);
+                // the wait starts under the gate, so that no place left after it goes to another request.
+                waiting = _idle.Reader.ReadAsync(cancellationToken);
             }
+            else
+            {
+                _size++;
+            }
+        }
 
+        if (waits)
+        {
             try
             {
-                if (await waiting.Value.ConfigureAwait(false) is { } returned)
+                if (await waiting.ConfigureAwait(false) is { } returned)
                 {
                     return returned;
                 }
@@ -234,14 +235,26 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             {
                 throw new ObjectDisposedException(GetType().FullName);
             }
+
+            // the place is this request's: the pool counted it until now, so that no request that came later has it.
+            lock (_gate)
+            {
+                _vacant--;
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _size++;
+            }
         }
+
+        return await MakeAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    // makes a machine for a place the pool counts already, which is left when the machine cannot be made.
+    // makes a machine for a place the pool counts already, which the next request that waits has when the machine cannot be made. A request cancelled as it
+    // was handed the place makes none.
     private async Task<Pooled> MakeAsync(CancellationToken cancellationToken)
     {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
         }
         catch
@@ -249,7 +262,10 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             lock (_gate)
             {
                 _size--;
-                _idle.Writer.TryWrite(null);
+                if (_idle.Writer.TryWrite(null))
+                {
+                    _vacant++;
+                }
             }
 
             throw;

@@ -6,7 +6,7 @@ namespace RDCore.Web.Tests;
 
 // a machine whose answers the test writes: what a session of an RD-VBA program would answer, without the program. It keeps each invocation it was given,
 // counts its resets (clean unless the test's Reset says otherwise), and says when it is disposed, how many
-// times, and whether an invocation was running then. A machine whose FailsAsItIsDisposed is set throws once it has said so.
+// times, and whether an invocation was running then. Its disposal ends as the test's Ending does.
 internal sealed class ScriptedMachine(Func<ProgramInvocation, CancellationToken, Task<ProgramInvocationResult>> answer) : IProgramMachine
 {
     private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -31,7 +31,7 @@ internal sealed class ScriptedMachine(Func<ProgramInvocation, CancellationToken,
 
     public bool WasDisposedWhileItRan { get; private set; }
 
-    public bool FailsAsItIsDisposed { get; init; }
+    public Task Ending { get; init; } = Task.CompletedTask;
 
     public Task Disposed => _disposed.Task;
 
@@ -61,6 +61,6 @@ internal sealed class ScriptedMachine(Func<ProgramInvocation, CancellationToken,
         WasDisposedWhileItRan |= _running is { IsCompleted: false };
         Interlocked.Increment(ref _disposals);
         _disposed.TrySetResult();
-        return FailsAsItIsDisposed ? throw new InvalidOperationException("the session failed as it ended") : ValueTask.CompletedTask;
+        return new ValueTask(Ending);
     }
 }

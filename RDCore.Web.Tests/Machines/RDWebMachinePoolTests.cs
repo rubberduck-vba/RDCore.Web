@@ -169,6 +169,137 @@ public sealed class RDWebMachinePoolTests
 
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task RequestsThatWait_AreServedInTheOrderTheyArrived_WhenAMachineGoesAndCannotBeReplaced()
+    {
+        var served = new ConcurrentQueue<string>();
+        var (pool, machineGoes) = await StartWithAMachineThatGoesAsync(served);
+        var first = RequestAsync(pool, "first");
+        var waiting = new List<Task> { RequestAsync(pool, "A"), RequestAsync(pool, "B") };
+        using (new HeldThreadPool())
+        {
+            // A has the place that the machine left, and no thread to take it on yet, as C arrives.
+            machineGoes.SetResult();
+            Assert.AreEqual(0, pool.Size, "a place with no machine in it is not a machine");
+            waiting.Add(RequestAsync(pool, "C"));
+        }
+
+        await Task.WhenAll([first, .. waiting]).WaitAsync(Token);
+        CollectionAssert.AreEqual(new[] { "A", "B", "C" }, served.ToArray());
+        Assert.AreEqual(1, pool.Size);
+        await pool.DisposeAsync();
+    }
+
+    // a request cancelled before the place is left is out of the line, and one cancelled after has the place, and passes it on.
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ARequestCancelledAsItIsHandedAPlace_MakesNoMachine_AndTheNextThatWaitsMakesOne(bool cancelledFirst)
+    {
+        var served = new ConcurrentQueue<string>();
+        var (pool, machineGoes) = await StartWithAMachineThatGoesAsync(served);
+        using var cancelled = new CancellationTokenSource();
+        var first = RequestAsync(pool, "first");
+        var handed = RequestAsync(pool, "A", cancelled.Token);
+        var next = RequestAsync(pool, "B");
+        using (new HeldThreadPool())
+        {
+            Action[] steps = [machineGoes.SetResult, cancelled.Cancel];
+            foreach (var step in cancelledFirst ? steps.Reverse() : steps)
+            {
+                step();
+            }
+        }
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => handed);
+        Assert.AreEqual(ExecutionOutcome.Completed, (await AnswerOfAsync(next)).Outcome);
+        await first;
+        CollectionAssert.AreEqual(new[] { "B" }, served.ToArray());
+        Assert.AreEqual(1, pool.Size);
+        await pool.DisposeAsync();
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task ARequestHandedAPlaceOfADisposedPool_MakesNoMachine()
+    {
+        var served = new ConcurrentQueue<string>();
+        var (pool, machineGoes) = await StartWithAMachineThatGoesAsync(served);
+        var first = RequestAsync(pool, "first");
+        var handed = RequestAsync(pool, "A");
+        Task disposing;
+        using (new HeldThreadPool())
+        {
+            machineGoes.SetResult();
+            disposing = pool.DisposeAsync().AsTask();
+        }
+
+        await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => handed);
+        await Task.WhenAll(first, disposing).WaitAsync(Token);
+        Assert.IsEmpty(served);
+        Assert.AreEqual(0, pool.Size);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task PlacesLeftWhileNoRequestWaits_AreEachFilledOnce()
+    {
+        var entered = Channel.CreateUnbounded<bool>();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var makes = 0;
+        var maker = new ScriptedProgram(() => Interlocked.Increment(ref makes) <= 2
+            ? throw new InvalidOperationException("no session")
+            : new ScriptedMachine(async (_, _) =>
+            {
+                entered.Writer.TryWrite(true);
+                await release.Task;
+                return ProgramInvocationResult.Completed();
+            }));
+        await using var pool = await StartAsync(maker, new RDWebMachinePoolOptions { MinMachines = 0, MaxMachines = 2 });
+        using (new HeldThreadPool())
+        {
+            _ = InvokeAsync(pool).ContinueWith(failed => failed.Exception, Token, TaskContinuationOptions.None, TaskScheduler.Default);
+            _ = InvokeAsync(pool).ContinueWith(failed => failed.Exception, Token, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        Assert.AreEqual(2, makes);
+        Task<ProgramInvocationResult>[] requests = [InvokeAsync(pool), InvokeAsync(pool), InvokeAsync(pool)];
+        Assert.AreEqual(2, entered.Reader.Count, "each place has a machine, and the third request waits");
+        Assert.AreEqual(2, pool.Size);
+        release.SetResult();
+        foreach (var request in requests)
+        {
+            Assert.AreEqual(ExecutionOutcome.Completed, (await AnswerOfAsync(request)).Outcome);
+        }
+
+        Assert.HasCount(2, maker.Made);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task ARequestCancelledBeforeItsDeadlinePasses_IsCancelled_AndNotRefused()
+    {
+        var time = new FakeTimeProvider();
+        var held = new HeldMachine(stopsWhenCancelled: false);
+        await using var pool = await StartAsync(new ScriptedProgram(() => held.Machine), OneMachine, time);
+        var first = InvokeAsync(pool);
+        await held.Entered.Reader.ReadAsync(Token);
+        using var cancelled = new CancellationTokenSource();
+        var waiting = pool.InvokeAsync(Invocation, cancelled.Token);
+        Action cancel = cancelled.Cancel;
+        using (new HeldThreadPool())
+        {
+            cancel();
+            time.Advance(OneMachine.RequestTimeout);
+        }
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => waiting);
+        held.Release.SetResult();
+        await first;
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
     public async Task ARequestCancelledWhileItWaits_DoesNotRun_AndTheMachineServesTheNextOne()
     {
         var held = new HeldMachine();
@@ -447,7 +578,10 @@ public sealed class RDWebMachinePoolTests
     [Timeout(600_000, CooperativeCancellation = true)]
     public async Task DisposingThePool_DisposesEveryIdleMachine_WhenOneFailsAsItIsDisposed()
     {
-        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()) { FailsAsItIsDisposed = true });
+        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()) 
+        {
+            Ending = Task.FromException(new InvalidOperationException("the session failed as it ended")),
+        });
         var pool = await StartAsync(maker, new RDWebMachinePoolOptions { MinMachines = 2, MaxMachines = 2 });
 
         await pool.DisposeAsync();
@@ -457,7 +591,69 @@ public sealed class RDWebMachinePoolTests
 
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
-    public async Task DisposingThePool_WaitsForTheMachineItIsMaking()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DisposingThePool_WaitsForTheMachineItIsMaking(bool abandoned)
+    {
+        var time = new FakeTimeProvider();
+        var making = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stuck = new HeldMachine(stopsWhenCancelled: !abandoned);
+        var makes = 0;
+        var maker = new ScriptedProgram(() => Interlocked.Increment(ref makes) == 1 ? stuck.Machine : Answering(ProgramInvocationResult.Completed()))
+        {
+            Making = _ => Volatile.Read(ref makes) == 0 ? Task.CompletedTask : making.Task,
+        };
+        var pool = await StartAsync(maker, OneMachine, time);
+        var request = InvokeAsync(pool);
+        await stuck.Entered.Reader.ReadAsync(Token);
+        time.Advance(OneMachine.RequestTimeout + (abandoned ? OneMachine.StopTimeout : TimeSpan.Zero));
+        await request;
+
+        var disposing = pool.DisposeAsync().AsTask();
+        Assert.IsFalse(disposing.IsCompleted, "the machine that takes the place of the first one is being made");
+
+        making.SetResult();
+        await disposing.WaitAsync(Token);
+        Assert.IsTrue(maker[1].IsDisposed);
+        stuck.Release.TrySetResult();
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    [DataRow(ExecutionOutcome.Completed, DisplayName = "its reset")]
+    [DataRow(ExecutionOutcome.Interrupted, DisplayName = "its disposal")]
+    [DataRow(null, DisplayName = "its disposal, its invocation having thrown")]
+    public async Task DisposingThePool_WaitsForAMachineThatIsReturned(ExecutionOutcome? outcome)
+    {
+        // the machine that takes the place of the first one holds nothing, so that only the first one is waited for.
+        var ending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var makes = 0;
+        var maker = new ScriptedProgram(() => Interlocked.Increment(ref makes) > 1
+            ? Answering(ProgramInvocationResult.Completed())
+            : new ScriptedMachine(_ => outcome is { } ended ? ResultOf(ended) : throw new InvalidOperationException("the session failed"))
+            {
+                Reset = _ => ending.Task,
+                Ending = outcome is ExecutionOutcome.Completed ? Task.CompletedTask : ending.Task,
+            });
+        var pool = await StartAsync(maker, OneMachine);
+        var request = InvokeAsync(pool);
+        if (outcome is null)
+        {
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => request);
+        }
+
+        await Task.WhenAny(request);
+        var disposing = pool.DisposeAsync().AsTask();
+        Assert.IsFalse(disposing.IsCompleted, "the machine is still the pool's own work");
+
+        ending.SetResult(true);
+        await disposing.WaitAsync(Token);
+        Assert.IsTrue(maker.Made.All(machine => machine.IsDisposed));
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task DisposingThePoolFromTheMakingOfAMachine_WaitsForIt()
     {
         RDWebMachinePool? pool = null;
         Task? disposing = null;
@@ -510,6 +706,32 @@ public sealed class RDWebMachinePoolTests
 
         await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
             StartAsync(new ScriptedProgram(() => Answering(ProgramInvocationResult.Completed())), options));
+    }
+
+    private static Task<ProgramInvocationResult> RequestAsync(RDWebMachinePool pool, string name, CancellationToken cancellationToken = default)
+        => pool.InvokeAsync(Invocation with { Procedure = name }, cancellationToken);
+
+    // a pool of one machine that goes when the test says so, on the test's own thread, and whose replacement cannot be made; any machine after that says
+    // which requests it served, in their order.
+    private async Task<(RDWebMachinePool Pool, TaskCompletionSource MachineGoes)> StartWithAMachineThatGoesAsync(ConcurrentQueue<string> served)
+    {
+        var goes = new TaskCompletionSource();
+        var makes = 0;
+        var pool = await StartAsync(new ScriptedProgram(() => Interlocked.Increment(ref makes) switch
+        {
+            1 => new ScriptedMachine(async (_, _) =>
+            {
+                await goes.Task;
+                return ResultOf(ExecutionOutcome.Interrupted);
+            }),
+            2 => throw new InvalidOperationException("no session"),
+            _ => new ScriptedMachine(invocation =>
+            {
+                served.Enqueue(invocation.Procedure);
+                return ProgramInvocationResult.Completed();
+            }),
+        }), OneMachine);
+        return (pool, goes);
     }
 
     private static ProgramInvocationResult ResultOf(ExecutionOutcome outcome) => outcome switch

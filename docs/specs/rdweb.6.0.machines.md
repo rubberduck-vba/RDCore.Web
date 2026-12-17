@@ -38,7 +38,7 @@ The pool's size and limits are its options. A pool whose options are out of rang
 |A request arrives and a machine is idle|Runs the procedure on that machine.|
 |No machine is idle, and the pool holds fewer than `MaxMachines`|Makes a machine for the request.|
 |No machine is idle, and the pool holds `MaxMachines`|The request waits for a machine, without holding a thread. A pool of one machine serves its requests one at a time.|
-|A machine cannot be made|A request that was making it fails. The next request that waits makes one in its place.|
+|A machine cannot be made|A request that was making it fails. The next request that waits makes one in its place, before any request that arrives later.|
 |The client aborts a request while it waits|The request does not run, and the machine serves the next one.|
 |The procedure completed, raised a run-time error, ran an `End` statement, or was not found|Resets the machine, then makes it idle.|
 |The procedure ended any other way, or the machine failed|Recycles the machine: disposes it, and makes another.|
@@ -124,7 +124,8 @@ aborts a request while it waits leaves the machine to the next one.
 |A pool of one machine runs a second request once the first has returned|`RDWebMachinePoolTests.APoolOfOneMachine_RunsASecondRequestOnlyOnceTheFirstHasReturned`|
 |Two machines run two requests at once|`RDWebMachinePoolTests.APoolOfTwoMachines_RunsTwoRequestsAtOnce_EachOnAMachineOfItsOwn`|
 |The pool makes a machine for a request that finds none idle, up to its maximum|`RDWebMachinePoolTests.ThePool_MakesAMachineForARequestThatFindsNoneIdle_UpToItsMaximum`|
-|A request that waits makes a machine when the one it waits for goes, or is not made|`RDWebMachinePoolTests.ARequestThatWaits_MakesAMachine_WhenTheOneItWaitsForGoesAndCannotBeReplaced`, `RDWebMachinePoolTests.ARequestThatWaits_MakesAMachine_WhenTheRequestThatWasMakingOneIsCancelled`|
+|A request that waits makes a machine when the one it waits for goes, or is not made|`RDWebMachinePoolTests.ARequestThatWaits_MakesAMachine_WhenTheOneItWaitsForGoesAndCannotBeReplaced`, `RDWebMachinePoolTests.ARequestThatWaits_MakesAMachine_WhenTheRequestThatWasMakingOneIsCancelled`, `RDWebMachinePoolTests.ARequestCancelledAsItIsHandedAPlace_MakesNoMachine_AndTheNextThatWaitsMakesOne`|
+|Requests that wait are served in the order they arrived|`RDWebMachinePoolTests.RequestsThatWait_AreServedInTheOrderTheyArrived_WhenAMachineGoesAndCannotBeReplaced`|
 |An aborted request that waits does not run|`RDWebMachinePoolTests.ARequestCancelledWhileItWaits_DoesNotRun_AndTheMachineServesTheNextOne`|
 |A machine is reset after each request|`RDWebMachinePoolTests.AfterEachRequest_TheMachineIsReset_BeforeItServesTheNextOne`|
 |Completed, a run-time error, `End` and not found keep the machine|`RDWebMachinePoolTests.AMachineWhoseRequestEndedNormally_IsResetAndServesTheNextOne`|
@@ -136,7 +137,7 @@ aborts a request while it waits leaves the machine to the next one.
 |A request past its deadline is interrupted, and its machine recycled|`RDWebMachinePoolTests.ARequestPastItsDeadline_IsCancelled_AndItsMachineRecycled`|
 |A machine that does not stop is abandoned, and the request answers interrupted|`RDWebMachinePoolTests.ARequestWhoseMachineDoesNotStopAfterItsDeadline_AnswersInterrupted_AndItsMachineIsAbandonedAndReplaced`|
 |A request that waits past its deadline is refused|`RDWebMachinePoolTests.ARequestThatWaitsForAMachinePastItsDeadline_IsRefused_AndNeverRuns`|
-|Disposing the pool disposes its machines, and waits for the one it is making|`RDWebMachinePoolTests.DisposingThePool_DisposesItsIdleMachines_AndOneServingARequestOnceItEnds`, `RDWebMachinePoolTests.DisposingThePool_DisposesEveryIdleMachine_WhenOneFailsAsItIsDisposed`, `RDWebMachinePoolTests.DisposingThePool_WaitsForTheMachineItIsMaking`|
+|Disposing the pool disposes its machines, and waits for the ones it is making, resetting or disposing|`RDWebMachinePoolTests.DisposingThePool_DisposesItsIdleMachines_AndOneServingARequestOnceItEnds`, `RDWebMachinePoolTests.DisposingThePool_DisposesEveryIdleMachine_WhenOneFailsAsItIsDisposed`, `RDWebMachinePoolTests.DisposingThePool_WaitsForTheMachineItIsMaking`, `RDWebMachinePoolTests.DisposingThePool_WaitsForAMachineThatIsReturned`|
 |A pool of an invalid size is not started|`RDWebMachinePoolTests.APoolOfAnInvalidSize_IsRefused`|
 |A pool with a limit that is not positive is not started|`RDWebMachinePoolTests.APoolWithALimitThatIsNotPositive_IsRefused`|
 |A key's requests run on the machine its first made, never reset; two keys have two machines|`RDWebKeptMachinesTests.ARequestThatMakesAMachine_RunsOnIt_AndEveryLaterRequestOfItsKeyRunsOnTheSameMachine_NeverReset`, `RDWebKeptMachinesTests.TwoKeys_EachHaveAMachineOfTheirOwn`, `RDWebKeptMachinesHostingTests.ARequestThatMakesItsKeysMachine_RunsOnIt_AndTheKeysLaterRequestsRunOnTheSameMachine`|
@@ -148,6 +149,6 @@ aborts a request while it waits leaves the machine to the next one.
 |A request that waits for a machine then disposed reaches none|`RDWebKeptMachinesTests.ARequestThatWaitsForAMachineThatThenEnds_ReachesNone`|
 |A machine idle for `IdleTimeout` is disposed; a busy one is not idle|`RDWebKeptMachinesTests.AMachineWithNoRequestForItsIdleTimeout_IsDisposed_AndEachRequestRestartsTheTimeout`, `RDWebKeptMachinesTests.AnIdleTimeoutThatPassedBeforeARequest_DoesNotEndTheMachine_WhenItIsHandledAfterIt`, `RDWebKeptMachinesTests.AMachineServingARequest_IsNotIdle`|
 |The deadlines and an aborted wait|`RDWebKeptMachinesTests.ARequestThatWaitsForItsMachinePastItsDeadline_IsRefused_AndNeverRuns`, `RDWebKeptMachinesTests.ARequestCancelledWhileItWaits_DoesNotRun`, `RDWebKeptMachinesTests.ARequestWhoseMachineDoesNotStopAfterItsDeadline_AnswersInterrupted_AndItsMachineIsDisposedOnceItEnds`|
-|Disposing the registry disposes its machines, an abandoned one once it ends|`RDWebKeptMachinesTests.DisposingTheRegistry_DisposesAFreeMachineNow_AndABusyOneOnceItsRequestEnds`, `RDWebKeptMachinesTests.AMachineAbandonedOnceTheRegistryIsDisposed_IsDisposedOnlyOnceItEnds`|
+|Disposing the registry disposes its machines, an abandoned one once it ends|`RDWebKeptMachinesTests.DisposingTheRegistry_DisposesAFreeMachineNow_AndABusyOneOnceItsRequestEnds`, `RDWebKeptMachinesTests.AMachineAbandonedOnceTheRegistryIsDisposed_IsDisposedOnlyOnceItEnds`, `RDWebKeptMachinesTests.DisposingTheRegistry_WaitsForAMachineItIsDisposing`|
 |A registry with a limit that is not positive is not made|`RDWebKeptMachinesTests.ARegistryWithALimitThatIsNotPositive_IsRefused`|
 |Endpoints that keep machines need a registry|`RDWebKeptMachinesHostingTests.EndpointsThatKeepMachines_MappedWithNoKeptMachines_AreAnArgumentException`|
