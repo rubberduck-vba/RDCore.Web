@@ -107,7 +107,7 @@ internal sealed class RDWebRequestContext(string method, string path, IReadOnlyD
     }
 }
 
-// the application's own configuration values, read-only, by key in any case.
+// the host's configuration, read-only: its values by key in any case.
 internal sealed class RDWebConfiguration(IReadOnlyDictionary<string, string> values)
 {
     public string? Item(string key) => values.TryGetValue(key, out var value) ? value : null;
@@ -146,7 +146,7 @@ internal sealed class RDWebAuthorizationBuilder
     public List<(string Name, string RequiredRole, string RequiredClaim, string ClaimValue)> Policies { get; } = [];
 }
 
-// what Program.Run is given: the application's services, authentication, authorization and filters, over the application's own configuration values.
+// what Program.Run is given: the application's services, authentication, authorization and filters, over the host's configuration.
 internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
 {
     public RDWebServiceCollection Services { get; } = new();

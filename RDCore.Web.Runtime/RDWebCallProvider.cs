@@ -108,7 +108,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
         }
     }
 
-    // Startup: the builder Program.Run is given, over the application's own configuration values, and what it recorded with it.
+    // Startup: the builder Program.Run is given, over the host's configuration, and what it recorded with it.
     private RuntimeSemanticsEvaluationResult StartupMember(ExtensionCall call, string member)
     {
         switch (member)

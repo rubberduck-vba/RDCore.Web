@@ -19,7 +19,7 @@ internal sealed record class RDWebApplicationConfiguration(
     public static RDWebApplicationConfiguration Empty { get; } = new([], [], [], []);
 }
 
-// the program's entry point, Program.Run, run once at startup on a machine of its own: the RDWeb library makes the builder from the application's own values,
+// the program's entry point, Program.Run, run once at startup on a machine of its own: the RDWeb library makes the builder from the host's configuration,
 // Program.Run records the application's configuration with it, and the library reads it back as JSON.
 internal static class RDWebStartup
 {

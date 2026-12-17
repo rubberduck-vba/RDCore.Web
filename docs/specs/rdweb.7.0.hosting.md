@@ -63,7 +63,6 @@ The host reads these keys:
 |`RDWeb:Pool`|The options of the machine pool ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), such as `RDWeb:Pool:MaxMachines`.|
 |`RDWeb:KeptMachines`|The options of the kept machines ([§6.2](rdweb.6.0.machines.md#62-kept-machines)), such as `RDWeb:KeptMachines:IdleTimeout`.|
 |`RDWeb:OpenApi`|Whether the host serves the OpenAPI document of the endpoints and its Swagger UI page ([§9.0](rdweb.9.0.openapi.md)): by default in the Development environment only.|
-|`App`|The application's own values, such as `App:PageSize`: the only ones its RD-VBA code is given ([§7.3](#73-the-request-dispatch)).|
 |`webroot`|The folder of the static files: `wwwroot` by default.|
 
 Given a composition, the host loads the program, runs `Program.Run` and plans each endpoint's run ([§7.3](#73-the-request-dispatch)), and maps the
@@ -111,23 +110,15 @@ action with a `RequestContext` parameter, or an action declared `As RDWeb.Result
 program as each endpoint's procedure alone ([§7.1](#71-mapping-endpoints)).
 
 `Program.Run` is the program's entry point: a public `Sub Run` of the standard module `Program`. The host runs it once at startup, on a machine of its
-own that it disposes of once `Run` returns. `Run` is given a `WebApplicationBuilder` that the RDWeb library makes from the application's own
-configuration values, and records the application with it. A `Run` that declares no parameter is given none, and records nothing.
+own that it disposes of once `Run` returns. `Run` is given a `WebApplicationBuilder` that the RDWeb library makes from the host's configuration (each key
+that has a value, as a string), and records the application with it. A `Run` that declares no parameter is given none, and records nothing.
 
 |With the builder|`Program.Run` records|
 |---|---|
 |`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the `Module.Function` that makes one. It wins over a `'@Service` class of its name.|
 |`UseFilter`|A filter: a `Module.Function` that runs before each controller, in the order the filters are added.|
 |`Authentication`, `Authorization`|Authentication schemes, and the policies that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)).|
-|`Configuration`|Nothing: it reads the application's own configuration values.|
-
-`Configuration` gives each key under `App` that has a value, as a string, by its full name: `builder.Configuration("App:PageSize")`. A key is compared without
-regard to case, and its value can come from any source of [§7.2](#72-the-rdcoreweb-host), such as the environment variable `App__PageSize`. Any other key is
-`Empty`: the host's environment variables, its connection strings and its own settings are not handed to the program. A secret the program must not read has
-a key outside `App`.
-
-The configuration is not the only way to a setting. `Environ` reads the environment variables of the host's process, and `Open` reads a file its account can
-read, `appsettings.json` included, unless the [execution policy](#execution-policy) blocks them.
+|`Configuration`|Nothing: it reads the host's configuration.|
 
 A service's lifetime says when another object of it is made:
 
@@ -199,8 +190,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A kept machine's endpoint is served by the kept machines, with the options of `RDWeb:KeptMachines`|`RDWebHostApplicationTests.AKeptMachinesEndpoint_IsServedByTheKeptMachines_WithTheOptionsOfTheirSection`|
 |A program's endpoints are those of every module of its documents|`RDWebEndpointReaderTests.AProgramsEndpoints_AreThoseOfEveryModuleOfItsDocuments_BlocksIncluded_EachNamedAsItsDocumentNamesIt`|
 |The extension reports the RDW findings, each linked to its page|`RDWebExtensionTests.TheExtensionsHandler_ReportsRDWebsFindings_EachLinkedToItsPage`|
-|`Program.Run` runs once at startup, on a machine of its own, given the builder the library makes from the application's configuration|`RDWebHostDispatchTests.ProgramRun_RunsOnceAtStartup_OnAMachineOfItsOwn_GivenTheBuilderTheLibraryMakesFromTheHostsConfiguration`|
-|`Program.Run` is given the values under `App`, from every source, and no other|`RDWebHostDispatchTests.ProgramRun_IsGivenTheValuesUnderApp_AndNoOther_WhateverTheirSource`|
+|`Program.Run` runs once at startup, on a machine of its own, given the builder the library makes from the host's configuration|`RDWebHostDispatchTests.ProgramRun_RunsOnceAtStartup_OnAMachineOfItsOwn_GivenTheBuilderTheLibraryMakesFromTheHostsConfiguration`|
 |A request is one run: its context, the services, the factory, the hooks, the action and `ResponseOf`|`RDWebHostDispatchTests.ARequest_IsOneRun_OfItsContext_TheServicesItsFactoryTakes_TheFactory_TheHooks_TheAction_AndResponseOf`|
 |The request's context is made from its method, path and headers; an action's `RequestContext` parameter is given it|`RDWebHostDispatchTests.TheRequestsContext_IsMadeFromItsMethodPathAndHeaders_AndAnActionsRequestContextParameterIsGivenIt_NotTheQueryString`|
 |Each filter is a guard, in the order `Program.Run` added it|`RDWebHostDispatchTests.EachFilter_IsAGuard_InTheOrderProgramRunAddedIt_GivenTheServicesItTakes`|

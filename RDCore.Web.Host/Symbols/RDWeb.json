@@ -137,7 +137,7 @@
           "name": "Configuration",
           "kind": "propertyGet",
           "type": "Configuration",
-          "description": "The application's own configuration values, read-only."
+          "description": "The host's configuration, read-only."
         },
         {
           "name": "UseFilter",
@@ -208,14 +208,14 @@
     },
     {
       "name": "Configuration",
-      "description": "The application's own configuration, read-only: the values of the host's configuration under App, by key, the sections joined by colons, as ASP.NET's configuration names them.",
+      "description": "The host's configuration, read-only: its values by key, the sections joined by colons, as ASP.NET's configuration names them.",
       "members": [
         {
           "name": "Item",
           "kind": "propertyGet",
           "type": "Variant",
           "dispId": 0,
-          "description": "A value of the application's configuration, by its full key in any case: App:PageSize. Empty for a key that has no value, or is not under App.",
+          "description": "A value of the host's configuration, by its key in any case: RDWeb:Pool:Size. Empty when the configuration has no such key.",
           "parameters": [
             {
               "name": "Key",
@@ -517,7 +517,7 @@
         {
           "name": "CreateBuilder",
           "type": "WebApplicationBuilder",
-          "description": "A builder for Program.Run, over the application's configuration values: the JSON text of an object of strings by key.",
+          "description": "A builder for Program.Run, over the host's configuration values: the JSON text of an object of strings by key.",
           "isHidden": true,
           "parameters": [
             {
