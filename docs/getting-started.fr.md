@@ -100,6 +100,10 @@ Le chemin est complet parce que `dotnet run` démarre l'hôte dans le dossier de
 et associe les points de terminaison de ses contrôleurs avant de servir une requête.
 [§7.2 The RDCore.Web Host](specs/rdweb.7.0.hosting.md#72-the-rdcoreweb-host), en anglais, en donne les autres options.
 
+Un programme lit les variables d'environnement du processus de l'hôte avec `Environ`, à moins que la politique d'exécution de la plateforme qui l'a
+composé ne l'interdise
+([Execution Policy](specs/rdweb.7.0.hosting.md#execution-policy), en anglais).
+
 `RDWebHostApplicationTests.AComposition_IsLoadedFromItsFullPath_WithTheHostAsItsMachinesExternalHost_AndItsControllersEndpointsAreServed` fixe le
 chargement et les points de terminaison.
 

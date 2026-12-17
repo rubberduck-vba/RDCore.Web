@@ -99,6 +99,10 @@ An application that maps the endpoints of such a controller gives `MapRDWebEndpo
 |A machine has had no request for `IdleTimeout`|Disposes it. A request that holds its machine stops its idle time, and its answer starts it again.|None.|
 |It is disposed|Takes no more requests. It disposes each free machine at once, and each other machine when its request ends.|None.|
 
+A machine that is disposed lets go of the objects its module-level variables hold, and their `Class_Terminate` runs. An `End` statement, or a run-time error
+that nothing handles, ends the program instead: it lets go of everything the machine holds, and no `Class_Terminate` runs. After such an error the machine is
+kept, and its next request finds the state the program was composed in.
+
 The deadlines are those of the pool ([§6.1](#deadlines)), without a reset: a request that waits for its machine past `RequestTimeout` is refused and never
 runs, one that runs past it is interrupted and its machine disposed, and a machine that has not stopped `StopTimeout` later is abandoned. A client that
 aborts a request while it waits leaves the machine to the next one.
