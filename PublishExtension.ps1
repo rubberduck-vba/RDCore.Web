@@ -5,7 +5,7 @@ Publishes RDCore.Web.Host as the RDWeb extension of an RDCore platform.
 .DESCRIPTION
 The host is published to <PlatformRoot>/Extensions/RDCore.Web/, and `rdc describe-ext` writes its extension.manifest.json there: the language server
 discovers the extension by that manifest, and loads it when "RDCore.Web" is in its Allowed list. The manifest records the SHA-512 of the executable, so
-nothing may change the executable after this script runs.
+nothing may change the executable after this script runs. The folder is deleted first, so that no file of an earlier publish stays in it.
 
 The platform's rdc describes the extension, through the dotnet host (`dotnet runtime/rdc.dll`, the root's rdc being one file), so a tree published for
 another system is described the same way.
@@ -51,6 +51,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $root "runtime/rdc.dll")))
 }
 
 $extensionFolder = Join-Path $root "Extensions/RDCore.Web"
+
+# a folder an earlier publish left holds that build's files (its deps.json, the packages it copied): published over it, they stay, and the extension
+# reads as built on the earlier SDK. Only the extension's own folder is deleted, never the platform root or its other extensions.
+if (Test-Path -LiteralPath $extensionFolder)
+{
+    Remove-Item -LiteralPath $extensionFolder -Recurse -Force
+}
 $arguments = @("publish", (Join-Path $PSScriptRoot "RDCore.Web.Host/RDCore.Web.Host.csproj"), "-c", $Configuration, "-o", $extensionFolder)
 if ($RuntimeIdentifier) { $arguments += @("-r", $RuntimeIdentifier, "--self-contained", "false") }
 if ($SdkVersion) { $arguments += "-p:RDCoreSdkVersion=$SdkVersion" }
