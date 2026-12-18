@@ -135,8 +135,9 @@ Each parameter of a factory, a filter or a service's function is given the servi
 
 A request is one run on one machine, in this order:
 
-1. its `RequestContext`, made from its method, path, headers and user. The user's roles are the values of the claims of each identity's own role
-   claim type, so `ClaimsUser.IsInRole` answers what ASP.NET Core's `ClaimsPrincipal.IsInRole` answers for the same user;
+1. its `RequestContext`, made from its method, path, headers and user. It has every header of the request, `Authorization` and `Cookie` included. The
+   user's roles are the values of the claims of each identity's own role claim type, so `ClaimsUser.IsInRole` answers what ASP.NET Core's
+   `ClaimsPrincipal.IsInRole` answers for the same user;
 2. the services the run needs, each before the one it is given to;
 3. each filter, in order: one that returns `Nothing` lets the request go on, and one that returns a result answers the request, which skips to step 7;
 4. the factory, for a controller class with a default instance ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory));
@@ -193,7 +194,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |The extension reports the RDW findings, each linked to its page|`RDWebExtensionTests.TheExtensionsHandler_ReportsRDWebsFindings_EachLinkedToItsPage`|
 |`Program.Run` runs once at startup, on a machine of its own, given the builder the library makes from the host's configuration|`RDWebHostDispatchTests.ProgramRun_RunsOnceAtStartup_OnAMachineOfItsOwn_GivenTheBuilderTheLibraryMakesFromTheHostsConfiguration`|
 |A request is one run: its context, the services, the factory, the hooks, the action and `ResponseOf`|`RDWebHostDispatchTests.ARequest_IsOneRun_OfItsContext_TheServicesItsFactoryTakes_TheFactory_TheHooks_TheAction_AndResponseOf`|
-|The request's context is made from its method, path and headers; an action's `RequestContext` parameter is given it|`RDWebHostDispatchTests.TheRequestsContext_IsMadeFromItsMethodPathAndHeaders_AndAnActionsRequestContextParameterIsGivenIt_NotTheQueryString`|
+|The request's context is made from its method, path and every header, a credential's included; an action's `RequestContext` parameter is given it|`RDWebHostDispatchTests.TheRequestsContext_IsMadeFromItsMethodPathAndHeaders_AndAnActionsRequestContextParameterIsGivenIt_NotTheQueryString`|
 |`ClaimsUser.IsInRole` answers what the request's user's `IsInRole` answers|`RDWebCallProviderTests.IsInRole_ReadsTheUsersRoles_AsTheHostsUserIsInRoleReadsThem`|
 |Each filter is a guard, in the order `Program.Run` added it|`RDWebHostDispatchTests.EachFilter_IsAGuard_InTheOrderProgramRunAddedIt_GivenTheServicesItTakes`|
 |A scoped service is made once per request, a transient one once for each parameter|`RDWebHostDispatchTests.AServiceTwoParametersTake_IsMadeOnce_WhenScoped_AndOnceForEach_WhenTransient`|
