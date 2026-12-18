@@ -7,10 +7,13 @@ namespace RDCore.Web.Tests.Host;
 
 /// <summary>
 /// An object held in a record's field, in a program the host serves: the composition <c>rdc compose</c> wrote from <c>Samples/RDWebRecords</c>, whose only
-/// controller, <c>RecordsController</c>, reads the object of a record's field by Let, and whose class <c>Quiet</c> has a default member.
+/// controller, <c>RecordsController</c>, reads the object of a record's field by Let, and whose class <c>Quiet</c> has a default member. An integration test:
+/// it reads the composition from disk and binds a real loopback socket, so it is <c>Slow</c> and pull requests skip it, as they do
+/// <see cref="RDWebHostApplicationIntegrationTests"/>; the file system and the network are never fast or reliable enough for CI.
 /// </summary>
 [TestClass]
-public sealed class RDWebRecordsControllerTests
+[TestCategory("Slow")]
+public sealed class RDWebRecordsControllerIntegrationTests
 {
     // Fixtures/Compose-Fixtures.ps1 rewrites it from the project's source.
     private static readonly string Composition = Path.Combine(AppContext.BaseDirectory, "Fixtures", "RDWebRecords.rdcomposition");
