@@ -4,6 +4,7 @@ using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Values;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
+using RDCore.SDK.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
@@ -35,6 +36,13 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             && LibrarySymbolReader.TryParseExternalTarget(request.Member.GetProperty(SymbolProperties.ExternalTarget), out var target)
             && target.Is(Library);
 
+    // HttpClient.Send reaches a server over the network; every other member of the library stays in the session. The member alone decides it.
+    public ExecutionCategory CategoryOf(ExternalCallRequest request)
+        => LibrarySymbolReader.TryParseExternalTarget(request.Member.GetProperty(SymbolProperties.ExternalTarget), out var target)
+            && target.Owner.Equals("HttpClient", StringComparison.OrdinalIgnoreCase) && target.Member.Equals("Send", StringComparison.OrdinalIgnoreCase)
+                ? ExecutionCategory.Network
+                : ExecutionCategory.Workspace;
+
     public RuntimeSemanticsEvaluationResult Dispatch(ExternalCallRequest request, IRuntimeSymbolResolver resolver)
     {
         var call = new ExtensionCall(request, resolver, runtime);
@@ -65,7 +73,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
                     : number == 5 ? call.InvalidArgument(detail) : runtime.Error(number, call.Request.CallSite, $"{call.Request.Describe()}: {detail}");
             case "SEND":
                 return call.TryHandle<RDWebHttpRequest>(0, out var request)
-                    ? Sent(call, http.Send(request, CancellationToken.None))
+                    ? Sent(call, http.Send(request, call.Request.Cancellation))
                     : call.InvalidArgument("the request is not one HttpClient.CreateRequest made");
             case "URLENCODE":
                 return Success(new VBStringValue(RDWebHttpSyntax.UrlEncode(String(call, 0))));
@@ -88,7 +96,8 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             return runtime.Error(UserInterrupt, call.Request.CallSite, call.Request.Describe());
         }
 
-        return runtime.Error((int)outcome.Error!.Value, call.Request.CallSite, outcome.Verbose);
+        var error = outcome.Error!.Value;
+        return runtime.Error((int)error, RDWebHttpResources.DescriptionOf(error), Library, call.Request.CallSite, outcome.Verbose);
     }
 
     // a request's timeout, in milliseconds: 0 or more, 0 for the run's deadline alone.

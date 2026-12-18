@@ -102,6 +102,17 @@ public sealed class RDWebCallProviderTests
         public RuntimeSemanticsEvaluationResult Error(int number, SourceLocation location, string verbose)
             => RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(number, location, $"error {number}", verbose));
 
+        // the source of each error of the library's own, by its number.
+        public Dictionary<int, string?> Sources { get; } = [];
+
+        public RuntimeSemanticsEvaluationResult Error(int number, string? description, string? source, SourceLocation location, string verbose)
+        {
+            Sources[number] = source;
+            return RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(number, location, description ?? $"error {number}", verbose));
+        }
+
+        public IExtensionJson Json => throw new AssertFailedException("the library converts no JSON");
+
         public IExtensionComparison Compare => throw new AssertFailedException("the library compares nothing");
 
         public RuntimeSemanticsEvaluationResult LetCoerce(VBTypedValue value, VBType type)
@@ -524,11 +535,74 @@ public sealed class RDWebCallProviderTests
     {
         _answer = (_, _) => throw new HttpRequestException(HttpRequestError.NameResolutionError, "No such host is known.");
 
-        var error = ErrorOf("RDWeb.HttpClient.Send/method", O(CreateRequest("GET", "https://api.stripe.com/v1/balance", "Stripe")));
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+        VBRuntimeErrorInfo error;
+        try
+        {
+            error = ErrorOf("RDWeb.HttpClient.Send/method", O(CreateRequest("GET", "https://api.stripe.com/v1/balance", "Stripe")));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
+        }
 
         Assert.AreEqual(unchecked((int)0x80072EE7), error.ErrorId, "httpNameNotResolved");
+        Assert.AreEqual("The server name or address could not be resolved", error.Description, "its own description, in the user interface's language");
+        Assert.AreEqual("RDWeb", _runtime.Sources[error.ErrorId], "Err.Source is the library");
         StringAssert.Contains(error.Verbose, "GET https://api.stripe.com/v1/balance");
         _session.Halt.DidNotReceiveWithAnyArgs().Request(default);
+    }
+
+    // RD-VBA's call of HttpClient.Send, with the run's token the runtime gives it.
+    private Task<RuntimeSemanticsEvaluationResult> SendAsync(VBRuntimeObjectId request, CancellationToken run)
+    {
+        var call = new ExternalCallRequest(Members["RDWeb.HttpClient.Send/method"], [O(request)], CallSite) { Cancellation = run };
+        return Task.Run(() => _provider.Dispatch(call, Substitute.For<IRuntimeSymbolResolver>()), TestContext.CancellationToken);
+    }
+
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public async Task TheRunsCancellation_EndsASend_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextSendIsAnswered()
+    {
+        using var reached = new ManualResetEventSlim();
+        _answer = (request, cancellationToken) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/slow")
+            {
+                reached.Set();
+                cancellationToken.WaitHandle.WaitOne();
+                throw new TaskCanceledException("the request was cancelled", null, cancellationToken);
+            }
+
+            return FakeHttpHandler.Answer(HttpStatusCode.OK, "fast");
+        };
+        using var run = new CancellationTokenSource();
+
+        var sending = SendAsync(CreateRequest("GET", "https://api.example.com/slow"), run.Token);
+        reached.Wait(TestContext.CancellationToken);
+        await run.CancelAsync();
+        var cancelled = await sending;
+        var next = await SendAsync(CreateRequest("GET", "https://api.example.com/fast"), CancellationToken.None);
+
+        Assert.IsTrue(cancelled.IsError, "a cancelled call has no answer");
+        Assert.AreEqual(18, cancelled.ErrorInfo!.ErrorId, "User interrupt");
+        _session.Halt.Received(1).Request(RuntimeHaltKind.Break, CallSite);
+        Assert.IsTrue(next.IsSuccess, "with the break acknowledged, the runtime gives no token, and the next call is answered");
+    }
+
+    [TestMethod]
+    public void HttpClientSend_IsInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace()
+    {
+        foreach (var (key, member) in Members)
+        {
+            var category = _provider.CategoryOf(new ExternalCallRequest(member, [], CallSite));
+
+            Assert.AreEqual(key.Equals("RDWeb.HttpClient.Send/method", StringComparison.OrdinalIgnoreCase)
+                ? RDCore.SDK.Runtime.ExecutionCategory.Network
+                : RDCore.SDK.Runtime.ExecutionCategory.Workspace, category, key);
+        }
     }
 
     // RDWeb's enumeration HttpError, as the library describes it to RD-VBA, is the client's: each member's name and number, and a description in English
