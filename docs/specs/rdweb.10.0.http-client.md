@@ -211,3 +211,4 @@ program as a break does, where no error handler runs. Once a break is acknowledg
 |In a composed program: a request is sent, and a failed exchange is an `HttpError` whose source is `RDWeb`|`RDWebHttpClientEndToEndTests.UnderAllow_AProgramSendsARequest_AndAFailedExchangeIsAnHttpErrorFromRDWeb`|
 |Under `Network: Block`, `Send` is error 70, which the program handles, and nothing is sent|`RDWebHttpClientEndToEndTests.UnderBlock_Send_IsError70_WhichTheProgramHandles_AndNothingIsSent`|
 |Under `Network: Halt`, `Send` stops the program whatever its handler, and nothing is sent|`RDWebHttpClientEndToEndTests.UnderHalt_Send_StopsTheProgram_WhateverItsHandler_AndNothingIsSent`|
+|In a composed program, the run's end ends a `Send` that waits, as a break: no handler runs, the server's request is cancelled, the machine serves on|`RDWebHttpClientEndToEndTests.TheRunsEnd_EndsASendThatWaits_AsABreak_TheServersRequestIsCancelled_AndTheMachineServesTheNextRequest`|
