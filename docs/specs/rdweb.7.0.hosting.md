@@ -63,6 +63,8 @@ The host reads these keys:
 |`RDWeb:Pool`|The options of the machine pool ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), such as `RDWeb:Pool:MaxMachines`.|
 |`RDWeb:KeptMachines`|The options of the kept machines ([§6.2](rdweb.6.0.machines.md#62-kept-machines)), such as `RDWeb:KeptMachines:IdleTimeout`.|
 |`RDWeb:OpenApi`|Whether the host serves the OpenAPI document of the endpoints and its Swagger UI page ([§9.0](rdweb.9.0.openapi.md)): by default in the Development environment only.|
+|`RDWeb:Authentication`|The authentication schemes, a section each ([§7.4](#74-authentication)).|
+|`RDWeb:ForwardedHeaders:KnownProxies`|The addresses of the proxies, besides loopback, whose `X-Forwarded-For` and `X-Forwarded-Proto` headers the host believes ([§7.4](#74-authentication)): comma-separated.|
 |`webroot`|The folder of the static files: `wwwroot` by default.|
 
 Given a composition, the host loads the program, runs `Program.Run` and plans each endpoint's run ([§7.3](#73-the-request-dispatch)), and maps the
@@ -117,7 +119,8 @@ that has a value, as a string), and records the application with it. A `Run` tha
 |---|---|
 |`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the `Module.Function` that makes one. It wins over a `'@Service` class of its name.|
 |`UseFilter`|A filter: a `Module.Function` that runs before each controller, in the order the filters are added.|
-|`Authentication`, `Authorization`|Authentication schemes, and the policies that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)).|
+|`Authentication.JwtBearer(Name)`, `Authentication.OpenIdConnect(Name)`|A scheme the host's configuration declares, by its name and its kind ([§7.4](#74-authentication)).|
+|`Authorization.AddPolicy(Name, [RequiredRole], [RequiredClaim], [ClaimValue], [Scheme])`|A policy that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): a user its scheme, or the default scheme, signs in, who has the role and the claim, of the value when one is given. A policy needs a name, and a role, a claim or a scheme; a value needs its claim. Otherwise, error 5.|
 |`Configuration`|Nothing: it reads the host's configuration.|
 
 A service's lifetime says when another object of it is made:
@@ -137,7 +140,8 @@ A request is one run on one machine, in this order:
 
 1. its `RequestContext`, made from its method, path, headers and user. It has every header of the request, `Authorization` and `Cookie` included. The
    user's roles are the values of the claims of each identity's own role claim type, so `ClaimsUser.IsInRole` answers what ASP.NET Core's
-   `ClaimsPrincipal.IsInRole` answers for the same user;
+   `ClaimsPrincipal.IsInRole` answers for the same user. Its claims are only those of the types its scheme's `Claims` lists ([§7.4](#74-authentication)).
+   A request to a controller with `'@KeptMachine` is made by an anonymous user: no user's claims stay in the state the next request of its key reaches;
 2. the services the run needs, each before the one it is given to;
 3. each filter, in order: one that returns `Nothing` lets the request go on, and one that returns a result answers the request, which skips to step 7;
 4. the factory, for a controller class with a default instance ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory));
@@ -160,7 +164,56 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |Services need each other, so none of them can be made first.|Break the cycle.|
 |A `Singleton` is given a `Scoped` or a `Transient` service.|Make that service a `Singleton`, or the singleton shorter-lived.|
 |A factory is not a public `Function` of its class, or a registration or a filter names no public `Function` of a standard module.|Name a public `Function`.|
-|The program asks for authentication or authorization: `'@Authorize` or `'@AllowAnonymous` on a controller or an action, or a scheme or a policy that `Program.Run` adds.|Remove it. RDCore.Web signs no user in.|
+|`Program.Run` names an authentication scheme that the host's configuration does not declare, or declares as another kind.|Declare it in `RDWeb:Authentication` ([§7.4](#74-authentication)), with its kind.|
+|The host's configuration declares a scheme that `Program.Run` does not name, or the program has no `Program.Run`.|Name it in `Program.Run`, or remove its section.|
+|`'@Authorize` with no policy, or a policy that names no scheme, and the host has no default scheme.|Declare one `JwtBearer` scheme, or name the scheme in the policy.|
+|`'@Authorize` names a policy that `Program.Run` does not add.|Add the policy.|
+|A policy names a scheme that `Program.Run` does not name.|Name the scheme.|
+|`'@Authorize` on a controller with `'@KeptMachine`, or on one of its actions.|Remove it: anyone who knows a key reaches its machine.|
+|A scheme's section is not valid ([§7.4](#74-authentication)), or `RDWeb:ForwardedHeaders:KnownProxies` holds a value that is not an IP address.|Fix the key the message names.|
+
+---
+## 7.4 Authentication
+
+### Static Semantics
+
+Each authentication scheme is a section of the host's configuration, `RDWeb:Authentication:<name>`, and `Program.Run` names it with its kind. The host
+registers the schemes from its configuration before `Program.Run` runs, then checks the two against each other ([§7.3](#73-the-request-dispatch)).
+A deployment gives them in its environment or its `appsettings.{Environment}.json`.
+
+|Key|Meaning|
+|---|---|
+|`Kind`|`JwtBearer`: the requests carry a bearer token of an OpenID Connect issuer. Required.|
+|`Authority`|The issuer, an absolute `https` URL. Its metadata gives the keys that sign its tokens, and only that issuer's tokens are accepted. Required.|
+|`Audiences`|The `aud` values accepted, comma-separated. Required.|
+|`Claims`|The claim types RD-VBA reads of a user, comma-separated, such as `oid,tid,name,preferred_username`. Required: it has no default.|
+
+```
+RDWeb__Authentication__Extension__Kind=JwtBearer
+RDWeb__Authentication__Extension__Authority=https://login.microsoftonline.com/<tenant>/v2.0
+RDWeb__Authentication__Extension__Audiences=api://<application>
+RDWeb__Authentication__Extension__Claims=oid,tid
+```
+
+The default scheme is the only `JwtBearer` scheme; with two or more there is none. It authenticates every request, and `'@Authorize` with no policy,
+or a policy that names no scheme, requires its user.
+
+> [!NOTE]
+> **Not implemented.** The kinds `OpenIdConnect` and `StripeSignature` are a startup error.
+
+### Runtime Semantics
+
+A token is validated against its scheme's issuer, keys and audiences, and its lifetime. The user's name is its `name` claim, and its roles are its
+`roles` claim. A policy reads every claim of the token; RD-VBA reads only the types of its scheme's `Claims` ([§7.3](#73-the-request-dispatch)).
+
+The host runs the request through these steps, in this order:
+
+1. the forwarded headers: `X-Forwarded-For` and `X-Forwarded-Proto`, believed only from loopback and `RDWeb:ForwardedHeaders:KnownProxies`;
+2. the static files of its web root;
+3. routing;
+4. authentication, by the default scheme;
+5. authorization, by the endpoint's policies ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous));
+6. the endpoint.
 
 ---
 ## Implementation
@@ -173,6 +226,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |`RDWebHostApplication`|The host's application, and the program it serves.|
 |[`RDWebStartupException`](xref:RDCore.Web.Hosting.RDWebStartupException)|A startup error: what `Program.Run` recorded, or the services there are, cannot serve the program.|
 |`RDWebLibraryFactory`|Makes the provider that runs the calls of the `RDWeb` library in a runtime session; the host gives it to every machine, and the environment host loads it from the extension's folder.|
+|`RDWebAuthentication`|Reads the schemes of `RDWeb:Authentication`, and registers them before the application is built.|
 
 ---
 ## Tests
@@ -210,3 +264,12 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A service, a policy, a filter or a scheme the builder cannot record raises error 5|`RDWebCallProviderTests.AServiceWithNoNameOrNoFactory_IsError5`, `RDWebCallProviderTests.APolicyItCannotMeet_IsError5`, `RDWebCallProviderTests.AFilterOrASchemeWithNoName_IsError5`|
 |A member an object of the library does not have raises error 438|`RDWebCallProviderTests.AMemberAnObjectDoesNotHave_IsError438`|
 |A result's body is held for the result, and a response's for the response, and goes with it|`RDWebCallProviderTests.AnObjectABodyIs_IsHeldForTheResult_AndForItsResponse`|
+|A valid token reaches the action; RD-VBA reads only its scheme's claims, and every role|`RDWebAuthenticationTests.AValidToken_ReachesTheAction_AndRDVBAReadsOnlyTheAllowListedClaims_AndEveryRole`|
+|A policy's scheme authenticates its requests, with no default scheme|`RDWebAuthenticationTests.APolicysScheme_AuthenticatesItsRequests_ThoughThereIsNoDefaultScheme`|
+|A request to a kept machine's controller is made by an anonymous user|`RDWebAuthenticationTests.AKeptControllersRequest_IsMadeByAnAnonymousUser_ThoughItCarriesAValidToken`|
+|`X-Forwarded-Proto` is believed from loopback and the known proxies only|`RDWebAuthenticationTests.ForwardedProto_IsBelieved_FromLoopbackAndTheKnownProxiesOnly`|
+|Each startup error of authentication names why, and serves nothing|`RDWebAuthenticationTests.EachStartupError_NamesWhy_AndNoRequestIsServed`|
+|Without a valid token, an authorized endpoint answers `401` and runs nothing|`RDWebAuthenticationTests.AnAuthorizedEndpoint_Answers401WithProblemDetails_WithoutAValidToken_AndRunsNothing`|
+|A policy's role and claim are read from the token; a user who fails it is answered `403`|`RDWebAuthenticationTests.APolicysRole_IsTheTokensRoles`, `RDWebAuthenticationTests.APolicysClaim_IsReadFromTheToken_NotFromTheAllowList`|
+|`'@AllowAnonymous` lifts the controller's `'@Authorize` for its action only|`RDWebAuthenticationTests.AllowAnonymous_LiftsTheControllersAuthorize_ForItsActionOnly`|
+|Mapped without the host, an endpoint with `'@Authorize` or `'@AllowAnonymous` is refused|`RDWebEndpointsHostingTests.AnEndpointWithAuthorizeOrAllowAnonymous_IsNeverMappedWithoutTheHost_SoNothingItProtectsIsServed`|
