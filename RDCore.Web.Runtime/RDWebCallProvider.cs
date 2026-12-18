@@ -7,19 +7,25 @@ using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
+using RDCore.Web.Runtime.Http;
 
 namespace RDCore.Web.Runtime;
 
 /// <summary>
-/// Runs the calls of the RDWeb library in one runtime session: its modules <c>Results</c>, <c>Requests</c> and <c>Startup</c>, and the members of the
-/// objects they make, each one an object of the library's class of its kind (<see cref="IExtensionRuntime.Wrap"/>).
+/// Runs the calls of the RDWeb library in one runtime session: its modules <c>Results</c>, <c>Requests</c>, <c>Startup</c> and <c>HttpClient</c>, and the
+/// members of the objects they make, each one an object of the library's class of its kind (<see cref="IExtensionRuntime.Wrap"/>).
 /// </summary>
 /// <remarks>
 /// A value an object keeps for the program, such as a result's body, is held for that object (<see cref="IExtensionRuntime.Hold"/>), and goes with it.
+/// <c>HttpClient.Send</c> calls out through the factory's client (<see cref="RDWebHttpClient"/>), which the session shares with every other.
 /// </remarks>
-internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCallProvider
+internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSession session, RDWebHttpClient http) : IExternalCallProvider
 {
     internal const string Library = "RDWeb";
+
+    // VBA's error 18, User interrupt occurred: what a call that the run's cancellation ends returns, with the session's break requested, so that no
+    // handler runs.
+    private const int UserInterrupt = 18;
 
     private const int LeastStatusCode = 100;
     private const int GreatestStatusCode = 599;
@@ -43,9 +49,69 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
             "RESULTS" => ResultsMember(call, member),
             "REQUESTS" => RequestsMember(call, member),
             "STARTUP" => StartupMember(call, member),
-            _ => ObjectMember(call, member),
+            "HTTPCLIENT" => HttpClientMember(call, member),
+            _ => ObjectMember(call, member, target.Kind),
         };
     }
+
+    // HttpClient: CreateRequest, Send and UrlEncode.
+    private RuntimeSemanticsEvaluationResult HttpClientMember(ExtensionCall call, string member)
+    {
+        switch (member)
+        {
+            case "CREATEREQUEST":
+                return http.Create(String(call, 0), String(call, 1), String(call, 2), out var number, out var detail) is { } made
+                    ? Object(made)
+                    : number == 5 ? call.InvalidArgument(detail) : runtime.Error(number, call.Request.CallSite, $"{call.Request.Describe()}: {detail}");
+            case "SEND":
+                return call.TryHandle<RDWebHttpRequest>(0, out var request)
+                    ? Sent(call, http.Send(request, CancellationToken.None))
+                    : call.InvalidArgument("the request is not one HttpClient.CreateRequest made");
+            case "URLENCODE":
+                return Success(new VBStringValue(RDWebHttpSyntax.UrlEncode(String(call, 0))));
+            default:
+                return call.NotSupported();
+        }
+    }
+
+    // the response; a failed exchange's HttpError, with its description; and for the run's cancellation, a break, which no handler sees.
+    private RuntimeSemanticsEvaluationResult Sent(ExtensionCall call, RDWebHttpOutcome outcome)
+    {
+        if (outcome.Response is { } response)
+        {
+            return Object(response);
+        }
+
+        if (outcome.IsCancelled)
+        {
+            session.Halt.Request(RuntimeHaltKind.Break, call.Request.CallSite);
+            return runtime.Error(UserInterrupt, call.Request.CallSite, call.Request.Describe());
+        }
+
+        return runtime.Error((int)outcome.Error!.Value, call.Request.CallSite, outcome.Verbose);
+    }
+
+    // a request's timeout, in milliseconds: 0 or more, 0 for the run's deadline alone.
+    private static RuntimeSemanticsEvaluationResult Timeout(ExtensionCall call, RDWebHttpRequest request)
+    {
+        var coerced = call.Coerce(1, VBLongType.TypeInfo);
+        if (coerced is not { IsSuccess: true, Result: VBLongValue { Value: var milliseconds } })
+        {
+            return coerced ?? call.InvalidArgument("the timeout is missing");
+        }
+
+        if (milliseconds < 0)
+        {
+            return call.InvalidArgument($"{milliseconds} is not a timeout: it is 0 or more milliseconds");
+        }
+
+        request.TimeoutMs = milliseconds;
+        return Success(VBVoidValue.Void);
+    }
+
+    // a member of a request that sets something: nothing when it is set, error 5 with what is wrong otherwise.
+    private static RuntimeSemanticsEvaluationResult Set(ExtensionCall call, string? wrong)
+        => wrong is null ? Success(VBVoidValue.Void) : call.InvalidArgument(wrong);
 
     // Results: Ok, Created, NoContent, BadRequest, Forbid, NotFound, Status and Redirect.
     private RuntimeSemanticsEvaluationResult ResultsMember(ExtensionCall call, string member)
@@ -125,7 +191,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
     }
 
     // a member of an object of the library's: the receiver is the first argument, and the member's own arguments follow it.
-    private RuntimeSemanticsEvaluationResult ObjectMember(ExtensionCall call, string member)
+    private RuntimeSemanticsEvaluationResult ObjectMember(ExtensionCall call, string member, MemberKind kind)
     {
         if (call.Receiver is not { } receiver || !runtime.TryUnwrap<object>(receiver, out var handle))
         {
@@ -134,6 +200,25 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
 
         return (handle, member) switch
         {
+            (RDWebHttpRequest request, "METHOD") => Success(new VBStringValue(request.Method)),
+            (RDWebHttpRequest request, "URL") => Success(new VBStringValue(request.Url)),
+            (RDWebHttpRequest request, "TIMEOUT") => kind == MemberKind.PropertyLet
+                ? Timeout(call, request)
+                : Success(new VBLongValue(request.TimeoutMs)),
+            (RDWebHttpRequest request, "SETHEADER") => Set(call, request.SetHeader(String(call, 1), String(call, 2))),
+            (RDWebHttpRequest request, "SETTEXT") => Set(call, request.SetText(String(call, 1), String(call, 2) is { Length: > 0 } type
+                ? type
+                : RDWebHttpRequest.DefaultContentType)),
+            (RDWebHttpRequest request, "ADDFORMFIELD") => Set(call, request.AddFormField(String(call, 1), String(call, 2))),
+
+            (RDWebHttpResponse response, "STATUSCODE") => Success(new VBLongValue(response.StatusCode)),
+            (RDWebHttpResponse response, "REASONPHRASE") => Success(new VBStringValue(response.ReasonPhrase)),
+            (RDWebHttpResponse response, "ISSUCCESSSTATUSCODE") => Success(response.IsSuccessStatusCode ? VBBooleanValue.True : VBBooleanValue.False),
+            (RDWebHttpResponse response, "HEADER") => Success(new VBStringValue(response.Header(String(call, 1)))),
+            (RDWebHttpResponse response, "ALLHEADERS") => Success(new VBStringValue(response.AllHeaders)),
+            (RDWebHttpResponse response, "CONTENTTYPE") => Success(new VBStringValue(response.ContentType)),
+            (RDWebHttpResponse response, "TEXT") => Success(new VBStringValue(response.Text)),
+
             (RDWebResult result, "STATUSCODE") => Success(new VBLongValue(result.StatusCode)),
             (RDWebResult result, "LOCATION") => Success(new VBStringValue(result.Location)),
             (RDWebResult result, "DETAIL") => Success(new VBStringValue(result.Detail)),
@@ -243,6 +328,8 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
         RDWebServiceCollection => "ServiceCollection",
         RDWebAuthenticationBuilder => "AuthenticationBuilder",
         RDWebAuthorizationBuilder => "AuthorizationBuilder",
+        RDWebHttpRequest => "HttpRequestMessage",
+        RDWebHttpResponse => "HttpResponseMessage",
         _ => throw new ArgumentException($"The RDWeb library makes no object of a {handle.GetType().Name}.", nameof(handle)),
     };
 
