@@ -208,3 +208,6 @@ program as a break does, where no error handler runs. Once a break is acknowledg
 |The run's cancellation ends a `Send` as a break; after an acknowledged break the next `Send` is answered|`RDWebCallProviderTests.TheRunsCancellation_EndsASend_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextSendIsAnswered`|
 |`HttpClient.Send` is `Network`, every other member `Workspace`|`RDWebCallProviderTests.HttpClientSend_IsInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace`|
 |A failed call's text gives the URL without its user name, password or query|`RDWebHttpClientTests.AFailedExchangesText_GivesTheUrlWithoutItsUserInfoOrQuery`|
+|In a composed program: a request is sent, and a failed exchange is an `HttpError` whose source is `RDWeb`|`RDWebHttpClientEndToEndTests.UnderAllow_AProgramSendsARequest_AndAFailedExchangeIsAnHttpErrorFromRDWeb`|
+|Under `Network: Block`, `Send` is error 70, which the program handles, and nothing is sent|`RDWebHttpClientEndToEndTests.UnderBlock_Send_IsError70_WhichTheProgramHandles_AndNothingIsSent`|
+|Under `Network: Halt`, `Send` stops the program whatever its handler, and nothing is sent|`RDWebHttpClientEndToEndTests.UnderHalt_Send_StopsTheProgram_WhateverItsHandler_AndNothingIsSent`|
