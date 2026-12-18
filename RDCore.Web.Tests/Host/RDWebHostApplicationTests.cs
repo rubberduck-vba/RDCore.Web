@@ -228,16 +228,16 @@ public sealed class RDWebHostApplicationTests
         Assert.IsTrue(others.All(source => sources.IndexOf(source) > 0), "each of them comes after the host's");
     }
 
-    // the host's appsettings.json says Warning, and any later source says otherwise: here the command line, which is the last one.
+    // the given provider's file says Trace, a value no real appsettings.json holds, so only that provider can supply it; any later source says otherwise: here the command line, which is the last one.
     [TestMethod]
-    [DataRow(null, "Warning")]
+    [DataRow(null, "Trace")]
     [DataRow("Critical", "Critical")]
     public async Task TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheCommandLine(string? commandLine, string expected)
     {
         const string key = "Logging:LogLevel:Microsoft.AspNetCore";
         var files = new InMemoryFileProvider(new Dictionary<string, string>
         {
-            ["appsettings.json"] = $$"""{ "Logging": { "LogLevel": { "Microsoft.AspNetCore": "Warning" } } }""",
+            ["appsettings.json"] = $$"""{ "Logging": { "LogLevel": { "Microsoft.AspNetCore": "Trace" } } }""",
         });
 
         await using var host = await RDWebHostApplication.CreateAsync(

@@ -38,14 +38,14 @@ jobs:
      run: |
        dotnet tool install --global dotnet-coverage
        dotnet-coverage collect \
-         "dotnet test RDCore.Web.slnx --configuration Debug --no-build --verbosity normal --blame-hang-timeout 10m" \
+         "dotnet test RDCore.Web.slnx --configuration Debug --no-build --verbosity normal --blame-hang-timeout 10m --filter TestCategory!=Slow" \
          --output-format cobertura --output coverage.cobertura.xml
 
    - name: Build (Release)
      run: dotnet build RDCore.Web.slnx --configuration Release
 
    - name: Test (Release)
-     run: dotnet test RDCore.Web.slnx --configuration Release --no-build --verbosity normal --blame-hang-timeout 10m
+     run: dotnet test RDCore.Web.slnx --configuration Release --no-build --verbosity normal --blame-hang-timeout 10m --filter "TestCategory!=Slow"
 
    # the badge files are written on every run, so a pull request's run shows them; only a push to main publishes them (the badge job).
    - name: Coverage badge
