@@ -252,7 +252,8 @@ public sealed class RDWebMachinePoolTests
     }
 
     // a pool of two machines, both busy: the first goes when the test says (MachineEnds), the second runs on (Survivor). Each making after the two first
-    // fails, for the first FailedMakings of them, and each of the first two failures waits, parked, on Failures until the test resumes it. The requests that wait are made after the two that hold the machines.
+    // fails, for the first FailedMakings of them, and each of the first two failures waits, parked, on Failures until the test resumes it. The requests that
+    // wait are made after the two that hold the machines.
     private sealed class LostMachine
     {
         public required RDWebMachinePool Pool { get; init; }
