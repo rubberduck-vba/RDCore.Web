@@ -228,16 +228,16 @@ public sealed class RDWebHostApplicationTests
         Assert.IsTrue(others.All(source => sources.IndexOf(source) > 0), "each of them comes after the host's");
     }
 
-    // the given provider's file says Trace, a value no real appsettings.json holds, so only that provider can supply it; any later source says otherwise: here the command line, which is the last one.
+    // the given provider's file holds a key no real appsettings.json has, so only that provider can supply it (the content root's own file is a later source and wins over a key both hold); a later source says otherwise: here the command line, which is the last one.
     [TestMethod]
-    [DataRow(null, "Trace")]
+    [DataRow(null, "FromTheHostsFile")]
     [DataRow("Critical", "Critical")]
     public async Task TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheCommandLine(string? commandLine, string expected)
     {
-        const string key = "Logging:LogLevel:Microsoft.AspNetCore";
+        const string key = "RDWebTests:HostSetting";
         var files = new InMemoryFileProvider(new Dictionary<string, string>
         {
-            ["appsettings.json"] = $$"""{ "Logging": { "LogLevel": { "Microsoft.AspNetCore": "Trace" } } }""",
+            ["appsettings.json"] = $$"""{ "RDWebTests": { "HostSetting": "FromTheHostsFile" } }""",
         });
 
         await using var host = await RDWebHostApplication.CreateAsync(
