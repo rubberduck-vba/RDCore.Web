@@ -138,6 +138,9 @@
   <data name="StatusCodeOutOfRange_Message" xml:space="preserve">
     <value>{0} is not an HTTP status code: Results.Status takes a code from {1} to {2}, and raises error 5 for any other.</value>
   </data>
+  <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
+    <value>&apos;@KeptMachine needs its key, the route parameter whose value keys the controller&apos;s machines, written as a name or a string: &apos;@KeptMachine game. The host does not start without it.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>
@@ -203,9 +206,6 @@
   </data>
   <data name="Annotation_ArgumentMissing" xml:space="preserve">
     <value>its {0} is missing</value>
-  </data>
-  <data name="Annotation_ArgumentSuperfluous" xml:space="preserve">
-    <value>an argument comes after its last parameter</value>
   </data>
   <data name="Annotation_ArgumentOfWrongKind" xml:space="preserve">
     <value>its {0} is not written as its declaration takes it ({1}; a string literal for Text)</value>

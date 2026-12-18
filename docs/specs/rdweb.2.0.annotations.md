@@ -12,9 +12,11 @@ to VBA they are comments, so an annotated module compiles as it is.
 module of a program.
 
 The RDWeb extension declares these annotations in its manifest, with a description of each one and of its argument in English and French: the platform
-knows them, and where each one is legal, without starting the extension. Each argument is a string literal. The host reads each annotation against its declaration,
-and refuses to start on one whose arguments do not match it: an argument missing, one too many, or one written another way, such as a name
-([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+knows them, and where each one is legal, without starting the extension.
+
+An argument is a string literal or a name, and the two are the same: `'@HttpGet orders` is `'@HttpGet("orders")`. An argument past an annotation's
+last parameter is part of the comment, and nothing reads it. The host refuses to start on an annotation whose required argument is left out, or is
+written as a number or an expression ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
@@ -220,7 +222,8 @@ further parameter that neither the route nor the body binds.
 Option Explicit
 ```
 
-The argument is a string literal: the name of a parameter of the controller's routes.
+The argument is the name of a parameter of the controller's routes, written as a string literal or as a name: `'@KeptMachine game`. Left out, or written
+as a number or an expression, it is [RDW00008](../diagnostics/rdw00008.md), and the host does not start.
 
 ### Static Semantics
 
@@ -340,7 +343,7 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 '@AllowAnonymous
 ```
 
-`'@Authorize` takes an optional string literal, the name of a policy that `Program.Run` adds. `'@AllowAnonymous` takes no argument.
+`'@Authorize` takes an optional argument, the name of a policy that `Program.Run` adds: `'@Authorize Admins` is `'@Authorize("Admins")`. `'@AllowAnonymous` takes no argument.
 
 ### Static Semantics
 
@@ -403,3 +406,5 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |A service of a class with a default instance is made by its factory|`RDWebServiceReaderTests.AServiceIsMadeByItsFactory_OnlyWhenItsClassHasADefaultInstance`|
 |Two classes of one service name are an error; distinct names are kept in order|`RDWebServiceReaderTests.TwoClassesOfOneServiceName_InAnyCase_AreAServiceException_ThatNamesBothClassesAndTheName`, `RDWebServiceReaderTests.ServicesOfDistinctNames_AreKept_InTheOrderTheyAreGiven`|
 |An endpoint's policies are its controller's `'@Authorize`, then its own, in the order written; `'@AllowAnonymous` is either's|`RDWebEndpointReaderTests.AnEndpointsPolicies_AreItsControllersAuthorize_ThenItsActions_InTheOrderWritten_AndAllowAnonymousIsEithers`|
+|An argument written as a name is its text, and one past the last parameter is not read|`RDWebEndpointReaderTests.AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead`|
+|A `'@KeptMachine` key left out or written as a number is `RDW00008`; a string or a name is not|`MalformedKeptMachineKeyTests.AKeyLeftOutOrWrittenAsANumber_IsReportedAsAnError`, `MalformedKeptMachineKeyTests.AKeyWrittenAsAStringOrAName_IsNotReported_NorAnArgumentPastIt`|

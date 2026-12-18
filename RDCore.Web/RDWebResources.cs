@@ -52,6 +52,7 @@ internal static class RDWebResources
     public static string Service_DuplicateName => Get(nameof(Service_DuplicateName));
     public static string NonObjectFactoryParameter_Message => Get(nameof(NonObjectFactoryParameter_Message));
     public static string StatusCodeOutOfRange_Message => Get(nameof(StatusCodeOutOfRange_Message));
+    public static string MalformedKeptMachineKey_Message => Get(nameof(MalformedKeptMachineKey_Message));
     public static string OpenApi_Value => Get(nameof(OpenApi_Value));
     public static string OpenApi_Completed => Get(nameof(OpenApi_Completed));
     public static string OpenApi_Ended => Get(nameof(OpenApi_Ended));
@@ -74,6 +75,5 @@ internal static class RDWebResources
     public static string Hosting_KnownProxyInvalid => Get(nameof(Hosting_KnownProxyInvalid));
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
-    public static string Annotation_ArgumentSuperfluous => Get(nameof(Annotation_ArgumentSuperfluous));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
 }

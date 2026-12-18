@@ -46,10 +46,10 @@ public sealed class BodyBindingDiagnosticsTests
         return [new CommentTriviaNode(Id(), Lines(line, line), $"'@{name}"), new AnnotationTriviaNode(Id(), Lines(line, line), name, [.. arguments])];
     }
 
-    // a comment line that holds an annotation whose argument is a name, not a string literal: '@Authorize Admins.
-    private static SyntaxNode[] Named(int line, string name, string argument)
+    // a comment line that holds an annotation whose argument is a number, where its declaration takes text: '@Authorize 5.
+    private static SyntaxNode[] Numbered(int line, string name, int argument)
         => [new CommentTriviaNode(Id(), Lines(line, line), $"'@{name} {argument}"),
-            new AnnotationTriviaNode(Id(), Lines(line, line), name, [new SimpleNameExpressionNode(Id(), Lines(line, line), argument)])];
+            new AnnotationTriviaNode(Id(), Lines(line, line), name, [new LiteralExpressionNode(Id(), Lines(line, line), new VBLongValue(argument))])];
 
     private static ModuleParseResult Parse(SyntaxNode[] children, params SyntaxNode[][] trivia)
         => new() { SyntaxTree = new ModuleNode(Id(), Lines(0, 30), [.. children]), Trivia = [.. trivia.SelectMany(nodes => nodes)], LineEnding = "\r\n" };
@@ -63,9 +63,9 @@ public sealed class BodyBindingDiagnosticsTests
     [TestMethod]
     public void AnActionWhoseAuthorizeArgumentDoesNotMatchItsDeclaration_IsStillReported()
     {
-        // 0 '@Controller; 1 '@Authorize Admins (a name); 2 '@HttpPost; 3-5 Function Place(order, note).
+        // 0 '@Controller; 1 '@Authorize 5 (a number); 2 '@HttpPost; 3-5 Function Place(order, note).
         var parse = Parse([Action("Place", 3, 5, "order", "note")],
-            Annotated(0, RDWebAnnotations.Controller), Named(1, RDWebAnnotations.Authorize, "Admins"), Annotated(2, RDWebAnnotations.HttpPost));
+            Annotated(0, RDWebAnnotations.Controller), Numbered(1, RDWebAnnotations.Authorize, 5), Annotated(2, RDWebAnnotations.HttpPost));
 
         var implicitBody = Findings(new ImplicitBodyBindingAnalyzer(), parse).Single();
         var severalBodies = Findings(new SeveralBodyParametersAnalyzer(), parse).Single();

@@ -283,6 +283,23 @@ public sealed class RDWebEndpointReaderTests
             .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["list"])])).Single().AllowsAnonymous, "the controller's, for each action");
     }
 
+    // an argument written as a name is the string of its text ('@HttpGet orders is '@HttpGet("orders")), and an argument past an annotation's last
+    // parameter is a comment, which nothing reads.
+    [TestMethod]
+    public void AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead()
+    {
+        var document = ModuleDocument.Standard("Orders").AnnotationWithName(RDWebAnnotations.Controller, "api").Blank()
+            .AnnotationWithName(RDWebAnnotations.HttpGet, "orders").Member("List", MemberKind.Function, [])
+            .AnnotationWithName(RDWebAnnotations.FromBody, "line")
+            .Member("Add", MemberKind.Function, [(RDWebAnnotations.HttpPost, ["lines", "a comment"])], new ModuleDocument.Parameter("id", "Long"),
+                new ModuleDocument.Parameter("line", "Variant"));
+
+        var endpoints = Read(document);
+
+        Assert.AreEqual("GET /api/orders", $"{endpoints[0].HttpMethod} {endpoints[0].Route}");
+        Assert.AreEqual("POST /api/lines line", $"{endpoints[1].HttpMethod} {endpoints[1].Route} {endpoints[1].BodyParameter}");
+    }
+
     [TestMethod]
     public void AControllerThatAsksForNoAuthentication_IsRead()
     {

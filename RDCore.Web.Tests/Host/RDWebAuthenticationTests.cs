@@ -408,46 +408,69 @@ public sealed class RDWebAuthenticationTests
         Assert.IsLessThanOrEqualTo(1, program.Made.Count, "the pool made no machine: at most Program.Run's");
     }
 
-    // each annotation the host reads whose arguments do not match its declaration, as the SDK reads them: the host refuses to start, naming the annotation,
-    // where it is written and how it differs, rather than read it as written without the argument. Each document says its lines.
+    // '@Authorize Admins is '@Authorize("Admins"), and an argument past the policy is a comment: '@Authorize("Admins", "Editors") is the Admins policy, and
+    // Editors, which Program.Run does not add, is not read.
     [TestMethod]
-    [DataRow("a policy written as a name")]
-    [DataRow("two policies")]
-    [DataRow("a key written as a name")]
-    [DataRow("a service named by a name")]
-    [DataRow("a factory written as a name")]
+    [DataRow("a name", "Reader", HttpStatusCode.Forbidden)]
+    [DataRow("a name", "Admin", HttpStatusCode.OK)]
+    [DataRow("a policy and more", "Reader", HttpStatusCode.Forbidden)]
+    [DataRow("a policy and more", "Admin", HttpStatusCode.OK)]
+    public async Task AnAuthorizeWrittenAsAName_OrWithMoreArguments_RequiresItsOnePolicy(string written, string role, HttpStatusCode expected)
+    {
+        var orders = ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders");
+        orders = written == "a name"
+            ? orders.AnnotationWithName(RDWebAnnotations.Authorize, "Admins")
+            : orders.Annotation(RDWebAnnotations.Authorize, "Admins", "Editors");
+        var program = Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(),
+            orders.Blank().Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")));
+        await using var host = await StartedAsync(program, Scheme("Site"));
+
+        var (status, _) = await GetAsync(host, "api/orders/7", Token(Ada(role)));
+
+        Assert.AreEqual(expected, status);
+    }
+
+    // each annotation the host reads whose arguments the SDK still finds wrong against its declaration (a required one missing, or a number where text is):
+    // the host refuses to start, naming the annotation, where it is written and how it differs. Each document says its lines.
+    [TestMethod]
+    [DataRow("a key left out")]
+    [DataRow("a key written as a number")]
+    [DataRow("a policy written as a number")]
+    [DataRow("a service named by a number")]
+    [DataRow("a factory left out")]
     public async Task AnAnnotationWhoseArgumentsDoNotMatchItsDeclaration_IsAStartupError_NamingWhereAndHow(string why)
     {
+        static ModuleDocument Games(ModuleDocument controller)
+            => controller.Blank().Member("Start", MemberKind.Function, [(RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])]);
+
         var (module, expected) = why switch
         {
-            // 0 '@Controller; 1 '@Authorize Admins; 2 blank; 3 '@HttpGet; 4 GetOrder.
-            "a policy written as a name" => (ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders")
-                    .AnnotationWithName(RDWebAnnotations.Authorize, "Admins").Blank()
-                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
-                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Authorize, "Orders", 2,
-                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Policy", "Text"))),
-            // 0 '@Controller; 1 blank; 2 '@Authorize("", "Admins"); 3 '@HttpGet; 4 GetOrder.
-            "two policies" => (ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders").Blank()
-                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.Authorize, ["", "Admins"]), (RDWebAnnotations.HttpGet, ["{id}"])],
-                        new ModuleDocument.Parameter("id", "Long")),
-                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Authorize, "Orders.GetOrder", 3,
-                    RDWebResources.Annotation_ArgumentSuperfluous)),
-            // 0 '@Controller; 1 '@KeptMachine game; 2 blank; 3 '@NewMachine; 4 '@HttpPost; 5 Start.
-            "a key written as a name" => (ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
-                    .AnnotationWithName(RDWebAnnotations.KeptMachine, "game").Blank()
-                    .Member("Start", MemberKind.Function, [(RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])]),
+            // 0 '@Controller; 1 '@KeptMachine; 2 blank; 3 '@NewMachine; 4 '@HttpPost; 5 Start.
+            "a key left out" => (Games(ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
+                    .Annotation(RDWebAnnotations.KeptMachine)),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.KeptMachine, "Games", 2,
+                    Format(RDWebResources.Annotation_ArgumentMissing, "Key"))),
+            // 0 '@Controller; 1 '@KeptMachine 42; 2 blank; 3 '@NewMachine; 4 '@HttpPost; 5 Start.
+            "a key written as a number" => (Games(ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
+                    .AnnotationWithNumber(RDWebAnnotations.KeptMachine, 42)),
                 Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.KeptMachine, "Games", 2,
                     Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Key", "Text"))),
-            // 0 the class header; 1 '@Service IClock.
-            "a service named by a name" => (ModuleDocument.Class("Clock").AnnotationWithName(RDWebAnnotations.Service, "IClock").Function("Now"),
+            // 0 '@Controller; 1 blank; 2 '@Authorize 5; 3 '@HttpGet; 4 GetOrder.
+            "a policy written as a number" => (ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders").Blank()
+                    .AnnotationWithNumber(RDWebAnnotations.Authorize, 5)
+                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Authorize, "Orders.GetOrder", 3,
+                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Policy", "Text"))),
+            // 0 the class header; 1 '@Service 7.
+            "a service named by a number" => (ModuleDocument.Class("Clock").AnnotationWithNumber(RDWebAnnotations.Service, 7).Function("Now"),
                 Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Service, "Clock", 2,
                     Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Name", "Text"))),
-            // 0 the class header; 1 VB_PredeclaredId; 2 '@Controller; 3 '@ControllerFactory Make; 4 blank; 5 Make; 7 '@HttpGet; 8 GetOrder.
+            // 0 the class header; 1 VB_PredeclaredId; 2 '@Controller; 3 '@ControllerFactory; 4 blank; 5 Create; 7 '@HttpGet; 8 GetOrder.
             _ => (ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")
-                    .AnnotationWithName(RDWebAnnotations.ControllerFactory, "Make").Blank().Function("Make")
+                    .Annotation(RDWebAnnotations.ControllerFactory).Blank().Function("Create")
                     .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
                 Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.ControllerFactory, "OrdersController", 4,
-                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Factory", "Text"))),
+                    Format(RDWebResources.Annotation_ArgumentMissing, "Factory"))),
         };
         var program = Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(), module);
 

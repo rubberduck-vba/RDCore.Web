@@ -10,3 +10,5 @@
   href: rdw00006.md
 - name: "RDW00007: Status code out of range"
   href: rdw00007.md
+- name: "RDW00008: Malformed kept-machine key"
+  href: rdw00008.md
