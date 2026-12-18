@@ -72,6 +72,10 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// </summary>
     public int Abandoned => Volatile.Read(ref _abandoned);
 
+    // told once the pool has dealt with a making that failed (the place given up, or kept by a request that waits again), on the thread that dealt with it,
+    // outside the gate. Only the tests set it: they read the size or move the clock after it, not after the failure, which the pool handles a moment later.
+    internal Action? FailedMakingHandled { get; set; }
+
     /// <summary>
     /// Starts a pool: it makes its <see cref="RDWebMachinePoolOptions.MinMachines"/> machines, all of them idle.
     /// </summary>
@@ -259,19 +263,28 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             }
             catch
             {
+                bool fails;
                 lock (_gate)
                 {
                     // a request that cannot make a machine waits again while the pool holds another one, which serves it or leaves a place; with none, it
                     // fails, and leaves its place to the request that waits next. A request that was cancelled waits no more.
-                    if (cancellationToken.IsCancellationRequested || _size <= 1)
+                    fails = cancellationToken.IsCancellationRequested || _size <= 1;
+                    if (fails)
                     {
                         LeavePlace();
-                        throw;
                     }
+                    else
+                    {
+                        _size--;
+                        waiting = _idle.Reader.ReadAsync(cancellationToken);
+                        waits = true;
+                    }
+                }
 
-                    _size--;
-                    waiting = _idle.Reader.ReadAsync(cancellationToken);
-                    waits = true;
+                FailedMakingHandled?.Invoke();
+                if (fails)
+                {
+                    throw;
                 }
             }
         }
@@ -376,6 +389,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
                 LeavePlace();
             }
 
+            FailedMakingHandled?.Invoke();
             return;
         }
 
