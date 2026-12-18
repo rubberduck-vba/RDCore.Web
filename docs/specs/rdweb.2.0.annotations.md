@@ -338,7 +338,8 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 '@AllowAnonymous
 ```
 
-`'@Authorize` takes an optional string literal, the name of a policy that `Program.Run` adds. `'@AllowAnonymous` takes no argument.
+`'@Authorize` takes an optional string literal, the name of a policy that `Program.Run` adds. Any other argument, such as a name, is a startup
+error. `'@AllowAnonymous` takes no argument.
 
 ### Static Semantics
 

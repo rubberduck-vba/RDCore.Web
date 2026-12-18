@@ -44,12 +44,13 @@ public sealed class RDWebAuthenticationTests
         _otherKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "other" };
     }
 
-    // a token of the issuer, for the audience, signed by the key, valid from a minute ago for an hour unless it expired an hour ago.
+    // a token of the issuer, for the audience, signed by the key (none when unsigned), valid for two hours around now, or that ended an hour ago (expired),
+    // or that starts in an hour (early).
     private static string Token(Dictionary<string, object> claims, string issuer = Issuer, string audience = Audience, RsaSecurityKey? key = null,
-        bool expired = false)
+        bool expired = false, bool early = false, bool unsigned = false)
     {
         var now = DateTime.UtcNow;
-        var expires = expired ? now.AddHours(-1) : now.AddHours(1);
+        var expires = expired ? now.AddHours(-1) : early ? now.AddHours(3) : now.AddHours(1);
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
@@ -58,7 +59,7 @@ public sealed class RDWebAuthenticationTests
             NotBefore = expires.AddHours(-2),
             Expires = expires,
             Claims = claims,
-            SigningCredentials = new SigningCredentials(key ?? _key, SecurityAlgorithms.RsaSha256),
+            SigningCredentials = unsigned ? null : new SigningCredentials(key ?? _key, SecurityAlgorithms.RsaSha256),
         });
     }
 
@@ -169,6 +170,8 @@ public sealed class RDWebAuthenticationTests
     [DataRow("another issuer")]
     [DataRow("another key")]
     [DataRow("expired")]
+    [DataRow("not yet valid")]
+    [DataRow("unsigned")]
     public async Task AnAuthorizedEndpoint_Answers401WithProblemDetails_WithoutAValidToken_AndRunsNothing(string token)
     {
         var program = Program(Recorded(Site), EntryPoint(), Orders([RDWebAnnotations.Authorize]));
@@ -180,7 +183,9 @@ public sealed class RDWebAuthenticationTests
             "another audience" => Token(Ada(), audience: "api://other"),
             "another issuer" => Token(Ada(), issuer: OtherIssuer),
             "another key" => Token(Ada(), key: _otherKey),
-            _ => Token(Ada(), expired: true),
+            "expired" => Token(Ada(), expired: true),
+            "not yet valid" => Token(Ada(), early: true),
+            _ => Token(Ada(), unsigned: true),
         });
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, status);
@@ -254,6 +259,20 @@ public sealed class RDWebAuthenticationTests
         Assert.AreEqual(HttpStatusCode.OK, open);
         Assert.AreEqual(HttpStatusCode.Unauthorized, closed);
         Assert.IsFalse(UserOf(Requests(program).Single())["isAuthenticated"]!.GetValue<bool>());
+    }
+
+    [TestMethod]
+    [DataRow("Reader", HttpStatusCode.Forbidden)]
+    [DataRow("Admin", HttpStatusCode.OK)]
+    public async Task TheControllersAuthorize_AndTheActionsPolicy_BothApply(string role, HttpStatusCode expected)
+    {
+        var program = Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(),
+            Orders([RDWebAnnotations.Authorize], (RDWebAnnotations.Authorize, ["Admins"])));
+        await using var host = await StartedAsync(program, Scheme("Site"));
+
+        var (status, _) = await GetAsync(host, "api/orders/open/7", Token(Ada(role)));
+
+        Assert.AreEqual(expected, status, "the action needs a signed-in user, as its controller says, who is in Admins, as it says itself");
     }
 
     [TestMethod]
@@ -332,6 +351,7 @@ public sealed class RDWebAuthenticationTests
     [DataRow("declared, no Program.Run")]
     [DataRow("no default scheme")]
     [DataRow("policy not added")]
+    [DataRow("policy as a name")]
     [DataRow("policy's scheme not named")]
     [DataRow("kept machine")]
     public async Task EachStartupError_NamesWhy_AndNoRequestIsServed(string why)
@@ -358,6 +378,9 @@ public sealed class RDWebAuthenticationTests
             "declared, no Program.Run" => Program(Recorded([]), Orders([])),
             "no default scheme" => Program(Recorded([("JwtBearer", "Site"), ("JwtBearer", "Other")]), EntryPoint(), Orders([RDWebAnnotations.Authorize])),
             "policy not added" => Program(Recorded(Site), EntryPoint(), Orders([$"{RDWebAnnotations.Authorize}:Admins"])),
+            "policy as a name" => Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(), ModuleDocument.Standard("Orders")
+                .Annotation(RDWebAnnotations.Controller, "api/orders").AnnotationWithName(RDWebAnnotations.Authorize, "Admins").Blank()
+                .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"))),
             "policy's scheme not named" => Program(Recorded(Site, Policy("Admins", scheme: "Elsewhere")), EntryPoint(), Orders([])),
             "kept machine" => Program(Recorded(Site), EntryPoint(), ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
                 .Annotation(RDWebAnnotations.KeptMachine, "game").Annotation(RDWebAnnotations.Authorize)
@@ -378,6 +401,7 @@ public sealed class RDWebAuthenticationTests
             "declared, not named" or "declared, no Program.Run" => Format(RDWebResources.Startup_SchemeNotNamed, "Site"),
             "no default scheme" => Format(RDWebResources.Startup_NoDefaultScheme, "Orders.GetOrder"),
             "policy not added" => Format(RDWebResources.Startup_PolicyNotAdded, "Orders.GetOrder", "Admins"),
+            "policy as a name" => Format(RDWebResources.Startup_AuthorizeNotAString, "Orders.GetOrder"),
             "policy's scheme not named" => Format(RDWebResources.Startup_PolicySchemeNotNamed, "Admins", "Elsewhere"),
             _ => Format(RDWebResources.Startup_KeptMachineAuthorized, "Games.Start"),
         };

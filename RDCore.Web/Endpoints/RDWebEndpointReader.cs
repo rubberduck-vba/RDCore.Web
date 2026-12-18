@@ -31,6 +31,9 @@ public static class RDWebEndpointReader
     /// <exception cref="RDWebEndpointException">
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
+    /// <exception cref="Hosting.RDWebStartupException">
+    /// An <c>'@Authorize</c> of the module or of a procedure that serves an endpoint names its policy with anything but a string literal.
+    /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null);
 
     // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext is the library's when the program has no
@@ -46,6 +49,9 @@ public static class RDWebEndpointReader
     /// <returns>The endpoints of each module (<see cref="Read(ModuleParseResult, string)"/>), in the order of the documents and of their modules.</returns>
     /// <exception cref="RDWebEndpointException">
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
+    /// </exception>
+    /// <exception cref="Hosting.RDWebStartupException">
+    /// An <c>'@Authorize</c> names its policy with anything but a string literal (<see cref="Read(ModuleParseResult, string)"/>).
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
@@ -85,8 +91,7 @@ public static class RDWebEndpointReader
                 var both = controllerAnnotations.Concat(annotations).ToArray();
                 yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule,
                     parse.GetMemberDescription(procedure.Name), controllerDescription,
-                    [.. both.Where(annotation => annotation.IsNamed(RDWebAnnotations.Authorize))
-                        .Select(annotation => annotation.GetStringArgument() ?? string.Empty)],
+                    [.. both.Where(annotation => annotation.IsNamed(RDWebAnnotations.Authorize))],
                     both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)));
             }
         }

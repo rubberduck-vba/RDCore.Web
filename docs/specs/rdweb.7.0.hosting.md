@@ -168,6 +168,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |The host's configuration declares a scheme that `Program.Run` does not name, or the program has no `Program.Run`.|Name it in `Program.Run`, or remove its section.|
 |`'@Authorize` with no policy, or a policy that names no scheme, and the host has no default scheme.|Declare one `JwtBearer` scheme, or name the scheme in the policy.|
 |`'@Authorize` names a policy that `Program.Run` does not add.|Add the policy.|
+|`'@Authorize` names its policy with something other than a string literal, such as a name.|Write the policy's name as a string: `'@Authorize("Admins")`.|
 |A policy names a scheme that `Program.Run` does not name.|Name the scheme.|
 |`'@Authorize` on a controller with `'@KeptMachine`, or on one of its actions.|Remove it: anyone who knows a key reaches its machine.|
 |A scheme's section is not valid ([§7.4](#74-authentication)), or `RDWeb:ForwardedHeaders:KnownProxies` holds a value that is not an IP address.|Fix the key the message names.|
@@ -273,3 +274,4 @@ The host runs the request through these steps, in this order:
 |A policy's role and claim are read from the token; a user who fails it is answered `403`|`RDWebAuthenticationTests.APolicysRole_IsTheTokensRoles`, `RDWebAuthenticationTests.APolicysClaim_IsReadFromTheToken_NotFromTheAllowList`|
 |`'@AllowAnonymous` lifts the controller's `'@Authorize` for its action only|`RDWebAuthenticationTests.AllowAnonymous_LiftsTheControllersAuthorize_ForItsActionOnly`|
 |Mapped without the host, an endpoint with `'@Authorize` or `'@AllowAnonymous` is refused|`RDWebEndpointsHostingTests.AnEndpointWithAuthorizeOrAllowAnonymous_IsNeverMappedWithoutTheHost_SoNothingItProtectsIsServed`|
+|The controller's `'@Authorize` and the action's policy both apply|`RDWebAuthenticationTests.TheControllersAuthorize_AndTheActionsPolicy_BothApply`|

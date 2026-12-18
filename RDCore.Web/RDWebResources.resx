@@ -198,4 +198,7 @@
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} holds &apos;{1}&apos;, which is not an IP address.</value>
   </data>
+  <data name="Startup_AuthorizeNotAString" xml:space="preserve">
+    <value>An &apos;@Authorize of {0} names its policy with something other than a string literal, such as a name: write &apos;@Authorize("Policy"), or &apos;@Authorize alone for any signed-in user.</value>
+  </data>
 </root>

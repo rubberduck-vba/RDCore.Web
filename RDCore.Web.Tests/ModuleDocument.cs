@@ -49,6 +49,15 @@ internal sealed class ModuleDocument(string file)
         return this;
     }
 
+    // an annotation whose argument is a name, not a string literal: '@Authorize Admins.
+    public ModuleDocument AnnotationWithName(string name, string argument)
+    {
+        var line = _line++;
+        _trivia.AddRange([new CommentTriviaNode(Id(), Line(line), $"'@{name} {argument}"),
+            new AnnotationTriviaNode(Id(), Line(line), name, [new SimpleNameExpressionNode(Id(), Line(line), argument)])]);
+        return this;
+    }
+
     // a blank line: the annotations above it are the module's, and none of the member's after it.
     public ModuleDocument Blank()
     {

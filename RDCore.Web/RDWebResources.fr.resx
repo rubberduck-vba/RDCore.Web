@@ -198,4 +198,7 @@
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} contient &apos;{1}&apos;, qui n&apos;est pas une adresse IP.</value>
   </data>
+  <data name="Startup_AuthorizeNotAString" xml:space="preserve">
+    <value>Un &apos;@Authorize de {0} nomme sa stratégie autrement que par un littéral de chaîne, par exemple par un nom : écrivez &apos;@Authorize("Stratégie"), ou &apos;@Authorize seul pour tout utilisateur connecté.</value>
+  </data>
 </root>

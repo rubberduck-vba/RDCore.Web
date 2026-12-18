@@ -72,4 +72,5 @@ internal static class RDWebResources
     public static string Startup_PolicySchemeNotNamed => Get(nameof(Startup_PolicySchemeNotNamed));
     public static string Startup_KeptMachineAuthorized => Get(nameof(Startup_KeptMachineAuthorized));
     public static string Hosting_KnownProxyInvalid => Get(nameof(Hosting_KnownProxyInvalid));
+    public static string Startup_AuthorizeNotAString => Get(nameof(Startup_AuthorizeNotAString));
 }
