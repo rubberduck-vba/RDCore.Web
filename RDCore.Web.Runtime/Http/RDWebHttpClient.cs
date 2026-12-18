@@ -200,12 +200,12 @@ internal sealed class RDWebHttpClient : IDisposable
         {
             // the request's own timeout, or the handler's connect timeout.
             return RDWebHttpOutcome.Failed(HttpError.httpTimeout, own?.IsCancellationRequested == true
-                ? $"{method} {uri}: no answer in {request.TimeoutMs} ms"
-                : $"{method} {uri}: the connection timed out");
+                ? $"{method} {Logged(uri)}: no answer in {request.TimeoutMs} ms"
+                : $"{method} {Logged(uri)}: the connection timed out");
         }
         catch (HttpRequestException exception)
         {
-            return RDWebHttpOutcome.Failed(ErrorOf(exception.HttpRequestError), $"{method} {uri}: {MessageOf(exception)}");
+            return RDWebHttpOutcome.Failed(ErrorOf(exception.HttpRequestError), $"{method} {Logged(uri)}: {MessageOf(exception)}");
         }
     }
 
@@ -292,17 +292,34 @@ internal sealed class RDWebHttpClient : IDisposable
         return new RDWebHttpResponse((int)response.StatusCode, response.ReasonPhrase ?? string.Empty, headers, reader.ReadToEnd());
     }
 
+    // the charset's encoding: one .NET has, else a Windows code page (windows-1252); UTF-8 for none, and for one .NET does not support (UTF-7).
     private static Encoding EncodingOf(string? charset)
     {
+        if (charset?.Trim('"', ' ') is not { Length: > 0 } name)
+        {
+            return Encoding.UTF8;
+        }
+
         try
         {
-            return charset is { Length: > 0 } ? Encoding.GetEncoding(charset.Trim('"')) : Encoding.UTF8;
+            return Encoding.GetEncoding(name);
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
+        {
+        }
+
+        try
+        {
+            return CodePagesEncodingProvider.Instance.GetEncoding(name) ?? Encoding.UTF8;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
             return Encoding.UTF8;
         }
     }
+
+    // a URL as an error's text gives it: its scheme, host, port and path, never its user name, password or query, which can hold a key.
+    private static string Logged(Uri uri) => uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
 
     public void Dispose() => _client.Dispose();
 }

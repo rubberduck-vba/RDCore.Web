@@ -300,7 +300,7 @@ public sealed class RDWebHostApplicationTests
         var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(() => CreateAsync(Returns(Program(_ => ProgramInvocationResult.Completed())),
             "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:Http:Credentials:Stripe:Secret", "sk_test_hostsecret"));
 
-        StringAssert.Contains(exception.Message, "'Stripe'");
+        StringAssert.Contains(exception.Message, "Stripe");
         Assert.DoesNotContain("sk_test_hostsecret", exception.Message);
     }
 

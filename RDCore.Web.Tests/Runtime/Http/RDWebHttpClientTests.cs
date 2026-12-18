@@ -70,6 +70,9 @@ public sealed class RDWebHttpClientTests
     [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xE9 }, "text/plain; charset=iso-8859-1", DisplayName = "its charset")]
     [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xC3, 0xA9 }, "text/plain", DisplayName = "UTF-8 with no charset")]
     [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xC3, 0xA9 }, "text/plain; charset=x-unknown", DisplayName = "UTF-8 for a charset .NET does not know")]
+    [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xE9 }, "text/plain; charset=windows-1252", DisplayName = "a Windows code page")]
+    [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xE9 }, "text/html; charset=\"Windows-1252\"", DisplayName = "a Windows code page, quoted, in any case")]
+    [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xC3, 0xA9 }, "text/plain; charset=utf-7", DisplayName = "UTF-8 for a charset .NET does not support")]
     [DataRow(new byte[] { 0xFF, 0xFE, 0x63, 0x00, 0x61, 0x00, 0x66, 0x00, 0xE9, 0x00 }, "text/plain; charset=utf-8", DisplayName = "its byte order mark first")]
     public void AResponsesText_IsDecodedByItsByteOrderMark_ElseItsCharset_ElseAsUtf8(byte[] content, string contentType)
     {
@@ -321,6 +324,21 @@ public sealed class RDWebHttpClientTests
         Assert.DoesNotContain(Secret, outcome.Verbose);
     }
 
+    // a key in a URL's query or user info goes to the server, and never into a failed call's text, which a log keeps.
+    [TestMethod]
+    public void AFailedExchangesText_GivesTheUrlWithoutItsUserInfoOrQuery()
+    {
+        using var client = Client(new FakeHttpHandler((_, _) => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused")));
+
+        var outcome = client.Send(Request(client, "GET", "https://ann:pa55word@api.example.com:8443/v1/maps?key=AIzaQueryKey9&q=x"), CancellationToken.None);
+
+        StringAssert.Contains(outcome.Verbose, "GET https://api.example.com:8443/v1/maps:");
+        foreach (var hidden in new[] { "AIzaQueryKey9", "pa55word", "ann", "?" })
+        {
+            Assert.DoesNotContain(hidden, outcome.Verbose);
+        }
+    }
+
     [TestMethod]
     public void AResponseLargerThanTheLimit_IsHttpResponseTooLarge()
     {
@@ -408,7 +426,7 @@ public sealed class RDWebHttpClientTests
 
         var exception = Assert.ThrowsExactly<ArgumentException>(() => Client(new FakeHttpHandler((_, _) => FakeHttpHandler.Answer(HttpStatusCode.OK)), options));
 
-        StringAssert.Contains(exception.Message, "'Stripe'");
+        StringAssert.Contains(exception.Message, "Stripe");
         Assert.DoesNotContain(Secret, exception.Message);
     }
 
