@@ -12,6 +12,10 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- the bearer scheme of RDWeb:Authentication (RDWebAuthentication). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+    <!-- Microsoft.IdentityModel.Tokens brings 10.0.2, which has an advisory (GHSA-jhxf-6qff-p2jg): 10.0.16 is its first patched version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="RDCore.SDK" Version="$(RDCoreSdkVersion)" />
     <InternalsVisibleTo Include="RDCore.Web.Tests" />
     <InternalsVisibleTo Include="RDCore.Web.Host" />

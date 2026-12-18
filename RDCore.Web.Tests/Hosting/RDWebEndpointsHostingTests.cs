@@ -60,8 +60,17 @@ public sealed class RDWebEndpointsHostingTests
     }
 
     [TestMethod]
-    public void AnEndpointOfAControllerThatAsksForAuthorization_IsNeverRead_SoNoMappingServesItToAnyone()
-        => Assert.ThrowsExactly<RDWebStartupException>(() => ReadOrders(RDWebAnnotations.Authorize));
+    [DataRow(RDWebAnnotations.Authorize)]
+    [DataRow(RDWebAnnotations.AllowAnonymous)]
+    public async Task AnEndpointWithAuthorizeOrAllowAnonymous_IsNeverMappedWithoutTheHost_SoNothingItProtectsIsServed(string annotation)
+    {
+        await using var pool = await PoolOfAsync(new ScriptedMachine(_ => throw new AssertFailedException("nothing runs")));
+        var endpoints = ReadOrders(annotation);
+
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(() => StartAsync(pool, [.. endpoints]));
+
+        StringAssert.Contains(exception.Message, "OrdersController");
+    }
 
     [TestMethod]
     public async Task TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse()

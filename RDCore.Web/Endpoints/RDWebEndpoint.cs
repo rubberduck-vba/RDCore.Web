@@ -105,6 +105,19 @@ public sealed record class RDWebEndpoint
     public string? ControllerDescription { get; init; }
 
     /// <summary>
+    /// The policies a request to the endpoint must meet: the one each <c>'@Authorize</c> of the controller names, then each of the procedure's, in the
+    /// order they are written. An empty string is an <c>'@Authorize</c> that names none, which a signed-in user meets. Empty for an endpoint that
+    /// requires no user.
+    /// </summary>
+    public ImmutableArray<string> AuthorizePolicies { get; init; } = [];
+
+    /// <summary>
+    /// Whether the controller or the procedure has <c>'@AllowAnonymous</c>: any request reaches the endpoint, whatever <see cref="AuthorizePolicies"/>
+    /// requires.
+    /// </summary>
+    public bool AllowsAnonymous { get; init; }
+
+    /// <summary>
     /// The endpoint a member annotation of a controller module declares.
     /// </summary>
     /// <param name="moduleName">The name of the controller module.</param>

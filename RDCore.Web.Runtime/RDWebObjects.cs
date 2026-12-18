@@ -154,7 +154,7 @@ internal sealed class RDWebAuthenticationBuilder
 // the authorization policies Program.Run adds, in the order they were added.
 internal sealed class RDWebAuthorizationBuilder
 {
-    public List<(string Name, string RequiredRole, string RequiredClaim, string ClaimValue)> Policies { get; } = [];
+    public List<(string Name, string RequiredRole, string RequiredClaim, string ClaimValue, string Scheme)> Policies { get; } = [];
 }
 
 // what Program.Run is given: the application's services, authentication, authorization and filters, over the host's configuration.
@@ -171,7 +171,7 @@ internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
     public List<string> Filters { get; } = [];
 
     // what was recorded, as the host reads it: { services: [{ name, lifetime, factory }], authentication: [{ scheme, name }],
-    // policies: [{ name, requiredRole, requiredClaim, claimValue }], filters: [...] }.
+    // policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }], filters: [...] }.
     public string Recorded() => new JsonObject
     {
         ["services"] = new JsonArray([.. Services.Registrations.Select(registration => (JsonNode)new JsonObject
@@ -191,6 +191,7 @@ internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
             ["requiredRole"] = policy.RequiredRole,
             ["requiredClaim"] = policy.RequiredClaim,
             ["claimValue"] = policy.ClaimValue,
+            ["scheme"] = policy.Scheme,
         })]),
         ["filters"] = new JsonArray([.. Filters.Select(filter => (JsonNode)JsonValue.Create(filter))]),
     }.ToJsonString();

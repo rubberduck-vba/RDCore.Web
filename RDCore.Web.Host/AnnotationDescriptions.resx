@@ -91,7 +91,7 @@
     <value>Scoped (one object per request), Transient (one per parameter) or Singleton (one per machine). When it is omitted, Scoped.</value>
   </data>
   <data name="Authorize" xml:space="preserve">
-    <value>Lets only a signed-in user reach the controller or the action. This version of RDCore.Web signs no user in, so its host does not serve a program that has this annotation.</value>
+    <value>Lets only a signed-in user reach the controller or the action: a user of the default authentication scheme, or one who meets the policy it names. Anyone else is answered 401 or 403, and nothing runs.</value>
   </data>
   <data name="Authorize_Policy" xml:space="preserve">
     <value>The name of a policy that Program.Run adds, which the user must meet. When it is omitted, any signed-in user.</value>

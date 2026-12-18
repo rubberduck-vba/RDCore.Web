@@ -32,6 +32,10 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// </list>
     /// </remarks>
     /// <exception cref="ArgumentException">An endpoint keeps a machine for each key (<see cref="RDWebEndpoint.KeptMachineKey"/>).</exception>
+    /// <exception cref="RDWebStartupException">
+    /// An endpoint has <c>'@Authorize</c> or <c>'@AllowAnonymous</c> (<see cref="RDWebEndpoint.AuthorizePolicies"/>,
+    /// <see cref="RDWebEndpoint.AllowsAnonymous"/>), which only the RDCore.Web host serves.
+    /// </exception>
     public static IEndpointConventionBuilder MapRDWebEndpoints(this IEndpointRouteBuilder routes, IEnumerable<RDWebEndpoint> endpoints,
         RDWebMachinePool pool)
         => routes.MapRDWebEndpoints(endpoints, pool, keptMachines: null);
@@ -61,6 +65,9 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// An endpoint keeps a machine for each key (<see cref="RDWebEndpoint.KeptMachineKey"/>), and <paramref name="keptMachines"/> is
     /// <see langword="null"/>.
     /// </exception>
+    /// <exception cref="RDWebStartupException">
+    /// An endpoint has <c>'@Authorize</c> or <c>'@AllowAnonymous</c>, which only the RDCore.Web host serves.
+    /// </exception>
     public static IEndpointConventionBuilder MapRDWebEndpoints(this IEndpointRouteBuilder routes, IEnumerable<RDWebEndpoint> endpoints,
         RDWebMachinePool pool, RDWebKeptMachines? keptMachines)
         => routes.MapRDWebEndpoints(endpoints, pool, keptMachines, dispatches: null);
@@ -77,12 +84,24 @@ public static class RDWebEndpointRouteBuilderExtensions
                 kept.ModuleName, kept.ProcedureName), nameof(keptMachines));
         }
 
+        // '@Authorize and '@AllowAnonymous are served with the host's dispatch only, which plans each endpoint's policy: mapped without it, an endpoint that
+        // has either is refused, so that nothing it protects is served to anyone.
+        if (dispatches is null && all.FirstOrDefault(endpoint => endpoint.AuthorizePolicies.Length > 0 || endpoint.AllowsAnonymous) is { } asking)
+        {
+            throw new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AuthenticationNotServed, asking.ModuleName));
+        }
+
         var group = routes.MapGroup(string.Empty);
         foreach (var endpoint in all)
         {
             var dispatch = dispatches?[endpoint];
-            group.MapMethods(endpoint.Route, [endpoint.HttpMethod], context => RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines, dispatch))
+            var mapped = group
+                .MapMethods(endpoint.Route, [endpoint.HttpMethod], context => RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines, dispatch))
                 .WithDisplayName($"{endpoint.HttpMethod} {endpoint.Route} ({endpoint.ModuleName}.{endpoint.ProcedureName})");
+            if (dispatch?.Authorization is { } authorization)
+            {
+                mapped.WithMetadata(authorization);
+            }
         }
 
         return group;

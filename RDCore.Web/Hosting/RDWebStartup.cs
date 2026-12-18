@@ -11,9 +11,17 @@ namespace RDCore.Web.Hosting;
 // a service Program.Run registers: its name, its lifetime, and the Module.Function that makes one.
 internal sealed record class RDWebRegistration(string Name, RDWebServiceLifetime Lifetime, string Factory);
 
+// an authentication scheme Program.Run names: its kind, as the builder names it (RDWebAuthenticationKind), and its name.
+internal sealed record class RDWebNamedScheme(string Kind, string Name);
+
+// a policy Program.Run adds: a user its scheme signs in, or the default scheme when it names none, who has the role and the claim it requires, when it
+// requires them, and the claim's value, when it gives one.
+internal sealed record class RDWebPolicy(string Name, string RequiredRole, string RequiredClaim, string ClaimValue, string Scheme);
+
 // what Program.Run recorded with its builder: services, filters (each a Module.Function), authentication schemes and policies, each in the order it was added.
 internal sealed record class RDWebApplicationConfiguration(
-    ImmutableArray<RDWebRegistration> Services, ImmutableArray<string> Filters, ImmutableArray<string> AuthenticationSchemes, ImmutableArray<string> Policies)
+    ImmutableArray<RDWebRegistration> Services, ImmutableArray<string> Filters, ImmutableArray<RDWebNamedScheme> AuthenticationSchemes,
+    ImmutableArray<RDWebPolicy> Policies)
 {
     // a program without Program.Run: no registration, no filter, no middleware.
     public static RDWebApplicationConfiguration Empty { get; } = new([], [], [], []);
@@ -75,7 +83,7 @@ internal static class RDWebStartup
     }
 
     // what RDWeb.Startup.Recorded returned, the text of its JSON: { services: [{ name, lifetime, factory }], filters: [...],
-    // authentication: [{ scheme, name }], policies: [{ name, ... }] }.
+    // authentication: [{ scheme, name }], policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }] }.
     public static RDWebApplicationConfiguration Read(JsonNode? recorded)
     {
         if (recorded is not JsonValue text || !text.TryGetValue<string>(out var json) || ParsedOrNull(json) is not JsonObject configured)
@@ -94,8 +102,9 @@ internal static class RDWebStartup
         return new RDWebApplicationConfiguration(services.ToImmutable(),
             [.. ArrayOf(configured, "filters").Select(filter => filter?.GetValueKind() is System.Text.Json.JsonValueKind.String
                 ? filter.GetValue<string>() : throw Unreadable())],
-            [.. ArrayOf(configured, "authentication").Select(entry => StringOf(entry, "name"))],
-            [.. ArrayOf(configured, "policies").Select(entry => StringOf(entry, "name"))]);
+            [.. ArrayOf(configured, "authentication").Select(entry => new RDWebNamedScheme(StringOf(entry, "scheme"), StringOf(entry, "name")))],
+            [.. ArrayOf(configured, "policies").Select(entry => new RDWebPolicy(StringOf(entry, "name"), StringOf(entry, "requiredRole"),
+                StringOf(entry, "requiredClaim"), StringOf(entry, "claimValue"), StringOf(entry, "scheme")))]);
     }
 
     // a Collection the library recorded, which is a JSON array; an empty one is an empty array.

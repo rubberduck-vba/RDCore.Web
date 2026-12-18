@@ -4,9 +4,7 @@ using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Workspace;
-using RDCore.Web.Hosting;
 using System.Collections.Immutable;
-using System.Globalization;
 
 namespace RDCore.Web.Endpoints;
 
@@ -33,27 +31,12 @@ public static class RDWebEndpointReader
     /// <exception cref="RDWebEndpointException">
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
-    /// <exception cref="RDWebStartupException">
-    /// The module has <c>'@Authorize</c> or <c>'@AllowAnonymous</c>, on itself or on a procedure: this version of RDCore.Web serves no authentication.
-    /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null);
 
     // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext is the library's when the program has no
     // module of that name.
     private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule)
-    {
-        // authentication and authorization are not served: a module that asks for them is refused, so that nothing it protects is served to anyone.
-        // Every endpoint is read here, whether or not the host dispatches the program.
-        if (parse.SyntaxTree is { } tree
-            && parse.GetModuleAnnotations(RDWebAnnotations.Catalogue)
-                .Concat(tree.Children.OfType<MemberDeclarationNode>().SelectMany(member => parse.GetAnnotations(member, RDWebAnnotations.Catalogue)))
-                .Any(annotation => annotation.IsNamed(RDWebAnnotations.Authorize) || annotation.IsNamed(RDWebAnnotations.AllowAnonymous)))
-        {
-            throw new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AuthenticationNotServed, moduleName));
-        }
-
-        return [.. Actions(parse, moduleName, isProgramModule).SelectMany(action => action.Annotations.Select(action.EndpointOf))];
-    }
+        => [.. Actions(parse, moduleName, isProgramModule).SelectMany(action => action.Annotations.Select(action.EndpointOf))];
 
     /// <summary>
     /// The endpoints every module of a program declares: the modules of its documents (<see cref="IComposedProgram.Documents"/>), each file's own module
@@ -63,9 +46,6 @@ public static class RDWebEndpointReader
     /// <returns>The endpoints of each module (<see cref="Read(ModuleParseResult, string)"/>), in the order of the documents and of their modules.</returns>
     /// <exception cref="RDWebEndpointException">
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
-    /// </exception>
-    /// <exception cref="RDWebStartupException">
-    /// A module has <c>'@Authorize</c> or <c>'@AllowAnonymous</c> (<see cref="Read(ModuleParseResult, string)"/>).
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
@@ -93,6 +73,7 @@ public static class RDWebEndpointReader
             ? kept.GetStringArgument() ?? string.Empty
             : null;
         var controllerDescription = parse.GetModuleDescription();
+        var controllerAnnotations = parse.GetModuleAnnotations(RDWebAnnotations.Catalogue);
         foreach (var procedure in module.Children.OfType<MemberDeclarationNode>().Where(IsPublicProcedure))
         {
             var annotations = parse.GetAnnotations(procedure, RDWebAnnotations.Catalogue);
@@ -101,8 +82,12 @@ public static class RDWebEndpointReader
             {
                 var body = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.FromBody))?.GetStringArgument();
                 var makesMachine = annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.NewMachine));
+                var both = controllerAnnotations.Concat(annotations).ToArray();
                 yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule,
-                    parse.GetMemberDescription(procedure.Name), controllerDescription);
+                    parse.GetMemberDescription(procedure.Name), controllerDescription,
+                    [.. both.Where(annotation => annotation.IsNamed(RDWebAnnotations.Authorize))
+                        .Select(annotation => annotation.GetStringArgument() ?? string.Empty)],
+                    both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)));
             }
         }
     }

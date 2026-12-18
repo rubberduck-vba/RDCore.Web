@@ -60,4 +60,16 @@ internal static class RDWebResources
     public static string OpenApi_Unavailable => Get(nameof(OpenApi_Unavailable));
     public static string OpenApi_NoMachine => Get(nameof(OpenApi_NoMachine));
     public static string OpenApi_MachineAlreadyMade => Get(nameof(OpenApi_MachineAlreadyMade));
+    public static string Authentication_KindUnknown => Get(nameof(Authentication_KindUnknown));
+    public static string Authentication_KindNotServed => Get(nameof(Authentication_KindNotServed));
+    public static string Authentication_AuthorityNotHttps => Get(nameof(Authentication_AuthorityNotHttps));
+    public static string Authentication_KeyMissing => Get(nameof(Authentication_KeyMissing));
+    public static string Startup_SchemeNotDeclared => Get(nameof(Startup_SchemeNotDeclared));
+    public static string Startup_SchemeOfAnotherKind => Get(nameof(Startup_SchemeOfAnotherKind));
+    public static string Startup_SchemeNotNamed => Get(nameof(Startup_SchemeNotNamed));
+    public static string Startup_NoDefaultScheme => Get(nameof(Startup_NoDefaultScheme));
+    public static string Startup_PolicyNotAdded => Get(nameof(Startup_PolicyNotAdded));
+    public static string Startup_PolicySchemeNotNamed => Get(nameof(Startup_PolicySchemeNotNamed));
+    public static string Startup_KeptMachineAuthorized => Get(nameof(Startup_KeptMachineAuthorized));
+    public static string Hosting_KnownProxyInvalid => Get(nameof(Hosting_KnownProxyInvalid));
 }

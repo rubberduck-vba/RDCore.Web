@@ -171,8 +171,8 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
 
             (RDWebAuthenticationBuilder authentication, "OPENIDCONNECT")
                 => Recorded(call, String(call, 1), name => authentication.Schemes.Add(("OpenIdConnect", name))),
-            (RDWebAuthenticationBuilder authentication, "COOKIES")
-                => Recorded(call, String(call, 1), name => authentication.Schemes.Add(("Cookies", name))),
+            (RDWebAuthenticationBuilder authentication, "JWTBEARER")
+                => Recorded(call, String(call, 1), name => authentication.Schemes.Add(("JwtBearer", name))),
 
             (RDWebAuthorizationBuilder authorization, "ADDPOLICY") => Policy(call, authorization),
 
@@ -193,16 +193,17 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime) : IExternalCa
         return Success(VBVoidValue.Void);
     }
 
-    // a policy is met by a role, a claim, or a claim of a value: a name, and a role or a claim, are required, and a value is a claim's.
+    // a policy is met by a role, a claim, or a claim of a value, of a user its scheme signs in: a name, and a role, a claim or a scheme, are required, and
+    // a value is a claim's.
     private static RuntimeSemanticsEvaluationResult Policy(ExtensionCall call, RDWebAuthorizationBuilder authorization)
     {
-        var (name, role, claim, value) = (String(call, 1), String(call, 2), String(call, 3), String(call, 4));
-        if (name.Length == 0 || (role.Length == 0 && claim.Length == 0) || (value.Length != 0 && claim.Length == 0))
+        var (name, role, claim, value, scheme) = (String(call, 1), String(call, 2), String(call, 3), String(call, 4), String(call, 5));
+        if (name.Length == 0 || (role.Length == 0 && claim.Length == 0 && scheme.Length == 0) || (value.Length != 0 && claim.Length == 0))
         {
-            return call.InvalidArgument("a policy needs a name, and a role or a claim; a claim value needs its claim");
+            return call.InvalidArgument("a policy needs a name, and a role, a claim or a scheme; a claim value needs its claim");
         }
 
-        authorization.Policies.Add((name, role, claim, value));
+        authorization.Policies.Add((name, role, claim, value, scheme));
         return Success(VBVoidValue.Void);
     }
 

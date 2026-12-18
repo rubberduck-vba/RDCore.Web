@@ -49,6 +49,13 @@ internal sealed class ModuleDocument(string file)
         return this;
     }
 
+    // a blank line: the annotations above it are the module's, and none of the member's after it.
+    public ModuleDocument Blank()
+    {
+        _line++;
+        return this;
+    }
+
     public ModuleDocument Implements(string name)
     {
         _children.Add(new ImplementsDirectiveNode(Id(), Line(_line), new SimpleNameExpressionNode(Id(), Line(_line), name)));

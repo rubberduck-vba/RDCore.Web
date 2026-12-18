@@ -18,6 +18,7 @@ using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.Web.Hosting;
 using RDCore.Web.Runtime;
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
@@ -337,7 +338,8 @@ public sealed class RDWebCallProviderTests
         var principal = new ClaimsPrincipal([signedIn, unmapped]);
         var request = new DefaultHttpContext { User = principal };
         var user = ObjectOf("RDWeb.RequestContext.User/get",
-            O(ObjectOf("RDWeb.Requests.ContextOf/method", S(RDWebRequests.RequestOf(request).ToJsonString()))));
+            O(ObjectOf("RDWeb.Requests.ContextOf/method",
+                S(RDWebRequests.RequestOf(request, new Dictionary<string, FrozenSet<string>>(), anonymous: false).ToJsonString()))));
 
         string[] candidates = ["Admin", "admin", "Reader", "Other", "Mapped", "Guest", "Elsewhere", "ada@example.com", "roles", ""];
         var answers = candidates.Select(role => (role, BooleanOf("RDWeb.ClaimsUser.IsInRole/method", O(user), S(role)))).ToArray();
@@ -375,9 +377,11 @@ public sealed class RDWebCallProviderTests
         Value("RDWeb.ServiceCollection.AddTransient/method", O(services), S("IAudit"), S("Services.MakeAudit"));
         Value("RDWeb.ServiceCollection.AddScoped/method", O(services), S("IOrders"), S("Services.MakeOrders"));
         Value("RDWeb.AuthenticationBuilder.OpenIdConnect/method", O(authentication), S("Default"));
-        Value("RDWeb.AuthenticationBuilder.Cookies/method", O(authentication), S("Session"));
-        Value("RDWeb.AuthorizationBuilder.AddPolicy/method", O(authorization), S("Admins"), S("Admin"), S(string.Empty), S(string.Empty));
-        Value("RDWeb.AuthorizationBuilder.AddPolicy/method", O(authorization), S("Staff"), S(string.Empty), S("department"), S("Sales"));
+        Value("RDWeb.AuthenticationBuilder.JwtBearer/method", O(authentication), S("Partners"));
+        Value("RDWeb.AuthorizationBuilder.AddPolicy/method", O(authorization), S("Admins"), S("Admin"), S(string.Empty), S(string.Empty), S(string.Empty));
+        Value("RDWeb.AuthorizationBuilder.AddPolicy/method", O(authorization), S("Staff"), S(string.Empty), S("department"), S("Sales"), S(string.Empty));
+        Value("RDWeb.AuthorizationBuilder.AddPolicy/method", O(authorization), S("FromPartners"), S(string.Empty), S(string.Empty), S(string.Empty),
+            S("Partners"));
         Value("RDWeb.WebApplicationBuilder.UseFilter/method", O(builder), S("Filters.Audit"));
         Value("RDWeb.WebApplicationBuilder.UseFilter/method", O(builder), S("Filters.Limit"));
 
@@ -387,9 +391,11 @@ public sealed class RDWebCallProviderTests
             """[{"name":"IClock","lifetime":"Singleton","factory":"Services.MakeClock"},"""
             + """{"name":"IAudit","lifetime":"Transient","factory":"Services.MakeAudit"},"""
             + """{"name":"IOrders","lifetime":"Scoped","factory":"Services.MakeOrders"}]""", recorded["services"]!.ToJsonString());
-        Assert.AreEqual("""[{"scheme":"OpenIdConnect","name":"Default"},{"scheme":"Cookies","name":"Session"}]""", recorded["authentication"]!.ToJsonString());
-        Assert.AreEqual("""[{"name":"Admins","requiredRole":"Admin","requiredClaim":"","claimValue":""},"""
-            + """{"name":"Staff","requiredRole":"","requiredClaim":"department","claimValue":"Sales"}]""", recorded["policies"]!.ToJsonString());
+        Assert.AreEqual("""[{"scheme":"OpenIdConnect","name":"Default"},{"scheme":"JwtBearer","name":"Partners"}]""",
+            recorded["authentication"]!.ToJsonString());
+        Assert.AreEqual("""[{"name":"Admins","requiredRole":"Admin","requiredClaim":"","claimValue":"","scheme":""},"""
+            + """{"name":"Staff","requiredRole":"","requiredClaim":"department","claimValue":"Sales","scheme":""},"""
+            + """{"name":"FromPartners","requiredRole":"","requiredClaim":"","claimValue":"","scheme":"Partners"}]""", recorded["policies"]!.ToJsonString());
         Assert.AreEqual("""["Filters.Audit","Filters.Limit"]""", recorded["filters"]!.ToJsonString());
         Assert.AreEqual(services, ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)), "the builder's services are one object");
     }
@@ -405,19 +411,19 @@ public sealed class RDWebCallProviderTests
         => IsError5("RDWeb.ServiceCollection.AddScoped/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(Builder()))), S(name), S(factory));
 
     [TestMethod]
-    [DataRow("", "Admin", "", "", DisplayName = "no name")]
-    [DataRow("Admins", "", "", "", DisplayName = "neither a role nor a claim")]
-    [DataRow("Staff", "Admin", "", "Sales", DisplayName = "a claim value without its claim")]
-    public void APolicyItCannotMeet_IsError5(string name, string role, string claim, string value)
+    [DataRow("", "Admin", "", "", "", DisplayName = "no name")]
+    [DataRow("Admins", "", "", "", "", DisplayName = "neither a role, a claim nor a scheme")]
+    [DataRow("Staff", "Admin", "", "Sales", "Partners", DisplayName = "a claim value without its claim")]
+    public void APolicyItCannotMeet_IsError5(string name, string role, string claim, string value, string scheme)
         => IsError5("RDWeb.AuthorizationBuilder.AddPolicy/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Authorization/get", O(Builder()))),
-            S(name), S(role), S(claim), S(value));
+            S(name), S(role), S(claim), S(value), S(scheme));
 
     [TestMethod]
     public void AFilterOrASchemeWithNoName_IsError5()
     {
         var builder = Builder();
         IsError5("RDWeb.WebApplicationBuilder.UseFilter/method", O(builder), S(string.Empty));
-        IsError5("RDWeb.AuthenticationBuilder.Cookies/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Authentication/get", O(builder))), S(string.Empty));
+        IsError5("RDWeb.AuthenticationBuilder.JwtBearer/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Authentication/get", O(builder))), S(string.Empty));
     }
 
     [TestMethod]
