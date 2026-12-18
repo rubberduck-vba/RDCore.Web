@@ -103,6 +103,11 @@ public sealed class RDWebCallProviderTests
         public RuntimeSemanticsEvaluationResult Error(int number, SourceLocation location, string verbose)
             => RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(number, location, $"error {number}", verbose));
 
+        public RuntimeSemanticsEvaluationResult Error(int number, string? description, string? source, SourceLocation location, string verbose)
+            => throw new AssertFailedException("the library raises no error of its own");
+
+        public IExtensionJson Json => throw new AssertFailedException("the library converts no JSON value");
+
         public IExtensionComparison Compare => throw new AssertFailedException("the library compares nothing");
 
         public RuntimeSemanticsEvaluationResult LetCoerce(VBTypedValue value, VBType type)
