@@ -100,7 +100,7 @@
         {
           "name": "IsInRole",
           "type": "Boolean",
-          "description": "Whether the user has a role: a claim of the type role whose value is the role. Roles are case-sensitive.",
+          "description": "Whether the user is in a role, as the authentication that signed the user in reads its roles. Roles are case-sensitive.",
           "parameters": [
             {
               "name": "Role",
