@@ -1,0 +1,20 @@
+{
+  "Version": "0.1.0",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebRecords",
+    "Modules": [
+      {
+        "RelativeUri": "Quiet.cls"
+      },
+      {
+        "RelativeUri": "RecordsController.cls"
+      }
+    ],
+    "References": [
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {}
+  }
+}
