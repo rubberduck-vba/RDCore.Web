@@ -57,7 +57,7 @@ The client sends `User-Agent: RDCore.Web/<version>` unless the code sets its own
 |`Header(Name As String)`|`String`|A header's value, by its name in any case; a repeated header's values joined by `", "`; an empty string when it is absent.|
 |`AllHeaders`|`String`|Every header, a `Name: value` line each, the lines separated by `vbCrLf`.|
 |`ContentType`|`String`|The `Content-Type` header; an empty string when there is none.|
-|`Text`|`String`|The content, decoded by its byte order mark, else by the charset of its `Content-Type`, else as UTF-8. A charset .NET does not know is read as UTF-8.|
+|`Text`|`String`|The content, decoded by its byte order mark, else by the charset of its `Content-Type`, else as UTF-8. A Windows code page such as `windows-1252` is one; a charset .NET does not support, such as `utf-7`, is read as UTF-8.|
 
 A compressed response (`gzip`, `deflate`, `br`) is decompressed. Cookies are never kept or sent.
 
@@ -116,6 +116,7 @@ which shows its name, kind and hosts.
 
 An exchange that fails raises an error of RDWeb's enumeration `HttpError`, with WinHTTP's number: code compares `Err.Number` with its member.
 `Err.Source` is `RDWeb`, and `Err.Description` is the member's description, in English or in French.
+The error's verbose text names the method and the URL without its user name, password or query, which can hold a key.
 
 |Member|`Err.Number`|Raised when|
 |---|---|---|
@@ -206,3 +207,4 @@ program as a break does, where no error handler runs. Once a break is acknowledg
 |`Err.Source` is `RDWeb`, and `Err.Description` the member's own|`RDWebCallProviderTests.AFailedExchange_IsItsHttpErrorsNumber_AtTheCall_AndNoBreak`|
 |The run's cancellation ends a `Send` as a break; after an acknowledged break the next `Send` is answered|`RDWebCallProviderTests.TheRunsCancellation_EndsASend_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextSendIsAnswered`|
 |`HttpClient.Send` is `Network`, every other member `Workspace`|`RDWebCallProviderTests.HttpClientSend_IsInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace`|
+|A failed call's text gives the URL without its user name, password or query|`RDWebHttpClientTests.AFailedExchangesText_GivesTheUrlWithoutItsUserInfoOrQuery`|
