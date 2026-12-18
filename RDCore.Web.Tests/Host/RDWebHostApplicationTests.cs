@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Declarations;
@@ -39,7 +40,7 @@ public sealed class RDWebHostApplicationTests
         params string[] args)
         => RDWebHostApplication.CreateAsync(
             new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production" }, load,
-            TestContext.CancellationToken);
+            TestContext.CancellationToken, new InMemoryFileProvider());
 
     private static Func<string, ComposedProgramOptions, CancellationToken, Task<IComposedProgram>> Returns(IComposedProgram program)
         => (_, _, _) => Task.FromResult(program);
@@ -178,7 +179,7 @@ public sealed class RDWebHostApplicationTests
             : ["--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", openApi];
         await using var host = await RDWebHostApplication.CreateAsync(
             new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory, EnvironmentName = environment }, Returns(program),
-            TestContext.CancellationToken);
+            TestContext.CancellationToken, new InMemoryFileProvider());
         await using var app = await StartAsync(host);
 
         using var response = await app.Client.GetAsync(RDWebOpenApi.DocumentPath.TrimStart('/'), TestContext.CancellationToken);
@@ -189,50 +190,65 @@ public sealed class RDWebHostApplicationTests
         Assert.AreEqual(expected, page.StatusCode, "the page");
     }
 
-    // ASP.NET Core's own appsettings.json source reloads when the file changes, and so does the host's: the source's setting is read, never a file watcher.
+    // the host's file is the one the provider holds, and it asks that provider to watch it: a source's setting is read, never a file watcher.
     [TestMethod]
     public async Task TheHostsOwnAppsettingsJson_IsReloadedWhenItChanges_AsTheApplicationsIs()
     {
-        await using var host = await CreateAsync(NoLoad);
+        var files = new InMemoryFileProvider();
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production" }, NoLoad,
+            TestContext.CancellationToken, files);
 
-        var sources = ((IConfigurationBuilder)host.Application.Configuration).Sources.OfType<JsonConfigurationSource>()
-            .Where(source => source.Path == "appsettings.json").ToList();
+        var source = HostSource(host, files);
 
-        Assert.IsGreaterThanOrEqualTo(2, sources.Count, "the host's file and the application's");
-        Assert.IsTrue(sources.All(source => source.ReloadOnChange), "every appsettings.json source reloads on change");
+        Assert.IsTrue(source.ReloadOnChange, "the host's file reloads on change");
+        Assert.IsTrue(source.Optional, "a host with no file of its own starts");
+        Assert.Contains("appsettings.json", files.Watched, "the host's provider is the one watched");
     }
 
-    // an application's folder of its own, which is not the host's: the host's appsettings.json is beside its assembly, as a publish has it, and says Warning.
+    // the host's own appsettings.json source, the one that reads the given provider.
+    private static JsonConfigurationSource HostSource(RDWebHostApplication host, IFileProvider files)
+        => ((IConfigurationBuilder)host.Application.Configuration).Sources.OfType<JsonConfigurationSource>()
+            .Single(source => ReferenceEquals(source.FileProvider, files));
+
+    // the host's settings are the first source, so that the application's own appsettings.json of the content root, and every source after it, win over it.
     [TestMethod]
-    [DataRow(null, null, "Warning")]
-    [DataRow("Error", null, "Error")]
-    [DataRow("Error", "Critical", "Critical")]
-    public async Task TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheApplicationsFile_WhichIsUnderTheCommandLine(
-        string? file, string? commandLine, string expected)
+    public async Task TheHostsOwnSettings_AreTheFirstSource_BeforeTheApplicationsOwnAppsettingsJson()
     {
-        const string key = "Logging:LogLevel:Microsoft.AspNetCore";
-        var folder = Directory.CreateTempSubdirectory("rdweb-app-");
-        try
+        var files = new InMemoryFileProvider(new Dictionary<string, string> { ["appsettings.json"] = "{}" });
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production" }, NoLoad,
+            TestContext.CancellationToken, files);
+
+        var sources = ((IConfigurationBuilder)host.Application.Configuration).Sources;
+        var others = sources.OfType<JsonConfigurationSource>().Where(source => !ReferenceEquals(source.FileProvider, files)).ToList();
+
+        Assert.AreSame(HostSource(host, files), sources[0], "the host's file is the first source");
+        Assert.IsNotEmpty(others, "the application's own appsettings.json is a source of the application");
+        Assert.IsTrue(others.All(source => sources.IndexOf(source) > 0), "each of them comes after the host's");
+    }
+
+    // the given provider's file holds a key no real appsettings.json has, so only that provider can supply it (the content root's own file is a later source
+    // and wins over a key both hold); a later source says otherwise: here the command line, which is the last one.
+    [TestMethod]
+    [DataRow(null, "FromTheHostsFile")]
+    [DataRow("Critical", "Critical")]
+    public async Task TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheCommandLine(string? commandLine, string expected)
+    {
+        const string key = "RDWebTests:HostSetting";
+        var files = new InMemoryFileProvider(new Dictionary<string, string>
         {
-            if (file is not null)
+            ["appsettings.json"] = $$"""{ "RDWebTests": { "HostSetting": "FromTheHostsFile" } }""",
+        });
+
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions
             {
-                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.json"),
-                    $$"""{ "Logging": { "LogLevel": { "Microsoft.AspNetCore": "{{file}}" } } }""", TestContext.CancellationToken);
-            }
+                Args = commandLine is null ? [] : [$"--{key}", commandLine], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
+            },
+            NoLoad, TestContext.CancellationToken, files);
 
-            await using var host = await RDWebHostApplication.CreateAsync(
-                new WebApplicationOptions
-                {
-                    Args = commandLine is null ? [] : [$"--{key}", commandLine], ContentRootPath = folder.FullName, EnvironmentName = "Production",
-                },
-                NoLoad, TestContext.CancellationToken);
-
-            Assert.AreEqual(expected, host.Application.Configuration[key]);
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
+        Assert.AreEqual(expected, host.Application.Configuration[key]);
     }
 
     [TestMethod]
