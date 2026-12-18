@@ -223,7 +223,7 @@ Option Explicit
 ```
 
 The argument is the name of a parameter of the controller's routes, written as a string literal or as a name: `'@KeptMachine game`. Left out, or written
-as a number or an expression, it is [RDW00008](../diagnostics/rdw00008.md), and the host does not start.
+as a number or an expression, it is [RDW00008](../diagnostics/rdw00008.md), and the host does not start on a controller that has it.
 
 ### Static Semantics
 
