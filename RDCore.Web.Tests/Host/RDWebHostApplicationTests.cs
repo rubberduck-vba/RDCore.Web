@@ -228,7 +228,8 @@ public sealed class RDWebHostApplicationTests
         Assert.IsTrue(others.All(source => sources.IndexOf(source) > 0), "each of them comes after the host's");
     }
 
-    // the given provider's file holds a key no real appsettings.json has, so only that provider can supply it (the content root's own file is a later source and wins over a key both hold); a later source says otherwise: here the command line, which is the last one.
+    // the given provider's file holds a key no real appsettings.json has, so only that provider can supply it (the content root's own file is a later source
+    // and wins over a key both hold); a later source says otherwise: here the command line, which is the last one.
     [TestMethod]
     [DataRow(null, "FromTheHostsFile")]
     [DataRow("Critical", "Critical")]

@@ -13,7 +13,9 @@ internal sealed class InMemoryFileProvider(IReadOnlyDictionary<string, string>? 
 
     private readonly List<string> _watched = [];
 
-    /// <summary>The paths a change token was asked for.</summary>
+    /// <summary>
+    /// The paths a change token was asked for.
+    /// </summary>
     public IReadOnlyList<string> Watched => _watched;
 
     public IFileInfo GetFileInfo(string subpath)
