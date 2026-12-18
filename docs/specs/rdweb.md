@@ -74,6 +74,7 @@ A section not yet written is listed without a link.
   - [10.4 Credentials](rdweb.10.0.http-client.md#104-credentials)
   - [10.5 Errors](rdweb.10.0.http-client.md#105-errors)
   - [10.6 Host Options](rdweb.10.0.http-client.md#106-host-options)
+  - [10.7 Execution Policy and the Run's End](rdweb.10.0.http-client.md#107-execution-policy-and-the-runs-end)
 
 |Section|Covers|
 |---|---|

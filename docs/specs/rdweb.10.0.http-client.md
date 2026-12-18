@@ -115,6 +115,7 @@ which shows its name, kind and hosts.
 ## 10.5 Errors
 
 An exchange that fails raises an error of RDWeb's enumeration `HttpError`, with WinHTTP's number: code compares `Err.Number` with its member.
+`Err.Source` is `RDWeb`, and `Err.Description` is the member's description, in English or in French.
 
 |Member|`Err.Number`|Raised when|
 |---|---|---|
@@ -153,6 +154,21 @@ The proxy is the one `HTTPS_PROXY` and `HTTP_PROXY` name, when they are set.
 > make every other request wait. A short `DefaultTimeoutMs`, and more machines than processors, keep the others served.
 
 ---
+## 10.7 Execution Policy and the Run's End
+
+`HttpClient.Send` is in the execution policy's `Network` category: what reaches a server over the network. Every other member of the library is in the
+`Workspace` category, which the policy never refuses. The policy decides each `Send` before the request is made ([§7.2](rdweb.7.0.hosting.md#execution-policy)).
+
+|`Network` rule|`HttpClient.Send`|
+|---|---|
+|`Allow` (the default)|Sends the request.|
+|`Block`|Run-time error 70, *Permission denied*, which the program can handle. Nothing is sent.|
+|`Halt`|The program stops, whatever error handler it has. Nothing is sent.|
+
+A `Send` that waits for its server ends when the run does: at the request's deadline, when its client aborts it, or at a break. The call then stops the
+program as a break does, where no error handler runs. Once a break is acknowledged and the code goes on, the next `Send` is made as any other.
+
+---
 ## Implementation
 
 |Type or member|Role|
@@ -187,3 +203,6 @@ The proxy is the one `HTTPS_PROXY` and `HTTP_PROXY` name, when they are set.
 |Every member of the module and its classes is answered|`RDWebCallProviderTests.ARequest_MadeAndSentThroughTheLibrary_GivesTheServersResponse_ThroughEveryMemberOfItsClasses`|
 |`HttpError` is the client's, with a description in English and French|`RDWebCallProviderTests.TheHttpErrorEnumeration_IsTheClients_WithADescriptionInEachLanguage`|
 |Over a loopback socket, a redirect is followed and a closed port is `httpCannotConnect`|`RDWebHttpClientIntegrationTests.OverALoopbackSocket_TheClientSendsReadsAndFollowsARedirect_AndAClosedPortIsHttpCannotConnect`|
+|`Err.Source` is `RDWeb`, and `Err.Description` the member's own|`RDWebCallProviderTests.AFailedExchange_IsItsHttpErrorsNumber_AtTheCall_AndNoBreak`|
+|The run's cancellation ends a `Send` as a break; after an acknowledged break the next `Send` is answered|`RDWebCallProviderTests.TheRunsCancellation_EndsASend_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextSendIsAnswered`|
+|`HttpClient.Send` is `Network`, every other member `Workspace`|`RDWebCallProviderTests.HttpClientSend_IsInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace`|
