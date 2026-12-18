@@ -98,12 +98,14 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     public static Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options, CancellationToken cancellationToken)
         => CreateAsync(options, ComposedProgramFile.LoadAsync, cancellationToken);
 
-    // the loader is the tests' when they give one: a program of their own, which no composition file holds.
+    // the loader is the tests' when they give one: a program of their own, which no composition file holds. So are the files of the host's own settings:
+    // by default the folder of the host's assembly.
     internal static async Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options,
-        Func<string, ComposedProgramOptions, CancellationToken, Task<IComposedProgram>> load, CancellationToken cancellationToken)
+        Func<string, ComposedProgramOptions, CancellationToken, Task<IComposedProgram>> load, CancellationToken cancellationToken,
+        IFileProvider? hostFiles = null)
     {
         var builder = WebApplication.CreateBuilder(options);
-        builder.Configuration.Sources.Insert(0, HostSettings());
+        builder.Configuration.Sources.Insert(0, HostSettings(hostFiles ?? new PhysicalFileProvider(AppContext.BaseDirectory)));
         var app = builder.Build();
         app.UseDefaultFiles();
         app.UseStaticFiles();
@@ -172,9 +174,9 @@ public sealed class RDWebHostApplication : IAsyncDisposable
 
     // the appsettings.json beside the host, wherever it is started from. It is the first source, and each later one wins over it: the appsettings.json of the
     // content root, the folder of the application it serves, is one of them.
-    private static JsonConfigurationSource HostSettings() => new()
+    private static JsonConfigurationSource HostSettings(IFileProvider files) => new()
     {
-        FileProvider = new PhysicalFileProvider(AppContext.BaseDirectory),
+        FileProvider = files,
         Path = "appsettings.json",
         Optional = true,
         ReloadOnChange = true,
