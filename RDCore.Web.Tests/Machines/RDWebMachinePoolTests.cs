@@ -4,6 +4,7 @@ using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Machines;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 
@@ -184,7 +185,7 @@ public sealed class RDWebMachinePoolTests
         using (new HeldThreadPool())
         {
             // A has the place that the machine left, and no thread to take it on yet, as C arrives.
-            machineGoes.SetResult();
+            machineGoes();
             Assert.AreEqual(0, pool.Size, "a place with no machine in it is not a machine");
             waiting.Add(RequestAsync(pool, "C"));
         }
@@ -212,7 +213,7 @@ public sealed class RDWebMachinePoolTests
         await replacing.WaitAsync(Token);
         using (new HeldThreadPool())
         {
-            Action[] steps = [machineGoes.SetResult, cancelled.Cancel];
+            Action[] steps = [machineGoes, cancelled.Cancel];
             foreach (var step in cancelledFirst ? steps.Reverse() : steps)
             {
                 step();
@@ -240,7 +241,7 @@ public sealed class RDWebMachinePoolTests
         Task disposing;
         using (new HeldThreadPool())
         {
-            machineGoes.SetResult();
+            machineGoes();
             disposing = pool.DisposeAsync().AsTask();
         }
 
@@ -251,7 +252,8 @@ public sealed class RDWebMachinePoolTests
     }
 
     // a pool of two machines, both busy: the first goes when the test says (MachineEnds), the second runs on (Survivor). Each making after the two first
-    // fails, for the first FailedMakings of them, and each failure is told on Failures. The requests that wait are made after the two that hold the machines.
+    // fails, for the first FailedMakings of them, and each of the first two failures waits, parked, on Failures until the test resumes it; Handled is
+    // released each time the pool has dealt with a failure. The requests that wait are made after the two that hold the machines.
     private sealed class LostMachine
     {
         public required RDWebMachinePool Pool { get; init; }
@@ -260,7 +262,9 @@ public sealed class RDWebMachinePoolTests
 
         public required HeldMachine Survivor { get; init; }
 
-        public required Channel<bool> Failures { get; init; }
+        public required Channel<ParkedMaking> Failures { get; init; }
+
+        public required SemaphoreSlim Handled { get; init; }
 
         public required Task<ProgramInvocationResult>[] Waiting { get; init; }
     }
@@ -270,7 +274,7 @@ public sealed class RDWebMachinePoolTests
         var ends = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lostEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var survivor = new HeldMachine(stopsWhenCancelled: false);
-        var failures = Channel.CreateUnbounded<bool>();
+        var failures = Channel.CreateUnbounded<ParkedMaking>();
         var made = 0;
         var calls = 0;
         var maker = new ScriptedProgram(() => Interlocked.Increment(ref made) switch
@@ -285,36 +289,40 @@ public sealed class RDWebMachinePoolTests
             _ => Answering(ProgramInvocationResult.Completed()),
         })
         {
-            Making = _ =>
+            Making = async _ =>
             {
                 if (Interlocked.Increment(ref calls) is var call and > 2 && call - 2 <= failedMakings)
                 {
-                    failures.Writer.TryWrite(true);
+                    // the first two failures are the test's to let through: the replacement's, then the request's that has its place (WaitsAgainAsync).
+                    if (call - 2 <= 2)
+                    {
+                        await new ParkedMaking(failures.Writer);
+                    }
+
                     throw new InvalidOperationException("no session");
                 }
-
-                return Task.CompletedTask;
             },
         };
         var pool = await StartAsync(maker, new RDWebMachinePoolOptions { MinMachines = 2, MaxMachines = 2 }, time);
+        var handled = new SemaphoreSlim(0);
+        pool.FailedMakingHandled = () => handled.Release();
         _ = pool.InvokeAsync(Invocation, Token);
         await lostEntered.Task.WaitAsync(Token);
         _ = pool.InvokeAsync(Invocation, Token);
         await survivor.Entered.Reader.ReadAsync(Token);
         var requests = Enumerable.Range(0, waiting).Select(_ => pool.InvokeAsync(Invocation, Token)).ToArray();
-        return new LostMachine { Pool = pool, MachineEnds = ends, Survivor = survivor, Failures = failures, Waiting = requests };
+        return new LostMachine { Pool = pool, MachineEnds = ends, Survivor = survivor, Failures = failures, Handled = handled, Waiting = requests };
     }
 
     // the replacement fails, and the request that waits first has its place, fails to make a machine too, and waits again: the pool holds the one machine
-    // that runs. The place is given up, or kept, a moment after the failure is told, so the test waits for the size.
+    // that runs. Each failure is let through once it is parked, and the test goes on once the pool has dealt with it (the place given up, or kept), on
+    // whichever thread it did.
     private async Task WaitsAgainAsync(LostMachine lost)
     {
-        await lost.Failures.Reader.ReadAsync(Token);
-        await lost.Failures.Reader.ReadAsync(Token);
-        while (lost.Pool.Size != 1)
+        for (var failure = 0; failure < 2; failure++)
         {
-            await Task.Yield();
-            Token.ThrowIfCancellationRequested();
+            (await lost.Failures.Reader.ReadAsync(Token)).Resume();
+            await lost.Handled.WaitAsync(Token);
         }
     }
 
@@ -1104,14 +1112,15 @@ public sealed class RDWebMachinePoolTests
     private static Task<ProgramInvocationResult> RequestAsync(RDWebMachinePool pool, string name, CancellationToken cancellationToken = default)
         => pool.InvokeAsync(Invocation with { Procedure = name }, cancellationToken);
 
-    // a pool of one machine that goes when the test says (MachineEnds), and whose replacement cannot be made: it is entered (Replacing), and fails on the
-    // test's own thread when the test says (MachineGoes); any machine after that says which requests it served, in their order.
-    private async Task<(RDWebMachinePool Pool, TaskCompletionSource MachineEnds, TaskCompletionSource MachineGoes, Task Replacing)>
+    // a pool of one machine that goes when the test says (MachineEnds), and whose replacement cannot be made: it is parked in its making (Replacing), and
+    // fails when the test says (MachineGoes), which returns once the pool has left the place, without awaiting, so that a test that holds the thread pool can
+    // call it; any machine after that says which requests it served, in their order.
+    private async Task<(RDWebMachinePool Pool, TaskCompletionSource MachineEnds, Action MachineGoes, Task Replacing)>
         StartWithAMachineThatGoesAsync(ConcurrentQueue<string> served)
     {
         var ends = new TaskCompletionSource();
-        var goes = new TaskCompletionSource();
-        var replacing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var goes = new ParkedMaking();
+        var handled = new SemaphoreSlim(0);
         var makes = 0;
         var calls = 0;
         var pool = await StartAsync(new ScriptedProgram(() => Interlocked.Increment(ref makes) switch
@@ -1133,12 +1142,44 @@ public sealed class RDWebMachinePoolTests
             {
                 if (Interlocked.Increment(ref calls) == 2)
                 {
-                    replacing.SetResult();
-                    await goes.Task;
+                    await goes;
                 }
             },
         }, OneMachine);
-        return (pool, ends, goes, replacing.Task);
+        pool.FailedMakingHandled = () => handled.Release();
+        return (pool, ends, () =>
+        {
+            goes.Resume();
+            handled.Wait(Token);
+        }, goes.Parked);
+    }
+
+    // a making that waits where the test can see it wait: Parked ends, and it is told on the channel it is given, once the making has awaited it. Resume lets
+    // the making go on. The pool may deal with what follows on the caller's thread or on the one that was making, so a test that reads what the pool did
+    // waits for the pool to say it is done (FailedMakingHandled), not for Resume to return.
+    internal sealed class ParkedMaking(ChannelWriter<ParkedMaking>? told = null) : INotifyCompletion
+    {
+        private readonly TaskCompletionSource _parked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Action? _continuation;
+
+        public Task Parked => _parked.Task;
+
+        public bool IsCompleted => false;
+
+        public ParkedMaking GetAwaiter() => this;
+
+        public void GetResult()
+        {
+        }
+
+        public void OnCompleted(Action continuation)
+        {
+            _continuation = continuation;
+            told?.TryWrite(this);
+            _parked.SetResult();
+        }
+
+        public void Resume() => _continuation!();
     }
 
     private static ProgramInvocationResult ResultOf(ExecutionOutcome outcome) => outcome switch
