@@ -23,11 +23,14 @@ public sealed class RDWebHttpClientEndToEndTests
     public TestContext TestContext { get; set; } = null!;
 
     // the host serving the composition, its machines under a policy whose Network rule is the mode given.
-    private async Task<(RDWebHostApplication Host, RunningApplication App)> ServeAsync(ExecutionPolicyMode network)
+    private async Task<(RDWebHostApplication Host, RunningApplication App)> ServeAsync(ExecutionPolicyMode network, params string[] args)
     {
         var policy = new ExecutionPolicy { Network = new ExecutionRule(network) };
         var host = await RDWebHostApplication.CreateAsync(
-            new WebApplicationOptions { Args = ["--RDWeb:Composition", Composition], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production" },
+            new WebApplicationOptions
+            {
+                Args = ["--RDWeb:Composition", Composition, .. args], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
+            },
             (path, options, token) => ComposedProgramFile.LoadAsync(path, options with { Policy = policy }, token),
             TestContext.CancellationToken, new InMemoryFileProvider());
         host.Application.Urls.Add("http://127.0.0.1:0");
@@ -100,5 +103,43 @@ public sealed class RDWebHttpClientEndToEndTests
         Assert.AreEqual(HttpStatusCode.InternalServerError, status, body);
         StringAssert.Contains(body, "VBR50003");
         Assert.AreEqual(0, called, "a halted call sends nothing");
+    }
+
+    // the request's deadline ends the run while Send waits for a server that never answers: Send ends as a break, so the action's own handler (On Error
+    // Resume Next) never runs, the called server sees its request aborted, and the one machine serves the next request.
+    [TestMethod]
+    public async Task TheRunsEnd_EndsASendThatWaits_AsABreak_TheServersRequestIsCancelled_AndTheMachineServesTheNextRequest()
+    {
+        var (host, app) = await ServeAsync(ExecutionPolicyMode.Allow,
+            "--RDWeb:Pool:MinMachines", "1", "--RDWeb:Pool:MaxMachines", "1", "--RDWeb:Pool:RequestTimeout", "00:00:01");
+        await using var _ = host;
+        await using var __ = app;
+        var aborted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var server = await RunningApplication.StartAsync(target =>
+        {
+            target.MapGet("/slow", async (HttpContext context) =>
+            {
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, context.RequestAborted);
+                }
+                catch (OperationCanceledException)
+                {
+                    aborted.TrySetResult();
+                }
+            });
+            target.MapGet("/hello", (HttpRequest request) => Results.Text($"hello {request.Headers["X-Caller"]}"));
+        }, TestContext.CancellationToken);
+
+        var (status, body) = await GetAsync(app, "trapped", new Uri(server.Client.BaseAddress!, "/slow"));
+
+        // asserted before the wait for the server's side: a Send that ignored the run's end leaves that request open, and the pool abandons the machine.
+        Assert.AreEqual(HttpStatusCode.InternalServerError, status, $"the run did not complete, and no handler answered 18: {body}");
+        var problem = System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject();
+        Assert.IsNull(problem["errorNumber"], "a break, not a run-time error");
+        Assert.AreNotEqual(RDCore.Web.RDWebResources.Pool_MachineDidNotStop, (string?)problem["detail"],
+            "the machine stopped at the break, before the pool abandoned it");
+        await aborted.Task.WaitAsync(TestContext.CancellationToken);
+        Assert.AreEqual((HttpStatusCode.OK, "\"200 hello RDWebHttp\""), await GetAsync(app, "fetch", new Uri(server.Client.BaseAddress!, "/hello")));
     }
 }
