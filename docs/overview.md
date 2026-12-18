@@ -84,6 +84,21 @@ An RDCore.Web application has no host application: no workbook or database is op
 a controller holds. Code that uses Excel's or Access's objects (`Range`, `DoCmd`) has none to use.
 
 ---
+## Calling other web services
+
+The RDWeb library's `HttpClient` module sends a request to another web service and reads its response, as .NET's `HttpClient` does. A key or a token the
+call needs is a credential of the host's configuration, which the client adds to the request: the program names it and never reads it.
+
+```vba
+Set request = HttpClient.CreateRequest("GET", "https://api.github.com/repos/rubberduck-vba/RDCore/releases/latest")
+request.SetHeader "Accept", "application/vnd.github+json"
+Set response = HttpClient.Send(request)
+If response.IsSuccessStatusCode Then Set release = JsonValue.Deserialize(response.Text)
+```
+
+The reference describes the requests, the responses, the credentials and the errors ([§10.0](specs/rdweb.10.0.http-client.md)).
+
+---
 ## What the tests pin
 
 |Behaviour|Test|

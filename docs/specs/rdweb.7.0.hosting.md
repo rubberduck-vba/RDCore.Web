@@ -62,6 +62,7 @@ The host reads these keys:
 |`RDWeb:Composition`|The program the host serves: the composition file that `rdc compose` wrote. A relative path is relative to the current directory. Without it, the host serves its static files only.|
 |`RDWeb:Pool`|The options of the machine pool ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), such as `RDWeb:Pool:MaxMachines`.|
 |`RDWeb:KeptMachines`|The options of the kept machines ([§6.2](rdweb.6.0.machines.md#62-kept-machines)), such as `RDWeb:KeptMachines:IdleTimeout`.|
+|`RDWeb:Http`|The options of the `HttpClient` module and its credentials ([§10.6](rdweb.10.0.http-client.md#106-host-options)), such as `RDWeb:Http:DefaultTimeoutMs`.|
 |`RDWeb:OpenApi`|Whether the host serves the OpenAPI document of the endpoints and its Swagger UI page ([§9.0](rdweb.9.0.openapi.md)): by default in the Development environment only.|
 |`webroot`|The folder of the static files: `wwwroot` by default.|
 
