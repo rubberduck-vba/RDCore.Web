@@ -8,7 +8,7 @@
     <RDCoreSdkVersion>0.4.4-local.519705d6</RDCoreSdkVersion>
     <!-- the RDCore.Runtime.Hosting package the host loads a composition with. A build on a package that is not published passes its version and feed, as
          -p:RDCoreHostingVersion and -p:RestoreConfigFile. -->
-    <RDCoreHostingVersion>0.4.1-alpha</RDCoreHostingVersion>
+    <RDCoreHostingVersion>0.4.5-local.0f4155cdd</RDCoreHostingVersion>
     <!-- the .NET RDCore.SDK targets: the latest. -->
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
