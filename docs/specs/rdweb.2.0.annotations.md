@@ -12,7 +12,9 @@ to VBA they are comments, so an annotated module compiles as it is.
 module of a program.
 
 The RDWeb extension declares these annotations in its manifest, with a description of each one and of its argument in English and French: the platform
-knows them, and where each one is legal, without starting the extension.
+knows them, and where each one is legal, without starting the extension. Each argument is a string literal. The host reads each annotation against its declaration,
+and refuses to start on one whose arguments do not match it: an argument missing, one too many, or one written another way, such as a name
+([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
@@ -338,8 +340,7 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 '@AllowAnonymous
 ```
 
-`'@Authorize` takes an optional string literal, the name of a policy that `Program.Run` adds. Any other argument, such as a name, is a startup
-error. `'@AllowAnonymous` takes no argument.
+`'@Authorize` takes an optional string literal, the name of a policy that `Program.Run` adds. `'@AllowAnonymous` takes no argument.
 
 ### Static Semantics
 

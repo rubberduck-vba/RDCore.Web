@@ -351,7 +351,6 @@ public sealed class RDWebAuthenticationTests
     [DataRow("declared, no Program.Run")]
     [DataRow("no default scheme")]
     [DataRow("policy not added")]
-    [DataRow("policy as a name")]
     [DataRow("policy's scheme not named")]
     [DataRow("kept machine")]
     public async Task EachStartupError_NamesWhy_AndNoRequestIsServed(string why)
@@ -378,9 +377,6 @@ public sealed class RDWebAuthenticationTests
             "declared, no Program.Run" => Program(Recorded([]), Orders([])),
             "no default scheme" => Program(Recorded([("JwtBearer", "Site"), ("JwtBearer", "Other")]), EntryPoint(), Orders([RDWebAnnotations.Authorize])),
             "policy not added" => Program(Recorded(Site), EntryPoint(), Orders([$"{RDWebAnnotations.Authorize}:Admins"])),
-            "policy as a name" => Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(), ModuleDocument.Standard("Orders")
-                .Annotation(RDWebAnnotations.Controller, "api/orders").AnnotationWithName(RDWebAnnotations.Authorize, "Admins").Blank()
-                .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"))),
             "policy's scheme not named" => Program(Recorded(Site, Policy("Admins", scheme: "Elsewhere")), EntryPoint(), Orders([])),
             "kept machine" => Program(Recorded(Site), EntryPoint(), ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
                 .Annotation(RDWebAnnotations.KeptMachine, "game").Annotation(RDWebAnnotations.Authorize)
@@ -401,7 +397,6 @@ public sealed class RDWebAuthenticationTests
             "declared, not named" or "declared, no Program.Run" => Format(RDWebResources.Startup_SchemeNotNamed, "Site"),
             "no default scheme" => Format(RDWebResources.Startup_NoDefaultScheme, "Orders.GetOrder"),
             "policy not added" => Format(RDWebResources.Startup_PolicyNotAdded, "Orders.GetOrder", "Admins"),
-            "policy as a name" => Format(RDWebResources.Startup_AuthorizeNotAString, "Orders.GetOrder"),
             "policy's scheme not named" => Format(RDWebResources.Startup_PolicySchemeNotNamed, "Admins", "Elsewhere"),
             _ => Format(RDWebResources.Startup_KeptMachineAuthorized, "Games.Start"),
         };
@@ -411,6 +406,55 @@ public sealed class RDWebAuthenticationTests
         Assert.AreEqual(expected, exception.Message);
         Assert.IsEmpty(Requests(program), "no request ran");
         Assert.IsLessThanOrEqualTo(1, program.Made.Count, "the pool made no machine: at most Program.Run's");
+    }
+
+    // each annotation the host reads whose arguments do not match its declaration, as the SDK reads them: the host refuses to start, naming the annotation,
+    // where it is written and how it differs, rather than read it as written without the argument. Each document says its lines.
+    [TestMethod]
+    [DataRow("a policy written as a name")]
+    [DataRow("two policies")]
+    [DataRow("a key written as a name")]
+    [DataRow("a service named by a name")]
+    [DataRow("a factory written as a name")]
+    public async Task AnAnnotationWhoseArgumentsDoNotMatchItsDeclaration_IsAStartupError_NamingWhereAndHow(string why)
+    {
+        var (module, expected) = why switch
+        {
+            // 0 '@Controller; 1 '@Authorize Admins; 2 blank; 3 '@HttpGet; 4 GetOrder.
+            "a policy written as a name" => (ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders")
+                    .AnnotationWithName(RDWebAnnotations.Authorize, "Admins").Blank()
+                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Authorize, "Orders", 2,
+                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Policy", "Text"))),
+            // 0 '@Controller; 1 blank; 2 '@Authorize("", "Admins"); 3 '@HttpGet; 4 GetOrder.
+            "two policies" => (ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders").Blank()
+                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.Authorize, ["", "Admins"]), (RDWebAnnotations.HttpGet, ["{id}"])],
+                        new ModuleDocument.Parameter("id", "Long")),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Authorize, "Orders.GetOrder", 3,
+                    RDWebResources.Annotation_ArgumentSuperfluous)),
+            // 0 '@Controller; 1 '@KeptMachine game; 2 blank; 3 '@NewMachine; 4 '@HttpPost; 5 Start.
+            "a key written as a name" => (ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
+                    .AnnotationWithName(RDWebAnnotations.KeptMachine, "game").Blank()
+                    .Member("Start", MemberKind.Function, [(RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])]),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.KeptMachine, "Games", 2,
+                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Key", "Text"))),
+            // 0 the class header; 1 '@Service IClock.
+            "a service named by a name" => (ModuleDocument.Class("Clock").AnnotationWithName(RDWebAnnotations.Service, "IClock").Function("Now"),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Service, "Clock", 2,
+                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Name", "Text"))),
+            // 0 the class header; 1 VB_PredeclaredId; 2 '@Controller; 3 '@ControllerFactory Make; 4 blank; 5 Make; 7 '@HttpGet; 8 GetOrder.
+            _ => (ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")
+                    .AnnotationWithName(RDWebAnnotations.ControllerFactory, "Make").Blank().Function("Make")
+                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.ControllerFactory, "OrdersController", 4,
+                    Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Factory", "Text"))),
+        };
+        var program = Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(), module);
+
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(() => CreateAsync(program, Scheme("Site")));
+
+        Assert.AreEqual(expected, exception.Message);
+        Assert.IsEmpty(program.Made, "nothing ran: not even Program.Run, since the annotations are read first");
     }
 
     private static string Format(string format, params object[] arguments) => string.Format(CultureInfo.CurrentUICulture, format, arguments);

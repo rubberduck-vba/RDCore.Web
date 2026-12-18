@@ -194,8 +194,12 @@ internal sealed class RDWebDispatchPlanner
         ProgramFactoryCall? factory = null;
         if (controller.IsClass && controller.SyntaxTree!.IsPredeclared())
         {
-            var name = controller.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory))
-                ?.GetStringArgument() is { Length: > 0 } written ? written : RDWebServiceReader.DefaultFactory;
+            // the endpoints were read first, which refused a '@ControllerFactory whose arguments do not match its declaration (RDWebEndpointReader.Read).
+            var named = controller.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue)
+                .FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory)) is { } annotation
+                ? RDWebAnnotationArguments.TextOf(annotation, "Factory")
+                : null;
+            var name = named is { Length: > 0 } ? named : RDWebServiceReader.DefaultFactory;
             var function = FunctionOf(controller, name, controller.Name);
             factory = new ProgramFactoryCall(function.Name, ArgumentsOf(plan, function, $"{controller.Name}.{function.Name}", []));
         }

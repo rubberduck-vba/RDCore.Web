@@ -32,14 +32,32 @@ public static class RDWebEndpointReader
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
-    /// An <c>'@Authorize</c> of the module or of a procedure that serves an endpoint names its policy with anything but a string literal.
+    /// An annotation of the controller, or of a procedure that serves an endpoint, whose arguments do not match its declaration
+    /// (<see cref="RDWebAnnotations"/>): one missing, one too many, or one not written as its parameter takes it, such as a name where a string is.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null);
 
     // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext is the library's when the program has no
     // module of that name.
+    // An annotation the host reads is refused, before any endpoint is read, when its arguments do not match its declaration.
     private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule)
-        => [.. Actions(parse, moduleName, isProgramModule).SelectMany(action => action.Annotations.Select(action.EndpointOf))];
+    {
+        var actions = Actions(parse, moduleName, isProgramModule).ToArray();
+        if (actions.Length > 0 && RDWebAnnotationArguments.Refusal(parse.GetModuleAnnotations(RDWebAnnotations.Catalogue), moduleName) is { } refused)
+        {
+            throw refused;
+        }
+
+        foreach (var action in actions)
+        {
+            if (RDWebAnnotationArguments.Refusal(action.Written, $"{moduleName}.{action.Procedure.Name}") is { } refusedOfAction)
+            {
+                throw refusedOfAction;
+            }
+        }
+
+        return [.. actions.SelectMany(action => action.Annotations.Select(action.EndpointOf))];
+    }
 
     /// <summary>
     /// The endpoints every module of a program declares: the modules of its documents (<see cref="IComposedProgram.Documents"/>), each file's own module
@@ -51,7 +69,7 @@ public static class RDWebEndpointReader
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
-    /// An <c>'@Authorize</c> names its policy with anything but a string literal (<see cref="Read(ModuleParseResult, string)"/>).
+    /// An annotation's arguments do not match its declaration (<see cref="Read(ModuleParseResult, string)"/>).
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
@@ -72,11 +90,12 @@ public static class RDWebEndpointReader
             yield break;
         }
 
-        var controllerRoute = controller.GetStringArgument();
+        var controllerRoute = RDWebAnnotationArguments.TextOf(controller, "Route");
 
-        // a '@KeptMachine without an argument names an empty key, which no route parameter has: each endpoint of the module refuses it.
+        // a '@KeptMachine whose key does not match its declaration is refused by the host (Read); for the diagnostics, it names an empty key, which no route
+        // parameter has, so that each endpoint of the module refuses it.
         var keptMachineKey = parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.KeptMachine)) is { } kept
-            ? kept.GetStringArgument() ?? string.Empty
+            ? RDWebAnnotationArguments.TextOf(kept, "Key") ?? string.Empty
             : null;
         var controllerDescription = parse.GetModuleDescription();
         var controllerAnnotations = parse.GetModuleAnnotations(RDWebAnnotations.Catalogue);
@@ -86,13 +105,15 @@ public static class RDWebEndpointReader
             var methods = annotations.Where(annotation => RDWebAnnotations.HttpMethodOf(annotation.Name) is not null).ToImmutableArray();
             if (methods.Length > 0)
             {
-                var body = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.FromBody))?.GetStringArgument();
+                var body = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.FromBody)) is { } fromBody
+                    ? RDWebAnnotationArguments.TextOf(fromBody, "Parameter")
+                    : null;
                 var makesMachine = annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.NewMachine));
                 var both = controllerAnnotations.Concat(annotations).ToArray();
                 yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule,
                     parse.GetMemberDescription(procedure.Name), controllerDescription,
                     [.. both.Where(annotation => annotation.IsNamed(RDWebAnnotations.Authorize))],
-                    both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)));
+                    both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)), [.. annotations]);
             }
         }
     }

@@ -198,7 +198,16 @@
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} contient &apos;{1}&apos;, qui n&apos;est pas une adresse IP.</value>
   </data>
-  <data name="Startup_AuthorizeNotAString" xml:space="preserve">
-    <value>Un &apos;@Authorize de {0} nomme sa stratégie autrement que par un littéral de chaîne, par exemple par un nom : écrivez &apos;@Authorize("Stratégie"), ou &apos;@Authorize seul pour tout utilisateur connecté.</value>
+  <data name="Startup_AnnotationArguments" xml:space="preserve">
+    <value>Le &apos;@{0} de {1}, à la ligne {2}, ne correspond pas à sa déclaration : {3}. L&apos;hôte ne sert rien plutôt que de le lire autrement.</value>
+  </data>
+  <data name="Annotation_ArgumentMissing" xml:space="preserve">
+    <value>son {0} manque</value>
+  </data>
+  <data name="Annotation_ArgumentSuperfluous" xml:space="preserve">
+    <value>un argument suit son dernier paramètre</value>
+  </data>
+  <data name="Annotation_ArgumentOfWrongKind" xml:space="preserve">
+    <value>son {0} n&apos;est pas écrit comme sa déclaration le prend ({1}; un littéral de chaîne pour Text)</value>
   </data>
 </root>

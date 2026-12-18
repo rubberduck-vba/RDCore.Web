@@ -35,6 +35,9 @@ public static class RDWebServiceReader
     /// The module is not a class module, the lifetime is not one of <see cref="RDWebServiceLifetime"/>, or the class is not the type its name is and names it
     /// in no <c>Implements</c> statement.
     /// </exception>
+    /// <exception cref="Hosting.RDWebStartupException">
+    /// The <c>'@Service</c> annotation's arguments do not match its declaration: more than two, or one that is not a string literal.
+    /// </exception>
     public static RDWebService? Read(ModuleParseResult parse, string moduleName, ModuleType moduleType)
     {
         if (parse.SyntaxTree is not { } module
@@ -48,9 +51,14 @@ public static class RDWebServiceReader
             throw Refused(RDWebResources.Service_NotAClass, moduleName);
         }
 
-        var name = service.GetStringArgument() is { Length: > 0 } written ? written : moduleName;
+        if (RDWebAnnotationArguments.Refusal([service], moduleName) is { } refused)
+        {
+            throw refused;
+        }
+
+        var name = RDWebAnnotationArguments.TextOf(service, "Name") is { Length: > 0 } written ? written : moduleName;
         var lifetime = RDWebServiceLifetime.Scoped;
-        if (service.GetStringArgument(1) is { } writtenLifetime)
+        if (RDWebAnnotationArguments.TextOf(service, "Lifetime") is { } writtenLifetime)
         {
             lifetime = Enum.GetValues<RDWebServiceLifetime>()
                 .Where(value => string.Equals(value.ToString(), writtenLifetime, StringComparison.OrdinalIgnoreCase))
