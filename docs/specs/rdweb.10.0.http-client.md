@@ -41,6 +41,7 @@ The client sends `User-Agent: RDCore.Web/<version>` unless the code sets its own
 |A header the client writes itself: `Authorization`, `Proxy-Authorization`, `Cookie`, `Content-Length`, `Transfer-Encoding`, and the header of the request's `Header` credential|`request.SetHeader "Authorization", "Bearer ..."`|
 |A header name that is not a token, or a value with a character other than visible ASCII, a space or a tab|`request.SetHeader "X-Note", "line" & vbCrLf & "Injected: yes"`|
 |Text for a request with form fields, or a field for a request with text|`request.SetText "{}"` after `AddFormField`|
+|A content type given to `SetText` with a character other than visible ASCII, a space or a tab|`request.SetText "{}", "a" & vbLf`|
 |A field with no name, a negative timeout, or a `Send` given anything other than a request|`request.Timeout = -1`|
 
 ---
@@ -89,8 +90,8 @@ the program: the client adds it to the request it sends, after the execution pol
 |`User`|The user of a `Basic` credential.|
 |`HeaderName`|The header of a `Header` credential: any header name but `Content-Length` and `Transfer-Encoding`.|
 
-A credential that cannot be sent stops the host before it starts: one with no secret, no host, a host that is not a host name, a `Basic` one with no user, or a
-`Header` one with no valid header name. The message names the credential, never its secret.
+A credential that cannot be sent stops the host before it starts: one with no secret or a secret with a character a header cannot
+hold, no host, a host that is not a host name, a `Basic` one with no user, or a `Header` one with no valid header name. The message names the credential, never its secret.
 
 ```
 RDWeb__Http__Credentials__Stripe__Secret=sk_live_...
@@ -166,8 +167,8 @@ The proxy is the one `HTTPS_PROXY` and `HTTP_PROXY` name, when they are set.
 |`Block`|Run-time error 70, *Permission denied*, which the program can handle. Nothing is sent.|
 |`Halt`|The program stops, whatever error handler it has. Nothing is sent.|
 
-A `Send` that waits for its server ends when the run does: at the request's deadline, when its client aborts it, or at a break. The call then stops the
-program as a break does, where no error handler runs. Once a break is acknowledged and the code goes on, the next `Send` is made as any other.
+A `Send` that waits for its server ends when the run does: at the request's deadline, when its client aborts it, or at a break. The call then raises error 18,
+*User interrupt occurred*, and asks for a break, so that no error handler runs and the program stops. Once a break is acknowledged and the code goes on, the next `Send` is made as any other.
 
 ---
 ## Implementation

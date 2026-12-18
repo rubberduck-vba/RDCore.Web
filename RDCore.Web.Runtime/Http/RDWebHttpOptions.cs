@@ -85,9 +85,6 @@ public sealed class RDWebHttpCredential
     /// </summary>
     public string HeaderName { get; init; } = string.Empty;
 
-    /// <summary>
-    /// The credential's name, kind and hosts, without its secret.
-    /// </summary>
-    /// <returns>Such as <c>Stripe (Bearer, api.stripe.com)</c>.</returns>
+    // the credential's name, kind and hosts, without its secret: Stripe (Bearer, api.stripe.com).
     public override string ToString() => $"{Name} ({Kind}, {string.Join(", ", Hosts)})";
 }
