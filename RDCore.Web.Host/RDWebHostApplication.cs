@@ -7,6 +7,7 @@ using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
 using RDCore.Web.Runtime;
+using RDCore.Web.Runtime.Http;
 using RDCore.Web.Services;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
@@ -47,26 +48,31 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// </summary>
     public const string SwaggerPath = "/swagger";
 
-    // the RDWeb library a composition's projects reference by name: the host holds its provider, and gives it to every machine it loads.
-    private static readonly IReadOnlyList<LoadedExtensionLibrary> Libraries =
-    [
-        new(ExtensionName, ProvidedLibraries.Reflect(typeof(RDWebHostApplication).Assembly).Single(library => library.Name == RDWebLibrary.Name),
-            new RDWebLibraryFactory()),
-    ];
+    /// <summary>
+    /// The configuration section of the HTTP client's options (<see cref="RDWebHttpOptions"/>), such as <c>RDWeb:Http:DefaultTimeoutMs</c>, and its
+    /// credentials, each under <c>RDWeb:Http:Credentials:&lt;Name&gt;</c>.
+    /// </summary>
+    public const string HttpSection = "RDWeb:Http";
+
+    // the RDWeb library a composition's projects reference by name, as the host's assembly provides it.
+    private static readonly ExtensionLibrary Library
+        = ProvidedLibraries.Reflect(typeof(RDWebHostApplication).Assembly).Single(library => library.Name == RDWebLibrary.Name);
 
     private const string ExtensionName = "RDCore.Web";
 
     private readonly IComposedProgram? _program;
     private readonly RDWebMachinePool? _pool;
     private readonly RDWebKeptMachines? _kept;
+    private readonly RDWebLibraryFactory? _libraries;
 
     private RDWebHostApplication(WebApplication application, IComposedProgram? program, RDWebMachinePool? pool, RDWebKeptMachines? kept,
-        ImmutableArray<RDWebEndpoint> endpoints)
+        RDWebLibraryFactory? libraries, ImmutableArray<RDWebEndpoint> endpoints)
     {
         Application = application;
         _program = program;
         _pool = pool;
         _kept = kept;
+        _libraries = libraries;
         Endpoints = endpoints;
     }
 
@@ -111,19 +117,22 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         app.UseStaticFiles();
         if (app.Configuration[CompositionKey] is not { Length: > 0 } composition)
         {
-            return new RDWebHostApplication(app, null, null, null, []);
+            return new RDWebHostApplication(app, null, null, null, null, []);
         }
 
+        // the RDWeb library's provider, the application's own: its HTTP client has the options of the application's configuration.
+        RDWebLibraryFactory? libraries = null;
         IComposedProgram? program = null;
         RDWebMachinePool? pool = null;
         try
         {
+            libraries = new RDWebLibraryFactory(app.Configuration.GetSection(HttpSection).Get<RDWebHttpOptions>() ?? new());
             program = await load(Path.GetFullPath(composition),
                 new ComposedProgramOptions
                 {
                     ExternalHost = ProgramExternalHost.Executable,
                     Loggers = app.Services.GetService<ILoggerFactory>(),
-                    ExtensionLibraries = Libraries,
+                    ExtensionLibraries = [new LoadedExtensionLibrary(ExtensionName, Library, libraries)],
                 },
                 cancellationToken);
             var endpoints = RDWebEndpointReader.Read(program);
@@ -153,7 +162,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
                 MapOpenApi(app, program, Path.GetFileNameWithoutExtension(composition), endpoints, dispatched: dispatches is not null);
             }
 
-            return new RDWebHostApplication(app, program, pool, kept, endpoints);
+            return new RDWebHostApplication(app, program, pool, kept, libraries, endpoints);
         }
         catch
         {
@@ -167,6 +176,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
                 await program.DisposeAsync();
             }
 
+            libraries?.Dispose();
             await app.DisposeAsync();
             throw;
         }
@@ -226,7 +236,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     }
 
     /// <summary>
-    /// Disposes the application, then the kept machines and the pool, then the program.
+    /// Disposes the application, then the kept machines and the pool, then the program, then the RDWeb library's HTTP client.
     /// </summary>
     /// <returns>A task that completes once everything is disposed.</returns>
     public async ValueTask DisposeAsync()
@@ -246,5 +256,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         {
             await _program.DisposeAsync();
         }
+
+        _libraries?.Dispose();
     }
 }

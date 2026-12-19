@@ -67,6 +67,14 @@ A section not yet written is listed without a link.
   - [9.1 The Document](rdweb.9.0.openapi.md#91-the-document)
   - [9.2 Schemas](rdweb.9.0.openapi.md#92-schemas)
   - [9.3 A TypeScript Client](rdweb.9.0.openapi.md#93-a-typescript-client)
+- [10.0 HTTP Client](rdweb.10.0.http-client.md)
+  - [10.1 Requests](rdweb.10.0.http-client.md#101-requests)
+  - [10.2 Responses](rdweb.10.0.http-client.md#102-responses)
+  - [10.3 Redirects](rdweb.10.0.http-client.md#103-redirects)
+  - [10.4 Credentials](rdweb.10.0.http-client.md#104-credentials)
+  - [10.5 Errors](rdweb.10.0.http-client.md#105-errors)
+  - [10.6 Host Options](rdweb.10.0.http-client.md#106-host-options)
+  - [10.7 Execution Policy and the Run's End](rdweb.10.0.http-client.md#107-execution-policy-and-the-runs-end)
 
 |Section|Covers|
 |---|---|
@@ -79,6 +87,7 @@ A section not yet written is listed without a link.
 |7.0|How an ASP.NET Core application maps the endpoints, and the host that serves the application's pages.|
 |8.0|How a procedure's arguments and returned value convert between VBA and JSON, objects of the workspace's classes included, and the `RDJson` library that VBA code converts its own values with.|
 |9.0|The OpenAPI document the host serves, the JSON Schemas of the procedures' declared types, and a TypeScript client made from it.|
+|10.0|The `HttpClient` module, which calls other web services: requests, responses, redirects, the host's credentials, and the errors of a failed exchange.|
 
 ---
 ## Conventions

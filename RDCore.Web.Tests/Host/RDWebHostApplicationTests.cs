@@ -16,6 +16,7 @@ using RDCore.SDK.Workspace;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Host;
 using RDCore.Web.Hosting;
+using RDCore.Web.Runtime;
 using RDCore.Web.Tests.Hosting;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -260,6 +261,47 @@ public sealed class RDWebHostApplicationTests
             "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:Pool:MinMachines", "2", "--RDWeb:Pool:MaxMachines", "2");
 
         Assert.HasCount(2, program.Made, "the pool starts with MinMachines machines; its default is 1");
+    }
+
+    // the RDWeb library's factory each application gives its program.
+    private static RDWebLibraryFactory LibrariesOf(ComposedProgramOptions? options)
+        => (RDWebLibraryFactory)options!.ExtensionLibraries!.Single(library => library.Library.Name == RDWebLibrary.Name).Factory;
+
+    [TestMethod]
+    public async Task TheHttpClientsOptions_AreReadFromTheirSection_AndEachApplicationHasAClientOfItsOwn()
+    {
+        ComposedProgramOptions? configured = null;
+        ComposedProgramOptions? unconfigured = null;
+
+        await using var withOptions = await CreateAsync((_, options, _) =>
+            {
+                configured = options;
+                return Task.FromResult<IComposedProgram>(Program(_ => ProgramInvocationResult.Completed()));
+            },
+            "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:Http:DefaultTimeoutMs", "2500",
+            "--RDWeb:Http:Credentials:Stripe:Secret", "sk_test_host", "--RDWeb:Http:Credentials:Stripe:Hosts:0", "api.stripe.com");
+        await using var withNone = await CreateAsync((_, options, _) =>
+            {
+                unconfigured = options;
+                return Task.FromResult<IComposedProgram>(Program(_ => ProgramInvocationResult.Completed()));
+            },
+            "--RDWeb:Composition", "app.rdcomposition");
+
+        var request = LibrariesOf(configured).Http.Create("POST", "https://api.stripe.com/v1/customers", "stripe", out _, out _);
+        Assert.AreEqual((2500, "Stripe"), (request?.TimeoutMs, request?.Credential?.Name));
+        Assert.IsNull(LibrariesOf(unconfigured).Http.Create("POST", "https://api.stripe.com/v1/customers", "Stripe", out var number, out _));
+        Assert.AreEqual(5, number, "another application's credential is not this one's");
+        Assert.AreNotSame(LibrariesOf(configured), LibrariesOf(unconfigured));
+    }
+
+    [TestMethod]
+    public async Task ACredentialThatCannotBeSent_FailsTheHostsStart_WithoutItsSecret()
+    {
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(() => CreateAsync(Returns(Program(_ => ProgramInvocationResult.Completed())),
+            "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:Http:Credentials:Stripe:Secret", "sk_test_hostsecret"));
+
+        StringAssert.Contains(exception.Message, "Stripe");
+        Assert.DoesNotContain("sk_test_hostsecret", exception.Message);
     }
 
     // a program with no Program.Run and no service, one standard-module controller whose action takes no context: the host does not dispatch it.

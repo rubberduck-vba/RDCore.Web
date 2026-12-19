@@ -1,0 +1,20 @@
+{
+  "Version": "0.1.0",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebHttp",
+    "Modules": [
+      {
+        "RelativeUri": "OutboundController.cls"
+      }
+    ],
+    "References": [
+      {
+        "Name": "RDWeb"
+      }
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {}
+  }
+}

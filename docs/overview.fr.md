@@ -86,6 +86,22 @@ bibliothèques comme Scripting est le code que contient un contrôleur. Le code 
 utiliser.
 
 ---
+## Appeler d'autres services Web
+
+Le module `HttpClient` de la bibliothèque RDWeb envoie une requête à un autre service Web et lit sa réponse, comme le fait le `HttpClient` de .NET. Une clé
+ou un jeton que l'appel demande est un authentifiant de la configuration de l'hôte, que le client ajoute à la requête : le programme le nomme et ne le lit
+jamais.
+
+```vba
+Set request = HttpClient.CreateRequest("GET", "https://api.github.com/repos/rubberduck-vba/RDCore/releases/latest")
+request.SetHeader "Accept", "application/vnd.github+json"
+Set response = HttpClient.Send(request)
+If response.IsSuccessStatusCode Then Set release = JsonValue.Deserialize(response.Text)
+```
+
+La référence, en anglais, décrit les requêtes, les réponses, les authentifiants et les erreurs ([§10.0](specs/rdweb.10.0.http-client.md)).
+
+---
 ## Ce que les tests fixent
 
 |Comportement|Test|

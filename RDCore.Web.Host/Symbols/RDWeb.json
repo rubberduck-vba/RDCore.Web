@@ -2,7 +2,190 @@
   "formatVersion": 7,
   "name": "RDWeb",
   "description": "RD-VBA web controllers, served by RDCore.Web",
+  "enums": [
+    {
+      "name": "HttpError",
+      "description": "The errors HttpClient.Send raises when the exchange with the server fails, with WinHTTP's numbers. A status the server answers is no error.",
+      "members": [
+        {
+          "name": "httpTimeout",
+          "value": -2147012894,
+          "description": "The operation timed out: the request's Timeout elapsed, or the connection could not be made in time."
+        },
+        {
+          "name": "httpNameNotResolved",
+          "value": -2147012889,
+          "description": "The server name or address could not be resolved."
+        },
+        {
+          "name": "httpCannotConnect",
+          "value": -2147012867,
+          "description": "A connection with the server could not be established."
+        },
+        {
+          "name": "httpConnectionDropped",
+          "value": -2147012866,
+          "description": "The connection with the server was terminated abnormally."
+        },
+        {
+          "name": "httpInvalidResponse",
+          "value": -2147012744,
+          "description": "The server returned an invalid or unrecognized response."
+        },
+        {
+          "name": "httpSecureFailure",
+          "value": -2147012721,
+          "description": "A security error occurred: the server's certificate or the TLS handshake failed."
+        },
+        {
+          "name": "httpResponseTooLarge",
+          "value": -2147012712,
+          "description": "The response is larger than the host's limit, RDWeb:Http:MaxResponseBytes."
+        }
+      ]
+    }
+  ],
   "classes": [
+    {
+      "name": "HttpRequestMessage",
+      "description": "A request to another web service, which HttpClient.CreateRequest makes and HttpClient.Send sends.",
+      "members": [
+        {
+          "name": "Method",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "The request's HTTP method, as it was given."
+        },
+        {
+          "name": "Url",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "The request's URL, as it was given."
+        },
+        {
+          "name": "Timeout",
+          "kind": "propertyGet",
+          "type": "Long",
+          "description": "How long the request may take, in milliseconds, redirects included; 0 leaves it to the run's deadline."
+        },
+        {
+          "name": "Timeout",
+          "kind": "propertyLet",
+          "description": "How long the request may take, in milliseconds, redirects included; 0 leaves it to the run's deadline. Error 5 when negative.",
+          "parameters": [
+            {
+              "name": "Milliseconds",
+              "type": "Long",
+              "isByVal": true
+            }
+          ]
+        },
+        {
+          "name": "SetHeader",
+          "description": "Sets a header, replacing one of the same name. Error 5 for Authorization, Proxy-Authorization, Cookie and the framing headers.",
+          "parameters": [
+            {
+              "name": "Name",
+              "type": "String",
+              "isByVal": true
+            },
+            {
+              "name": "Value",
+              "type": "String",
+              "isByVal": true
+            }
+          ]
+        },
+        {
+          "name": "SetText",
+          "description": "Sets the body to the text, sent as UTF-8 with the content type. Error 5 when the request has form fields.",
+          "parameters": [
+            {
+              "name": "Text",
+              "type": "String",
+              "isByVal": true
+            },
+            {
+              "name": "ContentType",
+              "type": "String",
+              "isByVal": true,
+              "isOptional": true,
+              "defaultValue": "\"text/plain; charset=utf-8\""
+            }
+          ]
+        },
+        {
+          "name": "AddFormField",
+          "description": "Adds a field to a form body, application/x-www-form-urlencoded, after the fields added before it. Error 5 when the body is text.",
+          "parameters": [
+            {
+              "name": "Name",
+              "type": "String",
+              "isByVal": true
+            },
+            {
+              "name": "Value",
+              "type": "String",
+              "isByVal": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HttpResponseMessage",
+      "description": "What a server answered a request HttpClient.Send sent: its status, its headers and its text.",
+      "members": [
+        {
+          "name": "StatusCode",
+          "kind": "propertyGet",
+          "type": "Long",
+          "description": "The response's HTTP status code."
+        },
+        {
+          "name": "ReasonPhrase",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "The reason phrase of the status line, such as Not Found; an empty string when there is none."
+        },
+        {
+          "name": "IsSuccessStatusCode",
+          "kind": "propertyGet",
+          "type": "Boolean",
+          "description": "Whether the status code is between 200 and 299."
+        },
+        {
+          "name": "Header",
+          "type": "String",
+          "description": "A response header's value, by its name in any case; a repeated header's values joined by commas. An empty string when absent.",
+          "parameters": [
+            {
+              "name": "Name",
+              "type": "String",
+              "isByVal": true
+            }
+          ]
+        },
+        {
+          "name": "AllHeaders",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "Every header, one Name: value line each, the lines separated by vbCrLf."
+        },
+        {
+          "name": "ContentType",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "The Content-Type header; an empty string when there is none."
+        },
+        {
+          "name": "Text",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "The response's content as text, decoded by its byte order mark, else by its charset, else as UTF-8."
+        }
+      ]
+    },
     {
       "name": "Result",
       "description": "A response that an action, a filter or a hook gives: a status, and the location, detail and body that go with it. Results makes one.",
@@ -536,6 +719,60 @@
             {
               "name": "Builder",
               "type": "WebApplicationBuilder",
+              "isByVal": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HttpClient",
+      "description": "Calls other web services over HTTP and HTTPS: a request, sent, gives the server's response.",
+      "members": [
+        {
+          "name": "CreateRequest",
+          "type": "HttpRequestMessage",
+          "description": "A request of the method to an absolute http or https URL, with the host's credential of that name, sent only to the hosts it lists.",
+          "parameters": [
+            {
+              "name": "Method",
+              "type": "String",
+              "isByVal": true
+            },
+            {
+              "name": "Url",
+              "type": "String",
+              "isByVal": true
+            },
+            {
+              "name": "Credential",
+              "type": "String",
+              "isByVal": true,
+              "isOptional": true,
+              "defaultValue": "\"\""
+            }
+          ]
+        },
+        {
+          "name": "Send",
+          "type": "HttpResponseMessage",
+          "description": "Sends the request, follows up to 5 redirects, and returns the response; an HttpError when the exchange fails.",
+          "parameters": [
+            {
+              "name": "Request",
+              "type": "HttpRequestMessage",
+              "isByVal": true
+            }
+          ]
+        },
+        {
+          "name": "UrlEncode",
+          "type": "String",
+          "description": "The text percent-encoded as RFC 3986 writes a URL's parts: the UTF-8 bytes of every character but A-Z, a-z, 0-9, -, ., _ and ~.",
+          "parameters": [
+            {
+              "name": "Text",
+              "type": "String",
               "isByVal": true
             }
           ]

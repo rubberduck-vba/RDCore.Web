@@ -16,3 +16,5 @@
   href: rdweb.8.0.json-values.md
 - name: "9.0 OpenAPI"
   href: rdweb.9.0.openapi.md
+- name: "10.0 HTTP Client"
+  href: rdweb.10.0.http-client.md

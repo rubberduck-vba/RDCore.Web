@@ -5,7 +5,7 @@ Rewrites the compositions the hosted tests serve, from the RD-VBA projects of Sa
 .DESCRIPTION
 RDCore.Web.Host loads a program from the composition `rdc compose` wrote, with no parser. The hosted tests serve a composition of each project, written
 here as <project>.rdcomposition: RDWebHosted (RDWebHostedControllerTests), RDWebPlain (RDWebPlainControllerTests), RDWebHooks
-(RDWebHooksControllerTests) and RDWebRecords (RDWebRecordsControllerIntegrationTests). Each project references the RDWeb library by name, so the rdc
+(RDWebHooksControllerTests), RDWebRecords (RDWebRecordsControllerIntegrationTests) and RDWebHttp (RDWebHttpClientEndToEndTests). Each project references the RDWeb library by name, so the rdc
 that composes them is the rdc of a platform where the RDWeb extension is published (PublishExtension.ps1). Run this after changing a project or the library's description, or after moving to an
 RDCore.Runtime.Hosting version whose composition format differs, with the rdc of the RDCore version that published that package.
 
@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 $samples = Resolve-Path (Join-Path $PSScriptRoot "../Samples")
 
-foreach ($project in "RDWebHosted", "RDWebPlain", "RDWebHooks", "RDWebRecords")
+foreach ($project in "RDWebHosted", "RDWebPlain", "RDWebHooks", "RDWebRecords", "RDWebHttp")
 {
     & $Rdc compose (Join-Path $samples $project) --output (Join-Path $PSScriptRoot "$project.rdcomposition")
     if ($LASTEXITCODE -ne 0)

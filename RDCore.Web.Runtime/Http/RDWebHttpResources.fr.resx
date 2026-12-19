@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="HttpError_httpTimeout" xml:space="preserve">
+    <value>Le délai de l'opération a expiré</value>
+  </data>
+  <data name="HttpError_httpNameNotResolved" xml:space="preserve">
+    <value>Le nom ou l'adresse du serveur n'a pas pu être résolu</value>
+  </data>
+  <data name="HttpError_httpCannotConnect" xml:space="preserve">
+    <value>Impossible d'établir une connexion avec le serveur</value>
+  </data>
+  <data name="HttpError_httpConnectionDropped" xml:space="preserve">
+    <value>La connexion avec le serveur a été interrompue anormalement</value>
+  </data>
+  <data name="HttpError_httpInvalidResponse" xml:space="preserve">
+    <value>Le serveur a renvoyé une réponse non valide ou non reconnue</value>
+  </data>
+  <data name="HttpError_httpSecureFailure" xml:space="preserve">
+    <value>Une erreur de sécurité s'est produite</value>
+  </data>
+  <data name="HttpError_httpResponseTooLarge" xml:space="preserve">
+    <value>La réponse dépasse la limite configurée</value>
+  </data>
+  <data name="Options_InvalidTimeout" xml:space="preserve">
+    <value>Le délai par défaut du client HTTP, RDWeb:Http:DefaultTimeoutMs, est de 0 milliseconde ou plus.</value>
+  </data>
+  <data name="Options_InvalidMaxResponseBytes" xml:space="preserve">
+    <value>La limite de réponse du client HTTP, RDWeb:Http:MaxResponseBytes, est entre 1 et 2147483647 octets.</value>
+  </data>
+  <data name="Credential_NoSecret" xml:space="preserve">
+    <value>L'authentifiant HTTP « {0} » n'a pas de secret, ou en a un avec un caractère qu'un en-tête ne peut pas contenir.</value>
+  </data>
+  <data name="Credential_NoHosts" xml:space="preserve">
+    <value>L'authentifiant HTTP « {0} » n'énumère aucun hôte.</value>
+  </data>
+  <data name="Credential_InvalidHost" xml:space="preserve">
+    <value>L'authentifiant HTTP « {0} » énumère « {1} », qui n'est pas un nom d'hôte.</value>
+  </data>
+  <data name="Credential_NoUser" xml:space="preserve">
+    <value>L'authentifiant HTTP Basic « {0} » n'a pas d'utilisateur.</value>
+  </data>
+  <data name="Credential_InvalidHeaderName" xml:space="preserve">
+    <value>L'authentifiant HTTP Header « {0} » demande un nom d'en-tête valide, autre que Content-Length et Transfer-Encoding.</value>
+  </data>
+</root>
