@@ -142,6 +142,7 @@ public sealed class RDWebHostDispatchTests
         await using var app = await StartAsync(host);
         using var message = new HttpRequestMessage(HttpMethod.Get, "api/hello?name=Ada&request=nope");
         message.Headers.Add("X-Client", "tests");
+        message.Headers.Add("Authorization", "Bearer key");
 
         using var response = await app.Client.SendAsync(message, TestContext.CancellationToken);
 
@@ -153,6 +154,7 @@ public sealed class RDWebHostDispatchTests
         var request = TextOf(run.Calls[0].Arguments.Single());
         Assert.AreEqual("GET /api/hello", $"{request["method"]} {request["path"]}");
         Assert.AreEqual("tests", request["headers"]!["X-Client"]?.GetValue<string>());
+        Assert.AreEqual("Bearer key", request["headers"]!["Authorization"]?.GetValue<string>(), "the program reads every header, a credential's included");
         Assert.IsFalse(request["user"]!["isAuthenticated"]!.GetValue<bool>());
         Assert.IsNull(run.Factory, "a standard module has no factory");
         Assert.IsNull(run.BeforeProcedure, "nor hooks");

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using NSubstitute;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Model.Errors;
@@ -15,11 +16,13 @@ using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
+using RDCore.Web.Hosting;
 using RDCore.Web.Runtime;
 using RDCore.Web.Runtime.Http;
 using RDCore.Web.Tests.Runtime.Http;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Security.Claims;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Tests.Runtime;
@@ -346,7 +349,6 @@ public sealed class RDWebCallProviderTests
             ["name"] = "ada",
             ["claims"] = new JsonArray(
                 new JsonObject { ["type"] = "email", ["value"] = "ada@example.com" },
-                new JsonObject { ["type"] = "role", ["value"] = "Admin" },
                 new JsonObject { ["type"] = "email", ["value"] = "second@example.com" }),
         })));
 
@@ -357,8 +359,30 @@ public sealed class RDWebCallProviderTests
         Assert.AreEqual("ada", StringOf("RDWeb.ClaimsUser.Name/get", O(user)));
         Assert.AreEqual("ada@example.com", StringOf("RDWeb.ClaimsUser.Claim/method", O(user), S("email")), "the first claim of the type");
         Assert.AreEqual(string.Empty, StringOf("RDWeb.ClaimsUser.Claim/method", O(user), S("Email")), "claim types are case-sensitive");
-        Assert.IsTrue(BooleanOf("RDWeb.ClaimsUser.IsInRole/method", O(user), S("Admin")));
-        Assert.IsFalse(BooleanOf("RDWeb.ClaimsUser.IsInRole/method", O(user), S("admin")), "roles are case-sensitive");
+    }
+
+    // IsInRole answers what ASP.NET Core's ClaimsPrincipal.IsInRole answers for the request's user, which is what a policy's role reads: a claim of an
+    // identity's own role claim type (in any case), whose value is the role (case-sensitive). Neither role nor roles is a role type of its own.
+    [TestMethod]
+    public void IsInRole_ReadsTheUsersRoles_AsTheHostsUserIsInRoleReadsThem()
+    {
+        var signedIn = new ClaimsIdentity(
+            [
+                new Claim("roles", "Admin"), new Claim("ROLES", "Reader"), new Claim("role", "Other"), new Claim(ClaimTypes.Role, "Mapped"),
+                new Claim("email", "ada@example.com"),
+            ], "Bearer", "name", "roles");
+        var unmapped = new ClaimsIdentity([new Claim(ClaimTypes.Role, "Guest"), new Claim("roles", "Elsewhere")]);
+        var principal = new ClaimsPrincipal([signedIn, unmapped]);
+        var request = new DefaultHttpContext { User = principal };
+        var user = ObjectOf("RDWeb.RequestContext.User/get",
+            O(ObjectOf("RDWeb.Requests.ContextOf/method", S(RDWebRequests.RequestOf(request).ToJsonString()))));
+
+        string[] candidates = ["Admin", "admin", "Reader", "Other", "Mapped", "Guest", "Elsewhere", "ada@example.com", "roles", ""];
+        var answers = candidates.Select(role => (role, BooleanOf("RDWeb.ClaimsUser.IsInRole/method", O(user), S(role)))).ToArray();
+
+        CollectionAssert.AreEqual(candidates.Select(role => (role, principal.IsInRole(role))).ToArray(), answers);
+        CollectionAssert.AreEqual(new[] { "Admin", "Reader", "Guest" }, answers.Where(answer => answer.Item2).Select(answer => answer.role).ToArray(),
+            "the rows have roles to find and roles not to find");
     }
 
     [TestMethod]

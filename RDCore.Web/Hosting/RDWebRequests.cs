@@ -95,7 +95,7 @@ internal static class RDWebRequests
     }
 
     // the request as RDWeb.Requests.ContextOf reads it: its method, its path, its headers by name (several values joined by a comma), and its user, signed
-    // in or not, with its claims.
+    // in or not, with its claims and its roles.
     internal static JsonObject RequestOf(HttpContext context)
     {
         var headers = new JsonObject();
@@ -111,6 +111,10 @@ internal static class RDWebRequests
             claims.Add(new JsonObject { ["type"] = claim.Type, ["value"] = claim.Value });
         }
 
+        // a role is what ClaimsPrincipal.IsInRole finds, which a policy's role reads: a claim of an identity's own RoleClaimType.
+        var roles = user.Identities.SelectMany(identity => identity.FindAll(identity.RoleClaimType)).Select(claim => claim.Value)
+            .Distinct(StringComparer.Ordinal);
+
         return new JsonObject
         {
             ["method"] = context.Request.Method,
@@ -121,6 +125,7 @@ internal static class RDWebRequests
                 ["isAuthenticated"] = user.Identity?.IsAuthenticated ?? false,
                 ["name"] = user.Identity?.Name,
                 ["claims"] = claims,
+                ["roles"] = new JsonArray([.. roles.Select(role => (JsonNode)JsonValue.Create(role))]),
             },
         };
     }

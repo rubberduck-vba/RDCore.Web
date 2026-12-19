@@ -36,10 +36,10 @@ internal sealed class RDWebResponse(bool isResult, int statusCode, string locati
     public string Detail { get; } = detail;
 }
 
-// the user a request is made by: no claims, and not authenticated, when its authentication gave none.
-internal sealed class RDWebClaimsUser(bool isAuthenticated, string name, IReadOnlyList<(string Type, string Value)> claims)
+// the user a request is made by: no claims, no roles, and not authenticated, when its authentication gave none.
+internal sealed class RDWebClaimsUser(bool isAuthenticated, string name, IReadOnlyList<(string Type, string Value)> claims, IReadOnlyList<string> roles)
 {
-    public static RDWebClaimsUser Anonymous() => new(false, string.Empty, []);
+    public static RDWebClaimsUser Anonymous() => new(false, string.Empty, [], []);
 
     public bool IsAuthenticated { get; } = isAuthenticated;
 
@@ -48,11 +48,10 @@ internal sealed class RDWebClaimsUser(bool isAuthenticated, string name, IReadOn
     // the value of the first claim of the type, which is case-sensitive; an empty string when there is none.
     public string Claim(string type) => claims.FirstOrDefault(claim => string.Equals(claim.Type, type, StringComparison.Ordinal)).Value ?? string.Empty;
 
-    // a claim of the type role whose value is the role, which is case-sensitive.
-    public bool IsInRole(string role)
-        => claims.Any(claim => string.Equals(claim.Type, "role", StringComparison.Ordinal) && string.Equals(claim.Value, role, StringComparison.Ordinal));
+    // one of the user's roles, which the host read as its authentication reads them; case-sensitive.
+    public bool IsInRole(string role) => roles.Contains(role, StringComparer.Ordinal);
 
-    // the host's user: a JSON object of isAuthenticated, name, and claims, an array of objects of a type and a value.
+    // the host's user: a JSON object of isAuthenticated, name, claims, an array of objects of a type and a value, and roles, an array of strings.
     public static RDWebClaimsUser Of(JsonNode? user)
     {
         if (user is not JsonObject values)
@@ -69,8 +68,20 @@ internal sealed class RDWebClaimsUser(bool isAuthenticated, string name, IReadOn
             }
         }
 
+        var roles = new List<string>();
+        if (values["roles"] is JsonArray given)
+        {
+            foreach (var role in given.OfType<JsonValue>())
+            {
+                if (role.TryGetValue<string>(out var text))
+                {
+                    roles.Add(text);
+                }
+            }
+        }
+
         return new RDWebClaimsUser(values["isAuthenticated"] is JsonValue flag && flag.TryGetValue<bool>(out var signedIn) && signedIn,
-            RDWebJson.StringOf(values, "name"), claims);
+            RDWebJson.StringOf(values, "name"), claims, roles);
     }
 }
 
