@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Services;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -11,8 +13,15 @@ namespace RDCore.Web.Hosting;
 
 // a request to one endpoint as one run on one machine: the request's context, the services its factory and filters take, the filters, the controller's
 // factory, its hooks, the action, and the library's reading of the action's value. Only the request's own values change from one request to the next.
-internal sealed class RDWebDispatch(ProgramInvocation template, ImmutableArray<ProgramCall> calls)
+// authorization is the endpoint's metadata for ASP.NET Core's authorization: its AuthorizationPolicy, an IAllowAnonymous, or none for an endpoint that
+// requires no user. claims is the claim types RD-VBA reads of a user, by the name of the scheme that signed the user in.
+internal sealed class RDWebDispatch(ProgramInvocation template, ImmutableArray<ProgramCall> calls, object? authorization,
+    IReadOnlyDictionary<string, FrozenSet<string>> claims)
 {
+    public object? Authorization { get; } = authorization;
+
+    public IReadOnlyDictionary<string, FrozenSet<string>> Claims { get; } = claims;
+
     // the call whose value is the request's RDWeb.RequestContext, which every other call, the factory, the hooks and the action are given by this name.
     public const string RequestCall = "request";
 
@@ -44,9 +53,16 @@ internal sealed class RDWebDispatchPlanner
     private readonly IReadOnlyList<RDWebProgramModule> _modules;
     private readonly RDWebApplicationConfiguration _configuration;
     private readonly HashSet<string> _moduleNames;
+    private readonly Dictionary<string, AuthorizationPolicy> _policies;
+    private readonly string? _defaultScheme;
+    private readonly FrozenDictionary<string, FrozenSet<string>> _claims;
 
-    private RDWebDispatchPlanner(IReadOnlyList<RDWebProgramModule> modules, RDWebApplicationConfiguration configuration, Dictionary<string, Maker> makers)
+    private RDWebDispatchPlanner(IReadOnlyList<RDWebProgramModule> modules, RDWebApplicationConfiguration configuration, Dictionary<string, Maker> makers,
+        Dictionary<string, AuthorizationPolicy> policies, string? defaultScheme, FrozenDictionary<string, FrozenSet<string>> claims)
     {
+        _policies = policies;
+        _defaultScheme = defaultScheme;
+        _claims = claims;
         _modules = modules;
         _configuration = configuration;
         _makers = makers;
@@ -55,14 +71,16 @@ internal sealed class RDWebDispatchPlanner
 
     // whether the program is served with RDWeb's dispatch, which the RDWeb library runs: it has Program.Run, a '@Service class, a controller class with a
     // default instance or that Implements a hook of RDWeb, an action given the request's context, or an action that returns an RDWeb.Result, which only the
-    // dispatch answers with its status. Any other program is served as each endpoint's procedure alone.
+    // dispatch answers with its status, or an endpoint with '@Authorize or '@AllowAnonymous, which only the dispatch serves. Any other program is served as
+    // each endpoint's procedure alone.
     public static bool Applies(IReadOnlyList<RDWebProgramModule> modules, IReadOnlyCollection<RDWebService> services, IEnumerable<RDWebEndpoint> endpoints)
     {
         var dispatched = modules.Where(module => module.IsClass && (module.SyntaxTree!.IsPredeclared() || ImplementsAHook(module.SyntaxTree!)))
             .Select(module => module.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return RDWebStartup.HasEntryPoint(modules) || services.Count > 0
-            || endpoints.Any(endpoint => dispatched.Contains(endpoint.ModuleName) || endpoint.ContextParameters.Length > 0 || endpoint.ReturnsResult);
+            || endpoints.Any(endpoint => dispatched.Contains(endpoint.ModuleName) || endpoint.ContextParameters.Length > 0 || endpoint.ReturnsResult
+                || endpoint.AuthorizePolicies.Length > 0 || endpoint.AllowsAnonymous);
     }
 
     // an Implements statement may qualify the interface with its project's name (RDWeb.IRequestHook): its last part is the interface's own name.
@@ -71,15 +89,32 @@ internal sealed class RDWebDispatchPlanner
             && (string.Equals(name, "IRequestHook", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "IErrorHook", StringComparison.OrdinalIgnoreCase)));
 
-    // the planner of a program's endpoints: services is each '@Service class's (RDWebServiceReader.Distinct), and configuration what Program.Run recorded.
-    // A registration of Program.Run wins over a '@Service class of its name.
+    // the planner of a program's endpoints: services is each '@Service class's (RDWebServiceReader.Distinct), configuration what Program.Run recorded, and
+    // schemes those the host's configuration declares (RDWebAuthentication.Read). A registration of Program.Run wins over a '@Service class of its name.
+    // Program.Run names the schemes the host declares, no more and no fewer, each of its kind, and each policy's scheme is one of them.
     public static RDWebDispatchPlanner Create(IReadOnlyList<RDWebProgramModule> modules, RDWebApplicationConfiguration configuration,
-        IEnumerable<RDWebService> services)
+        IEnumerable<RDWebService> services, ImmutableArray<RDWebScheme> schemes)
     {
-        // authentication and authorization are not served: a program that asks for them is refused, so that nothing it protects is served to anyone.
-        if (configuration.AuthenticationSchemes.Concat(configuration.Policies).FirstOrDefault() is { } asked)
+        foreach (var named in configuration.AuthenticationSchemes)
         {
-            throw Refused(RDWebResources.Startup_AuthenticationNotServed, asked);
+            var declared = SchemeOf(schemes, named.Name) ?? throw Refused(RDWebResources.Startup_SchemeNotDeclared, named.Name, RDWebAuthentication.Section);
+            if (!string.Equals(declared.Kind.ToString(), named.Kind, StringComparison.OrdinalIgnoreCase))
+            {
+                throw Refused(RDWebResources.Startup_SchemeOfAnotherKind, named.Name, named.Kind, declared.Kind);
+            }
+        }
+
+        if (schemes.FirstOrDefault(scheme => !configuration.AuthenticationSchemes.Any(named
+            => string.Equals(named.Name, scheme.Name, StringComparison.OrdinalIgnoreCase))) is { } unnamed)
+        {
+            throw Refused(RDWebResources.Startup_SchemeNotNamed, unnamed.Name);
+        }
+
+        var defaultScheme = RDWebAuthentication.DefaultOf(schemes);
+        var policies = new Dictionary<string, AuthorizationPolicy>(StringComparer.OrdinalIgnoreCase);
+        foreach (var policy in configuration.Policies)
+        {
+            policies[policy.Name] = PolicyOf(policy, schemes, defaultScheme);
         }
 
         var makers = new Dictionary<string, Maker>(StringComparer.OrdinalIgnoreCase);
@@ -99,7 +134,48 @@ internal sealed class RDWebDispatchPlanner
                 [.. function.Children.OfType<ParameterDeclarationNode>()]);
         }
 
-        return new RDWebDispatchPlanner(modules, configuration, makers);
+        return new RDWebDispatchPlanner(modules, configuration, makers, policies, defaultScheme,
+            schemes.ToFrozenDictionary(scheme => scheme.Name, scheme => scheme.Claims, StringComparer.Ordinal));
+    }
+
+    private static RDWebScheme? SchemeOf(ImmutableArray<RDWebScheme> schemes, string name)
+        => schemes.FirstOrDefault(scheme => string.Equals(scheme.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    // a policy of Program.Run: a user its scheme, or the default scheme, signs in, with its role and its claim, of its value when it gives one.
+    private static AuthorizationPolicy PolicyOf(RDWebPolicy policy, ImmutableArray<RDWebScheme> schemes, string? defaultScheme)
+    {
+        var scheme = policy.Scheme.Length == 0
+            ? defaultScheme ?? throw Refused(RDWebResources.Startup_NoDefaultScheme, policy.Name)
+            : SchemeOf(schemes, policy.Scheme)?.Name ?? throw Refused(RDWebResources.Startup_PolicySchemeNotNamed, policy.Name, policy.Scheme);
+        var builder = new AuthorizationPolicyBuilder(scheme).RequireAuthenticatedUser();
+        if (policy.RequiredRole.Length > 0)
+        {
+            builder.RequireRole(policy.RequiredRole);
+        }
+
+        if (policy.RequiredClaim.Length > 0)
+        {
+            builder = policy.ClaimValue.Length > 0 ? builder.RequireClaim(policy.RequiredClaim, policy.ClaimValue) : builder.RequireClaim(policy.RequiredClaim);
+        }
+
+        return builder.Build();
+    }
+
+    // what an endpoint's '@Authorize and '@AllowAnonymous ask for: every policy its '@Authorize name, a user of the default scheme for one that names none,
+    // or any request, which '@AllowAnonymous lets through. A kept machine is reached by anyone who knows its key, so it is never behind '@Authorize.
+    private object? AuthorizationOf(RDWebEndpoint endpoint)
+    {
+        var owner = $"{endpoint.ModuleName}.{endpoint.ProcedureName}";
+        if (endpoint.AuthorizePolicies.Length > 0 && endpoint.KeptMachineKey is not null)
+        {
+            throw Refused(RDWebResources.Startup_KeptMachineAuthorized, owner);
+        }
+
+        var required = endpoint.AuthorizePolicies.Select(name => name.Length > 0
+            ? _policies.GetValueOrDefault(name) ?? throw Refused(RDWebResources.Startup_PolicyNotAdded, owner, name)
+            : new AuthorizationPolicyBuilder(_defaultScheme ?? throw Refused(RDWebResources.Startup_NoDefaultScheme, owner)).RequireAuthenticatedUser().Build())
+            .ToArray();
+        return endpoint.AllowsAnonymous ? new AllowAnonymousAttribute() : required.Length > 0 ? AuthorizationPolicy.Combine(required) : null;
     }
 
     // an endpoint's run: the services first, in the order they are needed, then the filters, the factory of a class with a default instance, the hooks of
@@ -118,8 +194,12 @@ internal sealed class RDWebDispatchPlanner
         ProgramFactoryCall? factory = null;
         if (controller.IsClass && controller.SyntaxTree!.IsPredeclared())
         {
-            var name = controller.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory))
-                ?.GetStringArgument() is { Length: > 0 } written ? written : RDWebServiceReader.DefaultFactory;
+            // the endpoints were read first, which refused a '@ControllerFactory whose arguments do not match its declaration (RDWebEndpointReader.Read).
+            var named = controller.Parse.GetModuleAnnotations(RDWebAnnotations.Catalogue)
+                .FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory)) is { } annotation
+                ? RDWebAnnotationArguments.TextOf(annotation, "Factory")
+                : null;
+            var name = named is { Length: > 0 } ? named : RDWebServiceReader.DefaultFactory;
             var function = FunctionOf(controller, name, controller.Name);
             factory = new ProgramFactoryCall(function.Name, ArgumentsOf(plan, function, $"{controller.Name}.{function.Name}", []));
         }
@@ -137,7 +217,7 @@ internal sealed class RDWebDispatchPlanner
                 : null,
             ResultCalls = [new ProgramCall("response", RDWebDispatch.RequestsModule, "ResponseOf", [new ProgramResultArgument("value")])],
         };
-        return new RDWebDispatch(invocation, plan.Calls.ToImmutable());
+        return new RDWebDispatch(invocation, plan.Calls.ToImmutable(), AuthorizationOf(endpoint), _claims);
 
         static ProgramCallArgument Request(string parameter) => new(parameter, RDWebDispatch.RequestCall);
     }

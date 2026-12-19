@@ -263,23 +263,41 @@ public sealed class RDWebEndpointReaderTests
     // a standard-module controller with one action: none a dispatch would serve, so only the reader sees what it asks for.
     private static ModuleDocument Orders() => ModuleDocument.Standard("OrdersController").Annotation(RDWebAnnotations.Controller, "api/orders");
 
-    private static RDWebStartupException Refused(ModuleDocument document)
-        => Assert.ThrowsExactly<RDWebStartupException>(
-            () => RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document.Build()])));
+    private static RDWebEndpoint[] Read(ModuleDocument document)
+        => [.. RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document.Build()]))];
 
     [TestMethod]
-    [DataRow(RDWebAnnotations.Authorize, true)]
-    [DataRow(RDWebAnnotations.AllowAnonymous, true)]
-    [DataRow(RDWebAnnotations.Authorize, false)]
-    [DataRow(RDWebAnnotations.AllowAnonymous, false)]
-    public void AModuleThatAsksForAuthentication_OnItselfOrOnAProcedure_IsRefused_NamingIt(string annotation, bool onModule)
+    public void AnEndpointsPolicies_AreItsControllersAuthorize_ThenItsActions_InTheOrderWritten_AndAllowAnonymousIsEithers()
     {
-        var action = (RDWebAnnotations.HttpGet, new[] { "list" });
-        var document = onModule
-            ? Orders().Annotation(annotation).Member("GetOrder", MemberKind.Function, [action])
-            : Orders().Member("GetOrder", MemberKind.Function, [(annotation, []), action]);
+        var document = Orders().Annotation(RDWebAnnotations.Authorize).Annotation(RDWebAnnotations.Authorize, "Staff").Blank()
+            .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.Authorize, ["Admins"]), (RDWebAnnotations.HttpGet, ["list"])])
+            .Member("GetOpen", MemberKind.Function, [(RDWebAnnotations.AllowAnonymous, []), (RDWebAnnotations.HttpGet, ["open"])]);
 
-        StringAssert.Contains(Refused(document).Message, "OrdersController");
+        var endpoints = Read(document);
+
+        CollectionAssert.AreEqual(new[] { string.Empty, "Staff", "Admins" }, endpoints[0].AuthorizePolicies.ToArray());
+        Assert.IsFalse(endpoints[0].AllowsAnonymous);
+        CollectionAssert.AreEqual(new[] { string.Empty, "Staff" }, endpoints[1].AuthorizePolicies.ToArray());
+        Assert.IsTrue(endpoints[1].AllowsAnonymous);
+        Assert.IsTrue(Read(Orders().Annotation(RDWebAnnotations.AllowAnonymous).Blank()
+            .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["list"])])).Single().AllowsAnonymous, "the controller's, for each action");
+    }
+
+    // an argument written as a name is the string of its text ('@HttpGet orders is '@HttpGet("orders")), and an argument past an annotation's last
+    // parameter is a comment, which nothing reads.
+    [TestMethod]
+    public void AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead()
+    {
+        var document = ModuleDocument.Standard("Orders").AnnotationWithName(RDWebAnnotations.Controller, "api").Blank()
+            .AnnotationWithName(RDWebAnnotations.HttpGet, "orders").Member("List", MemberKind.Function, [])
+            .AnnotationWithName(RDWebAnnotations.FromBody, "line")
+            .Member("Add", MemberKind.Function, [(RDWebAnnotations.HttpPost, ["lines", "a comment"])], new ModuleDocument.Parameter("id", "Long"),
+                new ModuleDocument.Parameter("line", "Variant"));
+
+        var endpoints = Read(document);
+
+        Assert.AreEqual("GET /api/orders", $"{endpoints[0].HttpMethod} {endpoints[0].Route}");
+        Assert.AreEqual("POST /api/lines line", $"{endpoints[1].HttpMethod} {endpoints[1].Route} {endpoints[1].BodyParameter}");
     }
 
     [TestMethod]

@@ -51,4 +51,10 @@ public static class RDWebDiagnostics
     /// (<see cref="StatusCodeOutOfRangeAnalyzer"/>).
     /// </summary>
     public static RDCoreDiagnosticCode StatusCodeOutOfRange { get; } = new(Prefix, 7);
+
+    /// <summary>
+    /// <c>RDW00008</c>: a <c>'@KeptMachine</c> whose key is left out, or is not a name or a string literal (<see cref="MalformedKeptMachineKeyAnalyzer"/>).
+    /// The host refuses the program at startup.
+    /// </summary>
+    public static RDCoreDiagnosticCode MalformedKeptMachineKey { get; } = new(Prefix, 8);
 }

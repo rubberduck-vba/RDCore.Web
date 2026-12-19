@@ -49,6 +49,35 @@ internal sealed class ModuleDocument(string file)
         return this;
     }
 
+    // an annotation whose argument is a name, not a string literal: '@Authorize Admins. Written right above a member, it is the member's.
+    public ModuleDocument AnnotationWithName(string name, string argument)
+    {
+        var line = _line++;
+        return Written(line, $"'@{name} {argument}",
+            new AnnotationTriviaNode(Id(), Line(line), name, [new SimpleNameExpressionNode(Id(), Line(line), argument)]));
+    }
+
+    // an annotation whose argument is a number: '@KeptMachine 42. Written right above a member, it is the member's.
+    public ModuleDocument AnnotationWithNumber(string name, int argument)
+    {
+        var line = _line++;
+        return Written(line, $"'@{name} {argument}",
+            new AnnotationTriviaNode(Id(), Line(line), name, [new LiteralExpressionNode(Id(), Line(line), new VBLongValue(argument))]));
+    }
+
+    private ModuleDocument Written(int line, string comment, AnnotationTriviaNode annotation)
+    {
+        _trivia.AddRange([new CommentTriviaNode(Id(), Line(line), comment), annotation]);
+        return this;
+    }
+
+    // a blank line: the annotations above it are the module's, and none of the member's after it.
+    public ModuleDocument Blank()
+    {
+        _line++;
+        return this;
+    }
+
     public ModuleDocument Implements(string name)
     {
         _children.Add(new ImplementsDirectiveNode(Id(), Line(_line), new SimpleNameExpressionNode(Id(), Line(_line), name)));

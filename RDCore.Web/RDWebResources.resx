@@ -88,7 +88,7 @@
     <value>What Program.Run recorded cannot be read: RDWeb.Startup.Recorded did not return the configuration of a WebApplicationBuilder.</value>
   </data>
   <data name="Startup_AuthenticationNotServed" xml:space="preserve">
-    <value>{0} asks for authentication or authorization, which this version of RDCore.Web does not serve. The host serves nothing, so that nothing it protects is served to anyone.</value>
+    <value>{0} has &apos;@Authorize or &apos;@AllowAnonymous, which only the RDCore.Web host serves: mapped without it, its endpoints serve nothing, so that nothing they protect is served to anyone.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration or a filter names a public Function of a standard module.</value>
@@ -138,6 +138,9 @@
   <data name="StatusCodeOutOfRange_Message" xml:space="preserve">
     <value>{0} is not an HTTP status code: Results.Status takes a code from {1} to {2}, and raises error 5 for any other.</value>
   </data>
+  <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
+    <value>&apos;@KeptMachine needs its key, the route parameter whose value keys the controller&apos;s machines, written as a name or a string: &apos;@KeptMachine game.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>
@@ -161,5 +164,50 @@
   </data>
   <data name="OpenApi_MachineAlreadyMade" xml:space="preserve">
     <value>A machine is already kept under the key.</value>
+  </data>
+  <data name="Authentication_KindUnknown" xml:space="preserve">
+    <value>{0} is &apos;{1}&apos;, which is not a kind of authentication scheme: OpenIdConnect, JwtBearer or StripeSignature.</value>
+  </data>
+  <data name="Authentication_KindNotServed" xml:space="preserve">
+    <value>The authentication scheme {0} is of the kind {1}, which this version of RDCore.Web does not serve: only JwtBearer is served. The host serves nothing, so that nothing it protects is served to anyone.</value>
+  </data>
+  <data name="Authentication_AuthorityNotHttps" xml:space="preserve">
+    <value>{0} is &apos;{1}&apos;, which is not an absolute https URL: the issuer&apos;s metadata and keys are read from it.</value>
+  </data>
+  <data name="Authentication_KeyMissing" xml:space="preserve">
+    <value>{0} has no value: the authentication scheme {1} needs it.</value>
+  </data>
+  <data name="Startup_SchemeNotDeclared" xml:space="preserve">
+    <value>Program.Run names the authentication scheme {0}, which the host&apos;s configuration does not declare: add the section {1}:{0}, with its Kind.</value>
+  </data>
+  <data name="Startup_SchemeOfAnotherKind" xml:space="preserve">
+    <value>Program.Run names the authentication scheme {0} as {1}, and the host&apos;s configuration declares it as {2}.</value>
+  </data>
+  <data name="Startup_SchemeNotNamed" xml:space="preserve">
+    <value>The host&apos;s configuration declares the authentication scheme {0}, which Program.Run does not name: name it in Program.Run, or remove its section.</value>
+  </data>
+  <data name="Startup_NoDefaultScheme" xml:space="preserve">
+    <value>{0} needs a user of the default authentication scheme, and the host has none: it has one when its configuration declares exactly one JwtBearer scheme. Otherwise, name the scheme in a policy.</value>
+  </data>
+  <data name="Startup_PolicyNotAdded" xml:space="preserve">
+    <value>{0} has &apos;@Authorize(&quot;{1}&quot;), and Program.Run adds no policy of that name.</value>
+  </data>
+  <data name="Startup_PolicySchemeNotNamed" xml:space="preserve">
+    <value>The policy {0} names the authentication scheme {1}, which Program.Run does not name.</value>
+  </data>
+  <data name="Startup_KeptMachineAuthorized" xml:space="preserve">
+    <value>{0} has &apos;@Authorize, and its controller keeps a machine for each key (&apos;@KeptMachine): anyone who knows a key reaches its machine, so a kept machine is never behind &apos;@Authorize.</value>
+  </data>
+  <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
+    <value>{0} holds &apos;{1}&apos;, which is not an IP address.</value>
+  </data>
+  <data name="Startup_AnnotationArguments" xml:space="preserve">
+    <value>The &apos;@{0} of {1}, on line {2}, does not match its declaration: {3}. The host serves nothing rather than read it otherwise.</value>
+  </data>
+  <data name="Annotation_ArgumentMissing" xml:space="preserve">
+    <value>its {0} is missing</value>
+  </data>
+  <data name="Annotation_ArgumentOfWrongKind" xml:space="preserve">
+    <value>its {0} is not written as its declaration takes it ({1}; a string literal for Text)</value>
   </data>
 </root>

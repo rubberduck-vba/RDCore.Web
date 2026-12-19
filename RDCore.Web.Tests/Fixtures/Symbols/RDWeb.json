@@ -425,8 +425,8 @@
           ]
         },
         {
-          "name": "Cookies",
-          "description": "Keeps a signed-in user in a cookie; its options are the host\u0027s RDWeb:Authentication:\u003Cname\u003E.",
+          "name": "JwtBearer",
+          "description": "Authenticates the requests that carry a bearer token of an OpenID Connect issuer; options from RDWeb:Authentication:\u003Cname\u003E.",
           "parameters": [
             {
               "name": "Name",
@@ -443,7 +443,7 @@
       "members": [
         {
           "name": "AddPolicy",
-          "description": "Adds a policy met by the role and the claim given. Error 5 for no name, no role and no claim, or a value without a claim.",
+          "description": "Adds a policy met by the role and the claim given, by a user the scheme named signs in. Error 5 for no name, or no role, claim or scheme, or a value without a claim.",
           "parameters": [
             {
               "name": "Name",
@@ -466,6 +466,13 @@
             },
             {
               "name": "ClaimValue",
+              "type": "String",
+              "isByVal": true,
+              "isOptional": true,
+              "defaultValue": "\u0022\u0022"
+            },
+            {
+              "name": "Scheme",
               "type": "String",
               "isByVal": true,
               "isOptional": true,

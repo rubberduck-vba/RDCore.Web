@@ -48,11 +48,14 @@ ASP.NET Core adds its own, such as `type`.
 
 |Outcome|Status|`title`|
 |---|---|---|
+|The request has no valid token for the scheme its endpoint requires ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous))|`401 Unauthorized`|`Unauthorized`|
+|The request's user does not meet its endpoint's policy|`403 Forbidden`|`Forbidden`|
 |No machine was idle in time ([§6.1](rdweb.6.0.machines.md#deadlines)), or the machine refused the request|`503 Service Unavailable`|`The machine refused the request.`|
 |The procedure was not found|`500 Internal Server Error`|`There is no procedure Module.Procedure to invoke.`|
 |Any other: the program had a syntax error, halted at an `End` statement on a machine of the pool, was interrupted, or ran code that is not implemented|`500 Internal Server Error`|`The procedure Module.Procedure did not complete (Outcome).`|
 
-The `title` is in English or French by the application's UI culture, and the `detail` is the machine's explanation of the outcome.
+The `title` of a `500` or a `503` is in English or French by the application's UI culture, and the `detail` is the machine's explanation of the
+outcome. A `401` or a `403` has no `detail`: nothing ran.
 
 A `503` has the header `Retry-After: 1`: the client may send the request again a second later.
 

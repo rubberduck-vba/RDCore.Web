@@ -26,7 +26,7 @@ internal sealed class RDWebExtensionApp(
     // every analyzer of RDCore.Web.
     internal static IReadOnlyList<IModuleAnalyzer> ModuleAnalyzers { get; } = [
         new ImplicitBodyBindingAnalyzer(), new SeveralBodyParametersAnalyzer(), new MemberNotRoundTrippedAnalyzer(),
-        new NonObjectFactoryParameterAnalyzer(), new StatusCodeOutOfRangeAnalyzer(),
+        new NonObjectFactoryParameterAnalyzer(), new StatusCodeOutOfRangeAnalyzer(), new MalformedKeptMachineKeyAnalyzer(),
     ];
 
     protected override IReadOnlyList<IModuleAnalyzer> Analyzers => ModuleAnalyzers;

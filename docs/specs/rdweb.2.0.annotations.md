@@ -14,6 +14,10 @@ module of a program.
 The RDWeb extension declares these annotations in its manifest, with a description of each one and of its argument in English and French: the platform
 knows them, and where each one is legal, without starting the extension.
 
+An argument is a string literal or a name, and the two are the same: `'@HttpGet orders` is `'@HttpGet("orders")`. An argument past an annotation's
+last parameter is part of the comment, and nothing reads it. The host refuses to start on an annotation whose required argument is left out, or is
+written as a number or an expression ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
 |`'@Controller`|Module annotation|In the module's declarations section, or above the header of a block (`Module Name`, `Class Name`) in a file of blocks.|The controller's route ([§3.1](rdweb.3.0.routes.md#31-controller-routes)). Optional.|
@@ -218,7 +222,8 @@ further parameter that neither the route nor the body binds.
 Option Explicit
 ```
 
-The argument is a string literal: the name of a parameter of the controller's routes.
+The argument is the name of a parameter of the controller's routes, written as a string literal or as a name: `'@KeptMachine game`. Left out, or written
+as a number or an expression, it is [RDW00008](../diagnostics/rdw00008.md), and the host does not start on a controller that has it.
 
 ### Static Semantics
 
@@ -338,17 +343,20 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 '@AllowAnonymous
 ```
 
-`'@Authorize` takes an optional string literal, the name of a policy that `Program.Run` adds. `'@AllowAnonymous` takes no argument.
+`'@Authorize` takes an optional argument, the name of a policy that `Program.Run` adds: `'@Authorize Admins` is `'@Authorize("Admins")`. `'@AllowAnonymous` takes no argument.
 
 ### Static Semantics
 
-`'@Authorize` lets only a signed-in user reach the controller or the action, and its policy, when it names one, is one the user must meet.
-`'@AllowAnonymous` lets any request reach the controller or the action, even when the controller has `'@Authorize`.
+`'@Authorize` lets only a signed-in user reach the controller or the action: a user of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)),
+or one who meets the policy it names. An action needs each `'@Authorize` of its controller and its own. `'@AllowAnonymous` lets any request reach the
+controller or the action, even when the controller has `'@Authorize`. Mapped without the host, by `MapRDWebEndpoints`, an endpoint with either is
+refused with an `RDWebStartupException`. A controller with `'@KeptMachine` ([§2.5](#25-keptmachine)) never has `'@Authorize`: anyone who knows a key
+reaches its machine.
 
-> [!NOTE]
-> **Not implemented.** RDCore.Web signs no user in. A program with `'@Authorize` or `'@AllowAnonymous`, on a controller or on an action, or whose
-> `Program.Run` adds an authentication scheme or a policy, is a startup error that names the module, however the program is mapped (`MapRDWebEndpoints`
-> included), and the host serves nothing of it ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+### Runtime Semantics
+
+A request with no valid token for the scheme its endpoint requires answers `401 Unauthorized`, and one whose user does not meet a policy answers
+`403 Forbidden`, both with problem details ([§5.3](rdweb.5.0.responses.md#53-other-outcomes)). Nothing runs for either.
 
 ### Implementation
 
@@ -397,3 +405,6 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |A lifetime that is none of the three, a type the class does not implement, or a `'@Service` in a standard module is an error|`RDWebServiceReaderTests.AnUnknownLifetime_IsAServiceException_ThatNamesTheClassAndTheLifetime`, `RDWebServiceReaderTests.AServiceNamedForATypeTheClassDoesNotImplement_IsAServiceException_ThatNamesTheClassAndTheType`, `RDWebServiceReaderTests.AServiceAnnotationInAStandardModule_IsAServiceException_ThatNamesTheModule`|
 |A service of a class with a default instance is made by its factory|`RDWebServiceReaderTests.AServiceIsMadeByItsFactory_OnlyWhenItsClassHasADefaultInstance`|
 |Two classes of one service name are an error; distinct names are kept in order|`RDWebServiceReaderTests.TwoClassesOfOneServiceName_InAnyCase_AreAServiceException_ThatNamesBothClassesAndTheName`, `RDWebServiceReaderTests.ServicesOfDistinctNames_AreKept_InTheOrderTheyAreGiven`|
+|An endpoint's policies are its controller's `'@Authorize`, then its own, in the order written; `'@AllowAnonymous` is either's|`RDWebEndpointReaderTests.AnEndpointsPolicies_AreItsControllersAuthorize_ThenItsActions_InTheOrderWritten_AndAllowAnonymousIsEithers`|
+|An argument written as a name is its text, and one past the last parameter is not read|`RDWebEndpointReaderTests.AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead`|
+|A `'@KeptMachine` key left out or written as a number is `RDW00008`; a string or a name is not|`MalformedKeptMachineKeyTests.AKeyLeftOutOrWrittenAsANumber_IsReportedAsAnError`, `MalformedKeptMachineKeyTests.AKeyWrittenAsAStringOrAName_IsNotReported_NorAnArgumentPastIt`|

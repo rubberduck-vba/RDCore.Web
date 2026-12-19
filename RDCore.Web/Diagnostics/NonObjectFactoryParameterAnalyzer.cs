@@ -67,7 +67,9 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
         var annotations = parse.GetModuleAnnotations(RDWebAnnotations.Catalogue);
         if (annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.Controller)))
         {
-            var factory = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory))?.GetStringArgument();
+            var factory = annotations.FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.ControllerFactory)) is { } annotation
+                ? RDWebAnnotationArguments.TextOf(annotation, "Factory")
+                : null;
             return factory is { Length: > 0 } ? factory : RDWebServiceReader.DefaultFactory;
         }
 

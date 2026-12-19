@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
 using RDCore.Runtime.Hosting;
@@ -10,6 +11,8 @@ using RDCore.Web.Runtime;
 using RDCore.Web.Runtime.Http;
 using RDCore.Web.Services;
 using System.Collections.Immutable;
+using System.Globalization;
+using System.Net;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Host;
@@ -41,6 +44,12 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// default in the Development environment only, and otherwise as it says (<c>--RDWeb:OpenApi true</c>, <c>--RDWeb:OpenApi false</c>).
     /// </summary>
     public const string OpenApiKey = "RDWeb:OpenApi";
+
+    /// <summary>
+    /// The configuration key of the proxies whose <c>X-Forwarded-For</c> and <c>X-Forwarded-Proto</c> headers the host believes, besides loopback: IP
+    /// addresses, comma-separated.
+    /// </summary>
+    public const string KnownProxiesKey = "RDWeb:ForwardedHeaders:KnownProxies";
 
     /// <summary>
     /// The path of the page that shows the OpenAPI document and calls each endpoint from it (Swagger UI), served with the document
@@ -99,22 +108,36 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// <exception cref="RDWebEndpointException">A controller module declares an endpoint that cannot be served.</exception>
     /// <exception cref="RDWebServiceException">A class's <c>'@Service</c> cannot be served, or two classes declare one service name.</exception>
     /// <exception cref="RDWebStartupException">
-    /// <c>Program.Run</c> did not complete, or a factory, a filter or a service cannot be made with the services there are.
+    /// <c>Program.Run</c> did not complete, or a factory, a filter or a service cannot be made with the services there are; an authentication scheme of
+    /// the configuration, or the schemes and policies <c>Program.Run</c> names, cannot be served; or a known proxy is not an IP address.
     /// </exception>
     public static Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options, CancellationToken cancellationToken)
         => CreateAsync(options, ComposedProgramFile.LoadAsync, cancellationToken);
 
     // the loader is the tests' when they give one: a program of their own, which no composition file holds. So are the files of the host's own settings:
     // by default the folder of the host's assembly.
+    // configure is the tests' too: their server, and their issuer's keys.
     internal static async Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options,
         Func<string, ComposedProgramOptions, CancellationToken, Task<IComposedProgram>> load, CancellationToken cancellationToken,
-        IFileProvider? hostFiles = null)
+        IFileProvider? hostFiles = null, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WebApplication.CreateBuilder(options);
         builder.Configuration.Sources.Insert(0, HostSettings(hostFiles ?? new PhysicalFileProvider(AppContext.BaseDirectory)));
+
+        // the schemes are registered before the application is built, from the configuration alone: Program.Run runs once it is built.
+        var schemes = RDWebAuthentication.Read(builder.Configuration);
+        RDWebAuthentication.Register(builder.Services, schemes);
+        var forwarded = ForwardedHeadersOf(builder.Configuration);
+        configure?.Invoke(builder);
         var app = builder.Build();
+
+        // the proxy's scheme and address first, then the files, then the user and the endpoint's policy, before any endpoint runs.
+        app.UseForwardedHeaders(forwarded);
         app.UseDefaultFiles();
         app.UseStaticFiles();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
         if (app.Configuration[CompositionKey] is not { Length: > 0 } composition)
         {
             return new RDWebHostApplication(app, null, null, null, null, []);
@@ -145,12 +168,17 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             if (RDWebDispatchPlanner.Applies(modules, services, endpoints))
             {
                 var configuration = await RDWebStartup.RunAsync(program, modules, ConfigurationOf(app.Configuration), cancellationToken);
-                var planner = RDWebDispatchPlanner.Create(modules, configuration, services);
+                var planner = RDWebDispatchPlanner.Create(modules, configuration, services, schemes);
                 dispatches = new Dictionary<RDWebEndpoint, RDWebDispatch>(ReferenceEqualityComparer.Instance);
                 foreach (var endpoint in endpoints)
                 {
                     dispatches[endpoint] = planner.PlanOf(endpoint);
                 }
+            }
+            else if (schemes.FirstOrDefault() is { } unnamed)
+            {
+                // a program with no Program.Run names no scheme.
+                throw new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_SchemeNotNamed, unnamed.Name));
             }
 
             pool = await RDWebMachinePool.StartAsync(program, app.Configuration.GetSection(PoolSection).Get<RDWebMachinePoolOptions>() ?? new(),
@@ -191,6 +219,21 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         Optional = true,
         ReloadOnChange = true,
     };
+
+    // the forwarded headers of a proxy: its client's address and the scheme it was reached by, believed only from loopback and the known proxies.
+    private static ForwardedHeadersOptions ForwardedHeadersOf(IConfiguration configuration)
+    {
+        var options = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+        var proxies = (configuration[KnownProxiesKey] ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        foreach (var written in proxies)
+        {
+            options.KnownProxies.Add(IPAddress.TryParse(written, out var address) ? address
+                : throw new RDWebStartupException(
+                    string.Format(CultureInfo.CurrentUICulture, RDWebResources.Hosting_KnownProxyInvalid, KnownProxiesKey, written)));
+        }
+
+        return options;
+    }
 
     // the host's configuration as Program.Run's builder is given it: each key that has a value, with its value, as a string.
     private static JsonObject ConfigurationOf(IConfiguration configuration)

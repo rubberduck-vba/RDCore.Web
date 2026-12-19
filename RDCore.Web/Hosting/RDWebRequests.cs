@@ -4,8 +4,10 @@ using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Machines;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -58,7 +60,7 @@ internal static class RDWebRequests
             }
         }
 
-        var invocation = dispatch?.InvocationOf(RequestOf(context), arguments.ToImmutable())
+        var invocation = dispatch?.InvocationOf(RequestOf(context, dispatch.Claims, anonymous: endpoint.KeptMachineKey is not null), arguments.ToImmutable())
             ?? new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, arguments.ToImmutable());
         ProgramInvocationResult result;
         if (endpoint.KeptMachineKey is { } keyName)
@@ -95,8 +97,9 @@ internal static class RDWebRequests
     }
 
     // the request as RDWeb.Requests.ContextOf reads it: its method, its path, its headers by name (several values joined by a comma), and its user, signed
-    // in or not, with its claims and its roles.
-    internal static JsonObject RequestOf(HttpContext context)
+    // in or not, with its roles and the claims RD-VBA reads: each of an identity a scheme signed in whose claims names its type. A kept machine's request is
+    // made by an anonymous user, so that no user's claims stay in what the next request with its key reaches.
+    internal static JsonObject RequestOf(HttpContext context, IReadOnlyDictionary<string, FrozenSet<string>> claimsRead, bool anonymous)
     {
         var headers = new JsonObject();
         foreach (var (name, values) in context.Request.Headers)
@@ -104,9 +107,10 @@ internal static class RDWebRequests
             headers[name] = values.ToString();
         }
 
-        var user = context.User;
+        var user = anonymous ? new ClaimsPrincipal(new ClaimsIdentity()) : context.User;
         var claims = new JsonArray();
-        foreach (var claim in user.Claims)
+        foreach (var claim in user.Identities.SelectMany(identity => identity.AuthenticationType is { } scheme && claimsRead.TryGetValue(scheme, out var read)
+            ? identity.Claims.Where(each => read.Contains(each.Type)) : []))
         {
             claims.Add(new JsonObject { ["type"] = claim.Type, ["value"] = claim.Value });
         }

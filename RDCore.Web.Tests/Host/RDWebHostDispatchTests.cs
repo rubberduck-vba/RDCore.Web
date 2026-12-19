@@ -360,8 +360,9 @@ public sealed class RDWebHostDispatchTests
             "authentication" => Program(_ => Body(null), Recorded(authentication: ["Default"]), EntryPoint(), OrdersController()),
             _ => Program(_ => Body(null), Recorded(), EntryPoint(),
                 ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")
-                    .Annotation(RDWebAnnotations.Authorize).Function("Create")
-                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"))),
+                    .Function("Create")
+                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.Authorize, []), (RDWebAnnotations.HttpGet, ["{id}"])],
+                        new ModuleDocument.Parameter("id", "Long"))),
         };
 
         var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(() => CreateAsync(program));
@@ -370,7 +371,6 @@ public sealed class RDWebHostDispatchTests
         Assert.IsTrue(program.Made.All(machine => machine.Invocations.All(invocation => invocation.Module == RDWebStartup.ProgramModule)),
             "no request ran");
 
-        // the endpoints are read before Program.Run runs, so a controller that asks for authorization is refused before any machine is made.
-        Assert.HasCount(why == "authorize" ? 0 : 1, program.Made, "the pool made no machine");
+        Assert.HasCount(1, program.Made, "the pool made no machine: Program.Run's alone");
     }
 }

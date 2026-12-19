@@ -46,6 +46,11 @@ public sealed class BodyBindingDiagnosticsTests
         return [new CommentTriviaNode(Id(), Lines(line, line), $"'@{name}"), new AnnotationTriviaNode(Id(), Lines(line, line), name, [.. arguments])];
     }
 
+    // a comment line that holds an annotation whose argument is a number, where its declaration takes text: '@Authorize 5.
+    private static SyntaxNode[] Numbered(int line, string name, int argument)
+        => [new CommentTriviaNode(Id(), Lines(line, line), $"'@{name} {argument}"),
+            new AnnotationTriviaNode(Id(), Lines(line, line), name, [new LiteralExpressionNode(Id(), Lines(line, line), new VBLongValue(argument))])];
+
     private static ModuleParseResult Parse(SyntaxNode[] children, params SyntaxNode[][] trivia)
         => new() { SyntaxTree = new ModuleNode(Id(), Lines(0, 30), [.. children]), Trivia = [.. trivia.SelectMany(nodes => nodes)], LineEnding = "\r\n" };
 
@@ -53,6 +58,21 @@ public sealed class BodyBindingDiagnosticsTests
         => [.. analyzer.Analyze(new ModuleAnalysisContext(File, parse, null))];
 
     private static string Text(SourceRange range) => $"{range.Start.Line}:{range.Start.Character}-{range.End.Line}:{range.End.Character}";
+
+    // the host refuses such an annotation at startup; the editor still says what it says of the action's body.
+    [TestMethod]
+    public void AnActionWhoseAuthorizeArgumentDoesNotMatchItsDeclaration_IsStillReported()
+    {
+        // 0 '@Controller; 1 '@Authorize 5 (a number); 2 '@HttpPost; 3-5 Function Place(order, note).
+        var parse = Parse([Action("Place", 3, 5, "order", "note")],
+            Annotated(0, RDWebAnnotations.Controller), Numbered(1, RDWebAnnotations.Authorize, 5), Annotated(2, RDWebAnnotations.HttpPost));
+
+        var implicitBody = Findings(new ImplicitBodyBindingAnalyzer(), parse).Single();
+        var severalBodies = Findings(new SeveralBodyParametersAnalyzer(), parse).Single();
+
+        Assert.AreEqual($"{RDWebDiagnostics.ImplicitBodyBinding} 3:20-3:25", $"{implicitBody.Code} {Text(implicitBody.Range)}", "at order");
+        Assert.AreEqual($"{RDWebDiagnostics.SeveralBodyParameters} 3:30-3:34", $"{severalBodies.Code} {Text(severalBodies.Range)}", "at note");
+    }
 
     [TestMethod]
     public void TheActionsOfTheFilesOwnModule_AreOfTheModuleItsVBNameNames_NotOfItsFile()

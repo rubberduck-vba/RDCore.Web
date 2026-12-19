@@ -88,7 +88,7 @@
     <value>Ce que Program.Run a enregistré ne peut être lu : RDWeb.Startup.Recorded n&apos;a pas retourné la configuration d&apos;un WebApplicationBuilder.</value>
   </data>
   <data name="Startup_AuthenticationNotServed" xml:space="preserve">
-    <value>{0} demande l&apos;authentification ou l&apos;autorisation, que cette version de RDCore.Web ne sert pas. L&apos;hôte ne sert rien, pour que rien de ce qu&apos;il protège ne soit servi à quiconque.</value>
+    <value>{0} porte &apos;@Authorize ou &apos;@AllowAnonymous, que seul l&apos;hôte de RDCore.Web sert : mappés sans lui, ses points de terminaison ne servent rien, pour que rien de ce qu&apos;ils protègent ne soit servi à quiconque.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement ou un filtre nomme une Function publique d&apos;un module standard.</value>
@@ -138,6 +138,9 @@
   <data name="StatusCodeOutOfRange_Message" xml:space="preserve">
     <value>{0} n&apos;est pas un code d&apos;état HTTP : Results.Status prend un code de {1} à {2}, et lève l&apos;erreur 5 pour tout autre.</value>
   </data>
+  <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
+    <value>&apos;@KeptMachine demande sa clé, le paramètre de route dont la valeur sert de clé aux machines du contrôleur, écrite comme un nom ou une chaîne : &apos;@KeptMachine game.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
   </data>
@@ -161,5 +164,50 @@
   </data>
   <data name="OpenApi_MachineAlreadyMade" xml:space="preserve">
     <value>Une machine est déjà gardée sous cette clé.</value>
+  </data>
+  <data name="Authentication_KindUnknown" xml:space="preserve">
+    <value>{0} vaut &apos;{1}&apos;, qui n&apos;est pas un genre de schéma d&apos;authentification : OpenIdConnect, JwtBearer ou StripeSignature.</value>
+  </data>
+  <data name="Authentication_KindNotServed" xml:space="preserve">
+    <value>Le schéma d&apos;authentification {0} est du genre {1}, que cette version de RDCore.Web ne sert pas : seul JwtBearer est servi. L&apos;hôte ne sert rien, pour que rien de ce qu&apos;il protège ne soit servi à quiconque.</value>
+  </data>
+  <data name="Authentication_AuthorityNotHttps" xml:space="preserve">
+    <value>{0} vaut &apos;{1}&apos;, qui n&apos;est pas une URL https absolue : les métadonnées et les clés de l&apos;émetteur y sont lues.</value>
+  </data>
+  <data name="Authentication_KeyMissing" xml:space="preserve">
+    <value>{0} n&apos;a pas de valeur : le schéma d&apos;authentification {1} en a besoin.</value>
+  </data>
+  <data name="Startup_SchemeNotDeclared" xml:space="preserve">
+    <value>Program.Run nomme le schéma d&apos;authentification {0}, que la configuration de l&apos;hôte ne déclare pas : ajoutez la section {1}:{0}, avec son Kind.</value>
+  </data>
+  <data name="Startup_SchemeOfAnotherKind" xml:space="preserve">
+    <value>Program.Run nomme le schéma d&apos;authentification {0} comme {1}, et la configuration de l&apos;hôte le déclare comme {2}.</value>
+  </data>
+  <data name="Startup_SchemeNotNamed" xml:space="preserve">
+    <value>La configuration de l&apos;hôte déclare le schéma d&apos;authentification {0}, que Program.Run ne nomme pas : nommez-le dans Program.Run, ou retirez sa section.</value>
+  </data>
+  <data name="Startup_NoDefaultScheme" xml:space="preserve">
+    <value>{0} demande un utilisateur du schéma d&apos;authentification par défaut, et l&apos;hôte n&apos;en a pas : il en a un quand sa configuration déclare exactement un schéma JwtBearer. Sinon, nommez le schéma dans une stratégie.</value>
+  </data>
+  <data name="Startup_PolicyNotAdded" xml:space="preserve">
+    <value>{0} porte &apos;@Authorize(&quot;{1}&quot;), et Program.Run n&apos;ajoute aucune stratégie de ce nom.</value>
+  </data>
+  <data name="Startup_PolicySchemeNotNamed" xml:space="preserve">
+    <value>La stratégie {0} nomme le schéma d&apos;authentification {1}, que Program.Run ne nomme pas.</value>
+  </data>
+  <data name="Startup_KeptMachineAuthorized" xml:space="preserve">
+    <value>{0} porte &apos;@Authorize, et son contrôleur garde une machine pour chaque clé (&apos;@KeptMachine) : quiconque connaît une clé atteint sa machine, alors une machine gardée n&apos;est jamais derrière &apos;@Authorize.</value>
+  </data>
+  <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
+    <value>{0} contient &apos;{1}&apos;, qui n&apos;est pas une adresse IP.</value>
+  </data>
+  <data name="Startup_AnnotationArguments" xml:space="preserve">
+    <value>Le &apos;@{0} de {1}, à la ligne {2}, ne correspond pas à sa déclaration : {3}. L&apos;hôte ne sert rien plutôt que de le lire autrement.</value>
+  </data>
+  <data name="Annotation_ArgumentMissing" xml:space="preserve">
+    <value>son {0} manque</value>
+  </data>
+  <data name="Annotation_ArgumentOfWrongKind" xml:space="preserve">
+    <value>son {0} n&apos;est pas écrit comme sa déclaration le prend ({1}; un littéral de chaîne pour Text)</value>
   </data>
 </root>
