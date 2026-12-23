@@ -41,6 +41,9 @@ warning, for any other argument. A late-bound call is not reported, and nothing 
 Each `Execute` takes a connection from the database's pool, so a command cannot count on what an earlier one set on its own: a `SET`, an open `BEGIN`
 or a temporary table.
 
+What a command leaves on its connection is undone before that connection's next command. Until then, or until the pool closes the idle connection, an
+advisory lock stays held against every other connection. Take one with `pg_advisory_xact_lock`, which the end of the command releases.
+
 The text is sent with no `BEGIN`, and as it is, except that each name of a parameter becomes its number. PostgreSQL's own rule decides what one command of
 several statements keeps. A text of several statements uses no parameter, and may return one result set at most: a second one is `dataCommandFailed`.
 The error of a later statement is the command's error.
@@ -138,7 +141,7 @@ End Function
 |`Boolean`|`boolean`|A number column refuses it.|
 |`String`|Text with no type|The server reads it as it reads a quoted literal: a number, a `uuid`, a date, `json`. An empty string is not `NULL`: write `NULLIF(@Notes, '')`.|
 |`Date`|`timestamp with time zone`, its digits as UTC|A `timestamp`, a `date` or a `time` column takes the same digits. Compared with a `time`, it needs a cast: `@At::time`.|
-|`Byte()`|`bytea`|Any other type refuses it.|
+|`Byte()`|`bytea`|A text column stores its hexadecimal form, `\x01ff`. Any other type refuses it.|
 |`Null`, `Empty`, `Nothing`|`NULL`|`= NULL` is true of no row: write `IS NOT DISTINCT FROM @Name`.|
 
 - `@Name IS NULL` alone gives the server no type for the name: write `@Name::text IS NULL`. A name used as two types needs a cast as well.
@@ -189,7 +192,7 @@ A column's value is read by its type.
 |`smallint`, `integer`, `bigint`|`Integer`, `Long`, `LongLong`|
 |`real`, `double precision`|`Single`, `Double`|
 |`numeric`, `money`|`Decimal`. A `numeric` of `NaN`, or of more than 28 digits, is error 6.|
-|`text`, `character varying`, `character`, `uuid`, `name`, `xml`, `citext`|`String`|
+|`text`, `character varying`, `character`, `uuid`, `name`, `xml`, `citext`, an enumerated type|`String`|
 |`bytea`|`Byte()`|
 |`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999.|
 |`time`|`Date` on day 0.|
@@ -343,3 +346,24 @@ interrupt occurred*, and asks for a break, so that no error handler runs and the
 |A wrong key stops the host, without the connection string|`RDWebHostApplicationTests.ADatabaseWithAWrongKey_FailsTheHostsStart_NamingIt_WithoutTheConnectionString`|
 |A server that is down does not stop the host|`RDWebHostApplicationTests.ADatabaseWhoseServerIsNotThere_DoesNotKeepTheHostFromStarting`|
 |An environment host's factory has the databases, and a wrong key does not stop it|`RDWebLibraryFactoryTests`|
+
+These tests run on a PostgreSQL server, which the environment variable `RDWEB_TEST_POSTGRESQL` names by its connection string:
+
+|Rule|Test|
+|---|---|
+|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
+|Each value is sent as its type|`RDWebDatabaseIntegrationTests.EachValue_IsSentAsItsType_AndComesBackEqual`, `RDWebDatabaseEndToEndTests.EachValueOfRDVBA_IsSentAsItsType_AndReadBack`|
+|A value in a place of another type, and `NULL`|`RDWebDatabaseIntegrationTests.AValue_InAPlaceOfAnotherType_IsConvertedOrRefusedByTheServer`, `RDWebDatabaseIntegrationTests.Null_IsStoredByAColumnOfAnyType_AndIsEqualToNoRow`|
+|A `Date` keeps its digits, whatever the machine's time zone|`RDWebDatabaseEndToEndTests.ADate_IsStoredWithItsOwnDigits_FromAMachineThatIsNotInUtc`|
+|A name with no value is not sent, and a text is never read as SQL|`RDWebDatabaseIntegrationTests.ANameWithNoValue_IsNotSent_AndATextIsStoredAsItIs_WhateverSqlItHas`|
+|The names are found where the server finds them|`RDWebDatabaseIntegrationTests.TheNames_AreFoundWhereTheServerFindsThem_WhateverItsSettingForStrings`|
+|Several statements, and the rows a command changed|`RDWebDatabaseIntegrationTests.SeveralStatements_MayReturnOneResultSet_AndUseNoParameter`, `RDWebDatabaseIntegrationTests.Affected_IsTheNumberOfRowsTheCommandChanged`|
+|Each failure is its `DataError`, and its verbose text has no value|`RDWebDatabaseIntegrationTests.AnErrorTheServerRaisesForAValue_IsItsDataError_AndItsVerboseTextHasNoValue`, `RDWebDatabaseIntegrationTests.AMistakeInTheSql_IsToldInTheServersWords_WithTheParametersByTheirNames`|
+|A timeout, a lock, and a server that is not there|`RDWebDatabaseIntegrationTests.ACommandPastItsTimeLimit_AndALockThatIsHeld_AreTimeouts`, `RDWebDatabaseIntegrationTests.AServerThatCannotBeReached_OrLeaves_IsUnavailable_AndIsNamedByNoText`|
+|`MaxRows`, and the settings the library makes|`RDWebDatabaseIntegrationTests.MoreRowsThanMaxRows_IsAnError_AndTheRestIsNotRead`, `RDWebDatabaseIntegrationTests.TheLibrarysSettings_WinOverTheConnectionStrings_ItsOptionsIncluded`|
+|What a command leaves on its connection|`RDWebDatabaseIntegrationTests.WhatACommandLeavesInItsSession_IsGoneForTheNext_AndALockIsHeldUntilThen`|
+|The examples of this page|`RDWebDatabaseEndToEndTests.TheExamplesOfThePage_Run`, `RDWebDatabaseEndToEndTests.ANote_IsTheSignedInUsers_WhateverItsBodySays_AndAUserWithNoIdHasNone`|
+|A call that is not sent changes nothing, and arguments can be named|`RDWebDatabaseEndToEndTests.ACallThatIsNotSent_IsItsError_AndNoRowChanges`|
+|The policy decides each way to call `Execute`|`RDWebDatabaseEndToEndTests.ThePolicysNetworkRule_DecidesEachWayToCallExecute`|
+|The run's end ends the command on the server|`RDWebDatabaseIntegrationTests.TheRunsCancellation_EndsTheCommandOnTheServer`, `RDWebDatabaseEndToEndTests.TheRunsEnd_EndsItsCommandOnTheServer_AsABreak_AndTheMachineServesTheNextRequest`|
+|A visitor gets the error's number, and neither the value nor the server|`RDWebDatabaseEndToEndTests.AnErrorTheProgramDoesNotHandle_TellsAVisitorItsNumber_AndNeitherTheValueNorTheServer`|
