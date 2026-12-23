@@ -67,6 +67,10 @@ error 13 for an array or a UDT, and error 94 (Invalid use of Null) for any other
 
 A nested JSON array is not read as a multi-dimensional array: its rows may differ in length, and `Array(Array(...))` is how VBA nests lists.
 
+A key given twice in one object has the value it is given last. A string or a key that is not valid Unicode text is error 5 (Invalid procedure call or
+argument) from [`JsonValue.Deserialize`](#85-the-rdjson-library) and error 13 in any other conversion from JSON; a
+[request body](rdweb.4.0.binding.md#43-request-body) with either is answered `400` instead, before the procedure runs.
+
 ---
 ## 8.3 Arguments
 
