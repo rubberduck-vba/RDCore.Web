@@ -128,7 +128,8 @@ read them, for example `dotnet-counters monitor --process-id <id> --counters RDC
 counts the kept machines that are abandoned. `rdcore.web.pool.failed` does not count a making whose request was aborted or passed its deadline before the
 making failed, or a kept machine that cannot be made: its request gets the error.
 
-When the machine that replaces one the pool let go cannot be made, the pool also logs an error, with the exception.
+When the pool cannot make a machine and no request gets that failure as its error, the pool also logs an error, with the exception: the failed machine was
+replacing one the pool let go, or its request waits for another machine.
 
 ---
 ## Implementation
@@ -180,7 +181,7 @@ When the machine that replaces one the pool let go cannot be made, the pool also
 |Disposing the registry disposes its machines, an abandoned one once it ends|`RDWebKeptMachinesTests.DisposingTheRegistry_DisposesAFreeMachineNow_AndABusyOneOnceItsRequestEnds`, `RDWebKeptMachinesTests.AMachineAbandonedOnceTheRegistryIsDisposed_IsDisposedOnlyOnceItEnds`, `RDWebKeptMachinesTests.DisposingTheRegistry_WaitsForAMachineItIsDisposing`|
 |A machine ends by a reset with a deadline, then it is disposed; one that ignores its token is abandoned|`RDWebMachinePoolTests.AMachineThePoolRecycles_IsEndedByAResetWithADeadline_AndDisposedOnceItIsCut`, `RDWebMachinePoolTests.DisposingThePool_EndsAnIdleMachineByAResetWithADeadline`, `RDWebMachinePoolTests.DisposingThePool_EndsItsIdleMachinesTogether_InOneDeadline`, `RDWebMachinePoolTests.AMachineWhoseEndingIgnoresItsToken_IsAbandonedAtTheDeadlines_AndDisposedOnceItEnds`, `RDWebMachinePoolTests.DisposingThePool_DisposesAMachineWhoseResetFailsOrAnswersFalse`, `RDWebKeptMachinesTests.AMachineIdlePastItsIdleTimeout_IsEndedByAResetWithADeadline_AndDisposedOnceItIsCut`, `RDWebKeptMachinesTests.AMachineWhoseRequestEndsIt_IsEndedByAResetWithADeadline`, `RDWebKeptMachinesTests.DisposingTheRegistry_EndsEachFreeMachineByAResetWithADeadline_AllTogether`, `RDWebKeptMachinesTests.AMachineWhoseResetFailsOrAnswersFalseAsItEnds_IsDisposed`|
 |The host's metrics read the pool's and the registry's machines, and each counter its own number|`RDWebMetricsTests.TheHost_ReportsItsPoolsMachinesAndItsKeptMachines_OnAMeterOfItsOwn`, `RDWebMetricsTests.EachCounter_ReadsItsOwnNumber_AlsoOnceThePoolAndTheKeptMachinesAreDisposed`|
-|A machine that cannot be made is counted once, and a canceled making is not|`RDWebMetricsTests.AReplacementThatCannotBeMade_IsCountedOnce_AndLoggedOnce`, `RDWebMetricsTests.AMachineARequestCannotMake_IsCountedOnce`, `RDWebMetricsTests.AMakingCancelledWithItsRequest_IsNotCounted`|
-|The host logs a replacement that cannot be made|`RDWebMetricsTests.TheHost_LogsAndCountsAMachineItCouldNotMake_ThatNoRequestWaitedFor`|
+|A machine that cannot be made is counted once, and a canceled making is not|`RDWebMetricsTests.AReplacementThatCannotBeMade_IsCountedOnce_AndLoggedOnce`, `RDWebMetricsTests.AMachineARequestCannotMake_IsCountedOnce_AndLoggedOnlyWhenTheRequestDoesNotGetIt`, `RDWebMetricsTests.AMakingCancelledWithItsRequest_IsNotCounted`|
+|The host logs a machine that cannot be made and that no request waits for|`RDWebMetricsTests.TheHost_LogsAndCountsAMachineItCouldNotMake_ThatNoRequestWaitedFor`|
 |A registry with a limit that is out of range is not made|`RDWebKeptMachinesTests.ARegistryWithALimitThatIsOutOfRange_IsRefused`|
 |Endpoints that keep machines need a registry|`RDWebKeptMachinesHostingTests.EndpointsThatKeepMachines_MappedWithNoKeptMachines_AreAnArgumentException`|

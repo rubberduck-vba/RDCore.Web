@@ -191,7 +191,7 @@ public sealed class RDWebMetricsTests
     [Timeout(600_000, CooperativeCancellation = true)]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task AMachineARequestCannotMake_IsCountedOnce(bool anotherMachineRuns)
+    public async Task AMachineARequestCannotMake_IsCountedOnce_AndLoggedOnlyWhenTheRequestDoesNotGetIt(bool anotherMachineRuns)
     {
         var held = new HeldMachine();
         var makings = 0;
@@ -211,15 +211,17 @@ public sealed class RDWebMetricsTests
             var second = pool.InvokeAsync(Invocation, Token);
             await handled.Task.WaitAsync(Token);
             held.Release.SetResult();
-            await Task.WhenAll(first, second).WaitAsync(Token);
+            await first.WaitAsync(Token);
+            Assert.AreEqual(ExecutionOutcome.Completed, (await second.WaitAsync(Token)).Outcome, "the request is served");
+            Assert.AreEqual("no session", logger.Errors.Single().Exception?.Message);
         }
         else
         {
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => pool.InvokeAsync(Invocation, Token));
+            Assert.IsEmpty(logger.Errors, "the request has the error");
         }
 
         Assert.AreEqual(1, pool.Failed);
-        Assert.IsEmpty(logger.Errors, "the pool logs a replacement only");
     }
 
     // the making ends because its request does: aborted, or past its deadline.

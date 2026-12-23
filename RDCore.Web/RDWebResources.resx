@@ -33,8 +33,8 @@
   <data name="Pool_MachineDidNotStop" xml:space="preserve">
     <value>The request ran past its deadline, and its machine did not stop.</value>
   </data>
-  <data name="Pool_ReplacementNotMade" xml:space="preserve">
-    <value>A machine could not be made to replace one that went from the pool.</value>
+  <data name="Pool_MachineNotMade" xml:space="preserve">
+    <value>The pool could not make a machine.</value>
   </data>
   <data name="Endpoint_BodyIsNoParameter" xml:space="preserve">
     <value>The body parameter '{0}' that '@FromBody names for {1}.{2} is not a parameter of the procedure.</value>

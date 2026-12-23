@@ -32,7 +32,7 @@ internal static class RDWebResources
     public static string Problem_MachinesFull => Get(nameof(Problem_MachinesFull));
     public static string Pool_NoMachineInTime => Get(nameof(Pool_NoMachineInTime));
     public static string Pool_MachineDidNotStop => Get(nameof(Pool_MachineDidNotStop));
-    public static string Pool_ReplacementNotMade => Get(nameof(Pool_ReplacementNotMade));
+    public static string Pool_MachineNotMade => Get(nameof(Pool_MachineNotMade));
     public static string Endpoint_BodyIsNoParameter => Get(nameof(Endpoint_BodyIsNoParameter));
     public static string Endpoint_BodyIsRouteParameter => Get(nameof(Endpoint_BodyIsRouteParameter));
     public static string Request_BodyIsNotJson => Get(nameof(Request_BodyIsNotJson));

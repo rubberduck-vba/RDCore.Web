@@ -93,7 +93,8 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// <param name="options">The pool's size and limits.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <param name="timeProvider">The clock of the pool's deadlines; <see cref="TimeProvider.System"/> by default.</param>
-    /// <param name="logger">Where the pool logs, as an error, a machine it could not make to replace one that went; nothing is logged without it.</param>
+    /// <param name="logger">Where the pool logs, as an error, a machine it could not make when no request gets that failure as its error; nothing is logged
+    /// without it.</param>
     /// <returns>The pool, started.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="RDWebMachinePoolOptions.MaxMachines"/> is less than 1, <see cref="RDWebMachinePoolOptions.MinMachines"/> is negative or more than the
@@ -272,7 +273,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             {
                 return await MakeAsync(cancellationToken).ConfigureAwait(false);
             }
-            catch
+            catch (Exception exception)
             {
                 bool fails;
                 lock (_gate)
@@ -290,6 +291,12 @@ public sealed class RDWebMachinePool : IAsyncDisposable
                         waiting = _idle.Reader.ReadAsync(cancellationToken);
                         waits = true;
                     }
+                }
+
+                // a request that waits again does not get the failure: the log is where it shows.
+                if (!fails)
+                {
+                    _logger?.LogError(exception, RDWebResources.Pool_MachineNotMade);
                 }
 
                 FailedMakingHandled?.Invoke();
@@ -408,7 +415,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
                 LeavePlace();
             }
 
-            _logger?.LogError(exception, RDWebResources.Pool_ReplacementNotMade);
+            _logger?.LogError(exception, RDWebResources.Pool_MachineNotMade);
             FailedMakingHandled?.Invoke();
             return;
         }
