@@ -1,0 +1,53 @@
+{
+  "Version": "0.1.0",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebData",
+    "Modules": [
+      {
+        "RelativeUri": "CallsController.cls"
+      },
+      {
+        "RelativeUri": "Examples.bas"
+      },
+      {
+        "RelativeUri": "ExamplesController.cls"
+      },
+      {
+        "RelativeUri": "Failing.cls"
+      },
+      {
+        "RelativeUri": "Note.cls"
+      },
+      {
+        "RelativeUri": "NotesController.cls"
+      },
+      {
+        "RelativeUri": "Program.bas"
+      },
+      {
+        "RelativeUri": "Reading.cls"
+      },
+      {
+        "RelativeUri": "Release.cls"
+      },
+      {
+        "RelativeUri": "ReleasesController.cls"
+      },
+      {
+        "RelativeUri": "ValuesController.cls"
+      }
+    ],
+    "References": [
+      {
+        "Name": "RDWeb"
+      },
+      {
+        "Name": "RDJson"
+      }
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {}
+  }
+}
