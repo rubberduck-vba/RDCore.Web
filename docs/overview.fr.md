@@ -112,7 +112,7 @@ La référence, en anglais, décrit les requêtes, les réponses, les authentifi
 |Une valeur de la chaîne de requête lie le paramètre de son nom|`RDWebEndpointsHostingTests.AQueryStringValue_BindsTheParameterOfItsName_AndAParameterNothingBinds_GetsNoArgument`|
 |Le corps d'un `POST` lie le paramètre que nomme `'@FromBody`, sinon le premier paramètre que la route ne lie pas|`RDWebEndpointTests.ThePostBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure`, `RDWebEndpointTests.ThePostBody_BindsTheFirstParameterTheRouteDoesNotBind`, `RDWebEndpointsHostingTests.APostedJsonBody_BindsTheBodyParameter_AsTheJsonItHolds`|
 |La valeur est le corps JSON; aucune valeur donne `204`|`RDWebEndpointsHostingTests.TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse`, `RDWebEndpointsHostingTests.AProcedureThatReturnsNoValue_AnswersNoContent`|
-|Une erreur d'exécution donne `500` avec son numéro et son code|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
+|Dans l'environnement Development, une erreur d'exécution donne `500` avec son numéro et son code|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
 |Une machine n'exécute qu'une requête à la fois|`RDWebMachinePoolTests.APoolOfOneMachine_RunsASecondRequestOnlyOnceTheFirstHasReturned`|
 
 ---

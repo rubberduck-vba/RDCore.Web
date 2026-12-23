@@ -30,8 +30,9 @@ A `Sub` that completes answers `204 No Content`, with no body.
 
 ### Runtime Semantics
 
-A run-time error that the procedure does not handle answers `500 Internal Server Error` with a problem details body. RDCore.Web sets these members, and
-ASP.NET Core adds its own, such as `type`.
+A run-time error that the procedure does not handle answers `500 Internal Server Error` with a problem details body. What the body says depends on the
+application's [environment](https://learn.microsoft.com/aspnet/core/fundamentals/environments). In the Development environment, RDCore.Web sets these
+members, and ASP.NET Core adds its own, such as `type`.
 
 |Member|Value|
 |---|---|
@@ -41,10 +42,35 @@ ASP.NET Core adds its own, such as `type`.
 |`errorNumber`|The error's number, as `Err.Number` gives it.|
 |`errorCode`|The error's diagnostic code, such as `VBR00011`: `VBR` for one the runtime raised, `VBA` for one the program raised ([**RD-VBAL §2.6.3** Runtime Errors](https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.2.6.3.runtime-errors.html)).|
 
+In any other environment, an error's description stays on the server, since it can hold data: the body has only the `type`, `title` and `status` that
+ASP.NET Core gives a `500`. It has no `detail`, `errorNumber`, `errorCode`, module or procedure name, so a client of a live site must not count on
+`errorNumber`. To read an error's description, make the request again with the application in the Development environment.
+
+### The log
+
+Each `500` that RDCore.Web answers of its own, for a run-time error or another outcome ([§5.3](#53-other-outcomes)), is logged in every environment as
+one line of level `Error` in the category `RDCore.Web.Requests`:
+
+```
+OrdersController.Ratio answered 500: RuntimeError, error 11.
+```
+
+|Value|Content|
+|---|---|
+|`Module`, `Procedure`|The endpoint's module and procedure, whichever procedure raised the error.|
+|`Outcome`|How the run ended.|
+|`Number`|The run-time error's number, or `0` for another outcome.|
+
+The line has no description, path or argument. A run that a visitor interrupted by leaving is not logged, and neither is a `503` or a status the
+program chose ([§5.4](#54-results)).
+
 ---
 ## 5.3 Other Outcomes
 
 ### Runtime Semantics
+
+The `title` and `detail` of a `500` below are those of the Development environment. In any other environment, a `500` is the plain one of
+[§5.2](#52-run-time-errors).
 
 |Outcome|Status|`title`|
 |---|---|---|
@@ -110,7 +136,10 @@ End Function
 |A value is the JSON body of a `200`|`RDWebEndpointsHostingTests.TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse`|
 |A value of `null` is the body `null`|`RDWebEndpointsHostingTests.AProcedureThatReturnsNull_AnswersJsonNull`|
 |No value answers `204`|`RDWebEndpointsHostingTests.AProcedureThatReturnsNoValue_AnswersNoContent`|
-|A run-time error answers `500` with its number, code and description|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
+|In Development, a run-time error answers `500` with its number, code and description|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
+|In any other environment, a `500` has no detail, number, code or name|`RDWebFailureResponseTests.OutsideDevelopment_ARunTimeError_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_ARunThatDoesNotComplete_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatCannotBeRead_AnswersAPlainInternalServerError_AndIsLogged`|
+|A `500` of RDCore.Web's own is logged once, with its number and place only|`RDWebFailureResponseTests.ARunTimeError_IsLoggedOnce_WithItsNumberAndPlace_AndNothingElseOfIt`|
+|A `503`, a status the program chose and a run a visitor interrupted are not logged|`RDWebFailureResponseTests.OutsideDevelopment_ARefusedRequest_SaysWhy_AndIsNotLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AStatusTheProgramChose_AnswersWithItsDetail_AndIsNotLogged`, `RDWebFailureResponseTests.ARunOfAVisitorWhoLeft_IsLogged_UnlessTheirLeavingInterruptedIt`|
 |A refused request answers `503`, with when to retry|`RDWebEndpointsHostingTests.ARefusedRequest_AnswersServiceUnavailable_WithWhenToRetry`|
 |A procedure not found, halted, or not implemented answers `500` with problem details|`RDWebEndpointsHostingTests.AProcedureThatDoesNotComplete_AnswersInternalServerError`|
 |A `4xx` or `5xx` status an action returns is its status, with its message as the problem details' `detail`|`RDWebHostedControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`|

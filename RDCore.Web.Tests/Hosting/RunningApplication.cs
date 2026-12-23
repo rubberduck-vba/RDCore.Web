@@ -8,7 +8,8 @@ using Microsoft.Extensions.Logging;
 
 namespace RDCore.Web.Tests.Hosting;
 
-// an application served by Kestrel on a free port of the loopback address, and a client of it.
+// an application served by Kestrel on a free port of the loopback address, and a client of it. One it builds is in the Development environment, where a 500
+// says what happened.
 internal sealed class RunningApplication : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -23,7 +24,7 @@ internal sealed class RunningApplication : IAsyncDisposable
 
     public static async Task<RunningApplication> StartAsync(Action<WebApplication> map, CancellationToken token)
     {
-        var builder = WebApplication.CreateSlimBuilder();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         return await StartAsync(builder.Build(), map, token);

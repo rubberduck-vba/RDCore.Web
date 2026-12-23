@@ -30,7 +30,7 @@ public sealed class RDWebHostedControllerTests
             {
                 Args = ["--RDWeb:Composition", Composition, "--RDWeb:OpenApi", "true"],
                 ContentRootPath = AppContext.BaseDirectory,
-                EnvironmentName = "Production",
+                EnvironmentName = "Development",
             },
             context.CancellationToken);
         s_host.Application.Urls.Add("http://127.0.0.1:0");

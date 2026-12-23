@@ -24,9 +24,13 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// <item>A route parameter binds to the procedure's parameter of that name, as a string; a query string value binds to a parameter the route does not
     /// bind, by its name. The request's JSON body binds to <see cref="RDWebEndpoint.BodyParameter"/>.</item>
     /// <item>A value the procedure returns is the response's JSON body (<c>200</c>); a procedure that returns none answers <c>204</c>.</item>
-    /// <item>A run-time error the procedure does not handle answers <c>500</c> with a problem details body (RFC 9457) whose <c>errorNumber</c> is the
-    /// error's number and whose <c>errorCode</c> is its diagnostic code. A request the pool refuses, because no machine was idle in time or the machine
-    /// refused it, answers <c>503</c> with a <c>Retry-After</c> of one second; any other outcome answers <c>500</c>.</item>
+    /// <item>A run-time error the procedure does not handle answers <c>500</c> with a problem details body (RFC 9457). A request the pool refuses, because no
+    /// machine was idle in time or the machine refused it, answers <c>503</c> with a <c>Retry-After</c> of one second; any other outcome answers
+    /// <c>500</c>.</item>
+    /// <item>In the Development environment, the body of a <c>500</c> says what happened: for a run-time error, its description, its <c>errorNumber</c> and
+    /// its diagnostic code, <c>errorCode</c>. In any other environment, it has only the <c>type</c>, <c>title</c> and <c>status</c> ASP.NET Core gives a
+    /// <c>500</c>. Each such answer is logged as an error in the category <c>RDCore.Web.Requests</c>, with the outcome, the error's number, the module and
+    /// the procedure, and without the error's description; a run that a visitor who left interrupted is not logged.</item>
     /// <item>A body that is not valid JSON answers <c>400</c>, and one that is not of the JSON media type answers <c>415</c>, before the procedure
     /// runs.</item>
     /// </list>
