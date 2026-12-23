@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
@@ -160,15 +161,22 @@ public sealed class RDWebHostApplicationTests
                 ? new ProgramJsonSchemas((_, _) => null, _ => null, prefix)
                 : throw (canceled ? new OperationCanceledException() : new InvalidOperationException()),
         };
-        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", "true");
-        await using var app = await StartAsync(host);
-        var path = RDWebOpenApi.DocumentPath.TrimStart('/');
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions
+            {
+                Args = ["--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", "true"], ContentRootPath = AppContext.BaseDirectory,
+                EnvironmentName = "Production",
+            },
+            Returns(program), TestContext.CancellationToken, new InMemoryFileProvider(), builder => builder.WebHost.UseTestServer());
+        await host.Application.StartAsync(TestContext.CancellationToken);
+        using var client = host.Application.GetTestClient();
 
-        using var first = await app.Client.GetAsync(path, TestContext.CancellationToken);
-        using var second = await app.Client.GetAsync(path, TestContext.CancellationToken);
-        using var third = await app.Client.GetAsync(path, TestContext.CancellationToken);
+        // the test server gives its client the failure that a visitor sees as a 500.
+        await Assert.ThrowsAsync<Exception>(() => client.GetAsync(RDWebOpenApi.DocumentPath, TestContext.CancellationToken));
+        Assert.AreEqual(1, calls, "the first request read the symbols");
+        using var second = await client.GetAsync(RDWebOpenApi.DocumentPath, TestContext.CancellationToken);
+        using var third = await client.GetAsync(RDWebOpenApi.DocumentPath, TestContext.CancellationToken);
 
-        Assert.AreEqual(HttpStatusCode.InternalServerError, first.StatusCode);
         Assert.AreEqual(HttpStatusCode.OK, second.StatusCode);
         Assert.AreEqual(HttpStatusCode.OK, third.StatusCode);
         Assert.AreEqual(2, calls, "a document that was made is kept");
