@@ -81,18 +81,45 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
         return $"{name}: {server.SqlState}{constraint}: {server.MessageText}";
     }
 
+    // the one way out of a command: unless its rows were all read, whatever ended the reading (an outcome or an exception), it is cancelled before its reader
+    // closes, since closing alone would read the rest, past MaxRows and deaf to the run's cancellation.
     private async Task<RDWebDataOutcome> ReadAsync(DbCommand command, CancellationToken run)
     {
         using var reader = await command.ExecuteReaderAsync(run).ConfigureAwait(false);
+        var outcome = default(RDWebDataOutcome);
+        try
+        {
+            outcome = await ReadRowsAsync(reader, run).ConfigureAwait(false);
+            return outcome;
+        }
+        finally
+        {
+            if (outcome.Rows is null)
+            {
+                command.Cancel();
+                try
+                {
+                    await reader.CloseAsync().ConfigureAwait(false);
+                }
+                catch (DbException)
+                {
+                    // the server's report of the cancellation: how the command ended is already known.
+                }
+            }
+        }
+    }
+
+    private async Task<RDWebDataOutcome> ReadRowsAsync(DbDataReader reader, CancellationToken run)
+    {
         var columns = new string[reader.FieldCount];
         var converters = new Func<object, JsonNode?>[columns.Length];
         for (var i = 0; i < columns.Length; i++)
         {
             columns[i] = reader.GetName(i);
             var type = reader.GetDataTypeName(i);
-            if (provider.Reads(type, reader.GetFieldType(i)) is not { } converter)
+            if (ConverterOf(reader, i, type) is not { } converter)
             {
-                return Stop(command, reader, RDWebDataOutcome.Unreadable(TypeMismatch, $"the column '{columns[i]}' is of type {type}, which isn't read"));
+                return RDWebDataOutcome.Unreadable(TypeMismatch, $"the column '{columns[i]}' is of type {type}, which isn't read");
             }
 
             converters[i] = converter;
@@ -103,7 +130,7 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
         {
             if (rows.Count == maxRows)
             {
-                return Stop(command, reader, RDWebDataOutcome.Failed(DataError.dataTooManyRows, $"{name}: more than {maxRows} rows"));
+                return RDWebDataOutcome.Failed(DataError.dataTooManyRows, $"{name}: more than {maxRows} rows");
             }
 
             var row = new JsonNode?[columns.Length];
@@ -115,9 +142,9 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
                     row[i] = value is DBNull ? null : converters[i](value);
                 }
                 catch (Exception exception) when (exception is OverflowException
-                    || (exception is InvalidCastException && reader.GetDataTypeName(i).StartsWith("numeric", StringComparison.Ordinal)))
+                    || (exception is InvalidCastException or ArgumentOutOfRangeException && HasARange(reader.GetDataTypeName(i))))
                 {
-                    return Stop(command, reader, RDWebDataOutcome.Unreadable(Overflow, $"a value of the column '{columns[i]}' is out of range"));
+                    return RDWebDataOutcome.Unreadable(Overflow, $"a value of the column '{columns[i]}' is out of range");
                 }
             }
 
@@ -129,7 +156,7 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
         {
             if (reader.FieldCount > 0)
             {
-                return Stop(command, reader, RDWebDataOutcome.Failed(DataError.dataCommandFailed, $"{name}: the command returned a second result set"));
+                return RDWebDataOutcome.Failed(DataError.dataCommandFailed, $"{name}: the command returned a second result set");
             }
         }
 
@@ -137,19 +164,20 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
         return RDWebDataOutcome.Read(new RDWebRows(columns, rows, Math.Max(0, reader.RecordsAffected)));
     }
 
-    // gives up on a command before its end: cancelled first, since closing its reader would read the rest.
-    private static RDWebDataOutcome Stop(DbCommand command, DbDataReader reader, RDWebDataOutcome outcome)
+    // the conversion of a column: null for a type the provider doesn't read, and for one the client has no type for at all, which it refuses to name.
+    private Func<object, JsonNode?>? ConverterOf(DbDataReader reader, int column, string type)
     {
-        command.Cancel();
         try
         {
-            reader.Close();
+            return provider.Reads(type, reader.GetFieldType(column));
         }
-        catch (DbException)
+        catch (InvalidCastException)
         {
-            // the server's report of the cancellation: the outcome is already known.
+            return null;
         }
-
-        return outcome;
     }
+
+    // the types whose values the client can fail to give for being out of .NET's range.
+    private static bool HasARange(string type)
+        => type == "date" || type.StartsWith("timestamp", StringComparison.Ordinal) || type.StartsWith("numeric", StringComparison.Ordinal);
 }

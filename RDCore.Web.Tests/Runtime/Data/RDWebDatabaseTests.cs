@@ -143,14 +143,37 @@ public sealed class RDWebDatabaseTests
     [TestMethod]
     public void AColumnThatIsNotRead_IsError13_BeforeAnyRow()
     {
-        var source = new FakeDataSource(new FakeResult(("n", "integer", typeof(int)), ("lasted", "interval", typeof(TimeSpan))));
+        var source = new FakeDataSource(new FakeResult(("n", "integer", typeof(int)), ("lasted", "interval", typeof(TimeSpan))).With(1, TimeSpan.Zero));
 
         var outcome = Execute(source);
 
-        Assert.AreEqual((13, 1), (outcome.Number, source.Cancels));
+        Assert.AreEqual((13, 1, 0), (outcome.Number, source.Cancels, source.RowsRead));
         Assert.Contains("'lasted'", outcome.Detail);
         Assert.Contains("interval", outcome.Detail);
         Assert.IsNull(outcome.Rows);
+    }
+
+    [TestMethod]
+    public void AColumnOfATypeTheClientDoesNotKnow_IsError13_AndTheRestIsNotRead()
+    {
+        var source = new FakeDataSource(new FakeResult(("r", "release", typeof(object))) { Unmapped = "release" }.With("x"));
+
+        var outcome = Execute(source);
+
+        Assert.AreEqual((13, 1, 0), (outcome.Number, source.Cancels, source.RowsRead), outcome.Verbose);
+        Assert.Contains("'r'", outcome.Detail);
+        Assert.Contains("release", outcome.Detail);
+    }
+
+    [TestMethod]
+    public void AValueThatFails_CancelsTheCommand_BeforeItsReaderCloses()
+    {
+        var source = new FakeDataSource(new FakeResult(("data", "json", typeof(string))).With("{oops").With("{}"));
+        var cancelsAtClose = 0;
+        source.Closing = () => cancelsAtClose = source.Cancels;
+
+        Assert.AreEqual(DataError.dataCommandFailed, Execute(source).Error);
+        Assert.AreEqual((1, 1), (cancelsAtClose, source.RowsRead));
     }
 
     [TestMethod]
@@ -162,7 +185,16 @@ public sealed class RDWebDatabaseTests
             Thrown = (_, _) => new InvalidCastException(Password),
         }.With(0m);
 
-        foreach (var (result, column) in new[] { (infinite, "'at'"), (tooLong, "'total'") })
+        var beforeYear1 = new FakeResult(("born", "timestamp with time zone", typeof(DateTime)))
+        {
+            Thrown = (_, _) => new InvalidCastException("Out of range of DateTime"),
+        }.With(DateTime.MinValue);
+        var pastYear9999 = new FakeResult(("until", "date", typeof(DateOnly)))
+        {
+            Thrown = (_, _) => new ArgumentOutOfRangeException(Password),
+        }.With(DateOnly.MinValue);
+
+        foreach (var (result, column) in new[] { (infinite, "'at'"), (tooLong, "'total'"), (beforeYear1, "'born'"), (pastYear9999, "'until'") })
         {
             var outcome = Execute(new FakeDataSource(result));
 

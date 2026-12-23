@@ -54,6 +54,9 @@ internal sealed class FakeResult(params (string Name, string TypeName, Type Type
 
     public List<object[]> Rows { get; } = [];
 
+    // a data type the client has no .NET type for, and throws when asked for one.
+    public string? Unmapped { get; init; }
+
     // what reading a value throws, by row and column.
     public Func<int, int, Exception?> Thrown { get; init; } = (_, _) => null;
 
@@ -177,7 +180,10 @@ internal sealed class FakeReader(FakeDataSource source) : DbDataReader
 
     public override string GetDataTypeName(int ordinal) => Result!.Columns[ordinal].TypeName;
 
-    public override Type GetFieldType(int ordinal) => Result!.Columns[ordinal].Type;
+    public override Type GetFieldType(int ordinal)
+        => Result!.Columns[ordinal].TypeName == Result.Unmapped
+            ? throw new InvalidCastException("Reading as 'System.Object' is not supported")
+            : Result.Columns[ordinal].Type;
 
     public override object GetValue(int ordinal)
         => Result!.Thrown(_row, ordinal) is { } thrown ? throw thrown : Result.Rows[_row][ordinal];
@@ -211,6 +217,12 @@ internal sealed class FakeReader(FakeDataSource source) : DbDataReader
         if (!_closed)
         {
             _closed = true;
+            // closing a command that was not cancelled reads the rows it has left.
+            if (source.Cancels == 0)
+            {
+                source.RowsRead += source.Results.Skip(_result).Sum(result => result.Rows.Count) - (Result is null ? 0 : _row + 1);
+            }
+
             source.Closing();
         }
     }

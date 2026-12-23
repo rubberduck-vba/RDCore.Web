@@ -34,6 +34,7 @@ public sealed class RDWebDataOptionsTests
     [DataRow("Provider", "", DisplayName = "no provider")]
     [DataRow("ConnectionString", "", DisplayName = "no connection string")]
     [DataRow("ConnectionString", "Host=db;Nonsense=pw_Secret7RecognisableZ", DisplayName = "an unknown keyword")]
+    [DataRow("ConnectionString", "Database=site;Username=user_Secret", DisplayName = "no host")]
     [DataRow("MaxRows", "0", DisplayName = "no rows")]
     [DataRow("MaxRows", "many", DisplayName = "not a number")]
     public void AWrongKey_IsNamed_WithoutTheConnectionString(string key, string value)

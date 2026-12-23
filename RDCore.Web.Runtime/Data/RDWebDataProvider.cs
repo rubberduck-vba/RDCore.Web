@@ -38,7 +38,8 @@ internal sealed record RDWebDataProvider(
                 settings.ApplicationName = "RDWeb";
             }
 
-            return settings.ConnectionString;
+            // the client has no default host, and refuses to make a data source without one.
+            return string.IsNullOrWhiteSpace(settings.Host) ? null : settings.ConnectionString;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
