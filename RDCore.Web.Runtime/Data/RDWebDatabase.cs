@@ -47,8 +47,8 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
 #pragma warning restore VSTHRD002
     }
 
-    // the values of the names the text uses, in the order of their numbers, or the refusal. A member the text doesn't name is ignored. A refusal names the
-    // parameter as the text does, and never gives a value or a key of the object.
+    // the values of the names the text uses, in the order of their numbers, or the refusal. A member the text doesn't name is ignored. A refusal of a
+    // parameter names it as the text does, and no refusal gives a value or a key of the object.
     private RDWebDataOutcome? ParametersOf(RDWebSqlText text, JsonNode? parameters, out DbParameter[] values)
     {
         values = new DbParameter[text.Names.Count];

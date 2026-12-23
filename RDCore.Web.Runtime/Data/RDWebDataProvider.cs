@@ -99,9 +99,9 @@ internal sealed record RDWebDataProvider(
         ["42P10"] = "invalid_column_reference",
     };
 
-    // the SQLSTATE, its name, and the constraint and the column the server gives. Its message is kept only for a mistake it found by reading the text, before
-    // it had any value: class 42, at a position of the text or for a parameter with no type (42P18), and outside any function. Class 42 alone isn't enough: a
-    // function given a value can quote it in such an error, as to_tsquery and nextval do.
+    // the SQLSTATE, its name for those listed above, and the constraint and the column the server gives. Its message is kept only for a mistake it found by
+    // reading the text, before it had any value: class 42, at a position of the text or for a parameter with no type (42P18), and outside any function. Class
+    // 42 alone isn't enough: a function given a value can quote it in such an error, as to_tsquery and nextval do.
     private static string? PostgreSqlReason(Exception exception, IReadOnlyList<string> names)
     {
         if (exception is not PostgresException server)

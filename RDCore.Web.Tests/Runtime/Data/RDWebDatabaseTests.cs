@@ -273,7 +273,7 @@ public sealed class RDWebDatabaseTests
         Assert.AreEqual((1, 1), (source.Opened, source.Closed));
     }
 
-    // left in the text, @id is the absolute value of the column: every row would be deleted.
+    // left in the text, @id is the absolute value of the column: every row with an id of 0 or more would be deleted.
     private const string Delete = "DELETE FROM release WHERE id = @id";
 
     private void AssertRefused(int number, string sql, JsonNode? parameters)

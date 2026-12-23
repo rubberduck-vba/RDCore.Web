@@ -10,7 +10,7 @@ namespace RDCore.Web.Tests.Runtime.Data;
 [TestClass]
 public sealed class RDWebSqlTextTests
 {
-    // executes the text with a value for A and for B, which are their names: the values sent say which names were read, and in what order.
+    // executes the text with values for A, B and Été_1, each value being its name: the values sent say which names were read, and in what order.
     private static (RDWebDataOutcome Outcome, FakeDataSource Source) Execute(string sql)
     {
         var source = new FakeDataSource();
@@ -56,7 +56,7 @@ public sealed class RDWebSqlTextTests
     [DataRow("SELECT @ a$1", DisplayName = "a word that has $1")]
     public void ATextWithNoName_IsSentAsItIs(string sql) => AssertSent(sql, sql, string.Empty);
 
-    // each text has @A where it isn't a name, then @B where it is one: a reader that ends the place too early finds A, and one that ends it too late misses B.
+    // each text has a place to skip, then @B as a name: a reader that ends the place too early finds any @A in it, and one that ends it too late misses B.
     [TestMethod]
     [DataRow("'@A', ", DisplayName = "a string")]
     [DataRow("'''@A''', ", DisplayName = "a string with doubled quotes")]
