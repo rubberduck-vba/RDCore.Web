@@ -86,18 +86,6 @@ jobs:
       if-no-files-found: error
       retention-days: 7
 
-   # one package per repository: packing the solution makes exactly one, RDCore.Web. A prerelease suffix, as a release tag has, since the package
-   # depends on a prerelease RDCore.SDK.
-   - name: Pack
-     run: |
-       dotnet pack RDCore.Web.slnx --configuration Release --no-build -p:VersionSuffix=ci -o packages
-       ls packages
-       count=$(find packages -name '*.nupkg' | wc -l)
-       if [ "$count" -ne 1 ] || [ ! -f packages/RDCore.Web.*-ci.nupkg ]; then
-         echo "::error::The solution packs $count package(s); the repository has one, RDCore.Web."
-         exit 1
-       fi
-
    # what --blame-hang-timeout leaves when a test hangs: the sequence file and the dumps of the test host.
    - name: Upload what a hang leaves
      if: failure()

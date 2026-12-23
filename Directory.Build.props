@@ -14,7 +14,7 @@
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- one package per repository: RDCore.Web. Every other project says so by leaving this as it is. -->
+    <!-- RDCore.Web is an extension, published by PublishExtension.ps1: no project makes a package. -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -26,9 +26,6 @@
     <Copyright>Copyright © 2026 $(Company)</Copyright>
     <!-- the strings in a project's .resx are English; the .fr.resx beside it is the French satellite. -->
     <NeutralLanguage>en</NeutralLanguage>
-    <!-- the licence's text is LICENSE-GPLv3.md. -->
-    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
-    <PackageProjectUrl>https://rubberduckvba.ca</PackageProjectUrl>
     <RepositoryUrl>https://github.com/retailcoder/RDCore.Web</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
