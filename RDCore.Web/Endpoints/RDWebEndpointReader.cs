@@ -34,7 +34,8 @@ public static class RDWebEndpointReader
     /// <exception cref="Hosting.RDWebStartupException">
     /// An annotation of the controller, or of a procedure that serves an endpoint, whose arguments do not match its declaration
     /// (<see cref="RDWebAnnotations"/>): one missing, one not written as its parameter takes it, such as a number where a name is, or text left over
-    /// after it.
+    /// after it. Or any annotation written on them, whichever extension declares it, when the text left over after it names one of RDWeb's, which nothing
+    /// reads there.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null);
 

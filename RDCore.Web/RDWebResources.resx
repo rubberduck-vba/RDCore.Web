@@ -201,6 +201,9 @@
   <data name="Startup_AnnotationArguments" xml:space="preserve">
     <value>The &apos;@{0} of {1}, on line {2}, does not match its declaration: {3}. The host serves nothing rather than read it otherwise.</value>
   </data>
+  <data name="Startup_AnnotationNotRead" xml:space="preserve">
+    <value>The text after the &apos;@{0} of {1}, on line {2}, names &apos;@{3}, which nothing reads there. To give &apos;@{3} its effect, write it on a comment line of its own; if the text is only a comment, start it with a colon. The host serves nothing until then.</value>
+  </data>
   <data name="Annotation_ArgumentMissing" xml:space="preserve">
     <value>its {0} is missing</value>
   </data>

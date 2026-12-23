@@ -201,6 +201,9 @@
   <data name="Startup_AnnotationArguments" xml:space="preserve">
     <value>Le &apos;@{0} de {1}, à la ligne {2}, ne correspond pas à sa déclaration : {3}. L&apos;hôte ne sert rien plutôt que de le lire autrement.</value>
   </data>
+  <data name="Startup_AnnotationNotRead" xml:space="preserve">
+    <value>Le texte qui suit le &apos;@{0} de {1}, à la ligne {2}, nomme &apos;@{3}, que rien ne lit à cet endroit. Pour que &apos;@{3} ait son effet, écrivez-le sur sa propre ligne de commentaire ; si le texte n&apos;est qu&apos;un commentaire, commencez-le par un deux-points. L&apos;hôte ne sert rien d&apos;ici là.</value>
+  </data>
   <data name="Annotation_ArgumentMissing" xml:space="preserve">
     <value>son {0} manque</value>
   </data>
