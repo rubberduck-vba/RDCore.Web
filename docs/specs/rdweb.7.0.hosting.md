@@ -63,7 +63,7 @@ The host reads these keys:
 |`RDWeb:Pool`|The options of the machine pool ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), such as `RDWeb:Pool:MaxMachines`.|
 |`RDWeb:KeptMachines`|The options of the kept machines ([§6.2](rdweb.6.0.machines.md#62-kept-machines)), such as `RDWeb:KeptMachines:IdleTimeout`.|
 |`RDWeb:Http`|The options of the `HttpClient` module and its credentials ([§10.6](rdweb.10.0.http-client.md#106-host-options)), such as `RDWeb:Http:DefaultTimeoutMs`.|
-|`RDWeb:Data`|The databases of the `Databases` module, a section each ([§11.6](rdweb.11.0.databases.md#116-host-options)). Not released yet.|
+|`RDWeb:Data`|The databases of the `Databases` module, a section each ([§11.7](rdweb.11.0.databases.md#117-host-options)).|
 |`RDWeb:OpenApi`|Whether the host serves the OpenAPI document of the endpoints and its Swagger UI page ([§9.0](rdweb.9.0.openapi.md)): by default in the Development environment only.|
 |`RDWeb:Authentication`|The authentication schemes, a section each ([§7.4](#74-authentication)).|
 |`RDWeb:ForwardedHeaders:KnownProxies`|The addresses of the proxies, besides loopback, whose `X-Forwarded-For` and `X-Forwarded-Proto` headers the host believes ([§7.4](#74-authentication)): comma-separated.|

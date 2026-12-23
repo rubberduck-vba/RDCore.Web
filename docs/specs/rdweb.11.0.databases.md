@@ -1,8 +1,5 @@
 # 11.0 Databases
 
-> [!IMPORTANT]
-> The database library isn't released yet, and parameters come first: `Execute` takes SQL text alone, with no place for a value of the program.
-
 The RDWeb library's `Databases` module gives the databases of the host's configuration. A `Database` runs SQL text on its server and returns the rows, all
 read. The server is PostgreSQL. It is an RD-VBA addition with no MS-VBAL counterpart.
 
@@ -25,7 +22,7 @@ Next
 |---|---|---|
 |`Databases.Item`|`(Name As String) As Database`|The database of that name, in any case. A name the host does not have, or a database whose configuration is wrong, is error 5, which says which. It connects to nothing.|
 |`Database.Provider`|`Property Get ... As String`|`PostgreSQL`.|
-|`Database.Execute`|`(Sql As String) As Rows`|Opens a connection, runs the text, reads every row and closes ([§11.2](#112-sql-text)).|
+|`Database.Execute`|`(Sql As String, [Parameters As Object]) As Rows`|Opens a connection, runs the text ([§11.2](#112-sql-text)) with the values of its names ([§11.3](#113-parameters)), reads every row and closes.|
 |`Rows.Count`|`Property Get ... As Long`|How many rows there are.|
 |`Rows.Affected`|`Property Get ... As Long`|How many rows the command changed; 0 for one that changed none.|
 |`Rows.Item`|`(Index As Long) As Row`|The row at the index, 1 to `Count`; error 9 otherwise. The default member: `found(i)`.|
@@ -38,16 +35,150 @@ Next
 warning, for any other argument. A late-bound call is not reported, and nothing refuses a call at compile time or at run time.
 
 > [!WARNING]
-> Text put together from a value of the program or of a request can change what the statement does. Keep the SQL constant.
+> Text put together from a value of the program or of a request can change what the statement does. Keep the SQL constant, and give the values as
+> [parameters](#113-parameters).
 
 Each `Execute` takes a connection from the database's pool, so a command cannot count on what an earlier one set on its own: a `SET`, an open `BEGIN`
 or a temporary table.
 
-The text is sent as it is, with no `BEGIN`: PostgreSQL's own rule decides what one command of several statements keeps. A text of several statements may
-return one result set at most: a second one is `dataCommandFailed`. The error of a later statement is the command's error.
+The text is sent with no `BEGIN`, and as it is, except that each name of a parameter becomes its number. PostgreSQL's own rule decides what one command of
+several statements keeps. A text of several statements uses no parameter, and may return one result set at most: a second one is `dataCommandFailed`.
+The error of a later statement is the command's error.
 
 ---
-## 11.3 Values
+## 11.3 Parameters
+
+The SQL names each value it needs, `@Name`, and `Parameters` is an object that has the values: a `Scripting.Dictionary` by its keys, or an object of a class
+of the project by its public variables and its `Property Get`s, as [§8.4](rdweb.8.0.json-values.md#84-objects) reads them. A value travels beside the text
+and is never put in it.
+
+```vba
+Private Const SqlFind As String = _
+    "SELECT version, published_on FROM release WHERE version = @Version"
+Private Const SqlRename As String = _
+    "UPDATE release SET version = @NewVersion WHERE id = @Id"
+
+Public Function Find(ByVal version As String) As RDWeb.Rows
+    Dim values As Object
+    Set values = CreateObject("Scripting.Dictionary")
+    values("Version") = version
+    Set Find = RDWeb.Databases.Item("site").Execute(SqlFind, values)
+End Function
+
+Public Function Rename(ByVal id As Long, ByVal newVersion As String) As Boolean
+    Dim values As Object
+    Set values = CreateObject("Scripting.Dictionary")
+    values("Id") = id
+    values("NewVersion") = newVersion
+    Rename = RDWeb.Databases.Item("site").Execute(SqlRename, values).Affected > 0
+End Function
+```
+
+> [!WARNING]
+> A parameter carries a value. It makes no text safe that isn't constant: SQL put together at run time can still be changed by what is joined into it.
+
+### Names
+
+- A name is a letter or `_`, then letters, digits and `_`, accented letters included. Case does not matter, and a name used twice is one value.
+- A member or a key that the SQL does not name is ignored. A request's body can be given whole: it never reaches a column that the SQL does not write.
+- An `@` inside a string, a quoted identifier, a dollar-quoted text or a comment is a part of it. A `:name` is never a parameter.
+- An `@` directly before a name is a parameter. After an operator that ends in `@`, put a space: `ids <@ tags`. Before a parameter that follows `<`, put
+  one too: `n < @Max`. Without a space, `<@Max` is error 5.
+
+PostgreSQL also has an operator `@`, the absolute value. A name with no value is therefore refused, and nothing is sent: `WHERE id = @id` would otherwise
+be `id = abs(id)`, which is true of every `id` of 0 or more.
+
+### An owner's id
+
+A value that says who the user is comes from the request's user, never from its body: anyone can write any id in a body. This controller writes the notes
+of the signed-in user. `Note` is a class of the project with `Public Title As String` and `Public Body As String`, and `oid` is one of the types that the
+scheme's `Claims` lists ([§7.4](rdweb.7.0.hosting.md#74-authentication)).
+
+```vba
+'@Controller("api/notes")
+'@Authorize
+Option Explicit
+
+Private Const SqlAddNote As String = _
+    "INSERT INTO note (owner_id, title, body) VALUES (@OwnerId, @Title, @Body) RETURNING id"
+
+'@HttpPost
+Public Function Add(ByVal draft As Note, ByVal request As RDWeb.RequestContext) As RDWeb.Result
+    Dim owner As String
+    owner = request.User.Claim("oid")
+    If Len(owner) = 0 Then
+        Set Add = RDWeb.Results.Forbid()
+        Exit Function
+    End If
+
+    Dim values As Object
+    Set values = CreateObject("Scripting.Dictionary")
+    values("OwnerId") = owner
+    values("Title") = draft.Title
+    values("Body") = draft.Body
+
+    Dim added As RDWeb.Rows
+    Set added = RDWeb.Databases.Item("site").Execute(SqlAddNote, values)
+    Set Add = RDWeb.Results.Created("/api/notes/" & added(1)("id"), draft)
+End Function
+```
+
+`Claim` gives an empty string for a claim the user does not have, which would make one owner of every such user: the action refuses it.
+`Execute(SqlAddNote, draft)` would be error 449, since a `Note` has no `OwnerId`; with one, the owner would be whoever the body says.
+
+### Values
+
+|RD-VBA value|Sent as|In a place of another type|
+|---|---|---|
+|`Byte`, `Integer`|`smallint`|The server converts it to another number. Compared with a text, it needs a cast: `@Id::text`.|
+|`Long`|`integer`|The same.|
+|`LongLong`, `LongPtr`|`bigint`|The same.|
+|`Currency`, `Decimal`|`numeric`, every digit|An integer column rounds it.|
+|`Single`, `Double`|`real`, `double precision`|A `numeric` column takes it, but a comparison with one is made in `double precision`: prefer `Currency` or `Decimal`.|
+|`Boolean`|`boolean`|A number column refuses it.|
+|`String`|Text with no type|The server reads it as it reads a quoted literal: a number, a `uuid`, a date, `json`. An empty string is not `NULL`: write `NULLIF(@Notes, '')`.|
+|`Date`|`timestamp with time zone`, its digits as UTC|A `timestamp`, a `date` or a `time` column takes the same digits. Compared with a `time`, it needs a cast: `@At::time`.|
+|`Byte()`|`bytea`|Any other type refuses it.|
+|`Null`, `Empty`, `Nothing`|`NULL`|`= NULL` is true of no row: write `IS NOT DISTINCT FROM @Name`.|
+
+- `@Name IS NULL` alone gives the server no type for the name: write `@Name::text IS NULL`. A name used as two types needs a cast as well.
+- A list is not a value, and neither is an object. For a `json` or `jsonb` column, give the text of `JsonValue.Serialize`.
+- A `timestamp` read into a `Date` can lose its microseconds, so it may not find its row again: use the row's key.
+
+### Text beside an `@`
+
+SQL that has an `@` anywhere is read to find its names. What the server could read in two ways is error 5; SQL without an `@` is not read, and none of this
+applies to it.
+
+|Written|Instead|
+|---|---|
+|`LIKE @P ESCAPE '\'`, or any backslash directly before a quote|`LIKE @P ESCAPE E'\\'`|
+|`E'it\'s'`|`'it''s'`|
+|`'C:\'`|`E'C:\\'`|
+|`$1`, `@1`|`@Name`|
+|`n <@Max`|`n < @Max`|
+
+A string, a quoted identifier, a dollar quote or a comment that never closes is error 5 too.
+
+SQL that uses a parameter is one statement: the server refuses a second one. To write to two tables with one command, use
+`WITH ... INSERT ... RETURNING`.
+
+### Calls that are not sent
+
+Each of these is raised before a connection is opened. The error's verbose text names the parameter as the SQL does, and never gives a value.
+
+|Error|Raised when|
+|---|---|
+|449|The SQL uses a name that `Parameters` does not have, or `Parameters` is left out or `Nothing`.|
+|457|A name of the SQL is two keys of a `Dictionary`, which differ only by case.|
+|13|The value of a name is an object or an array other than a `Byte()`, or `Parameters` is a `Collection`.|
+|5|The SQL cannot be read for certain, or it has a null character or half of a surrogate pair.|
+|`dataInvalidValue`|A `String` has a null character or half of a surrogate pair ([§11.6](#116-errors)).|
+|The error of `JsonValue.Serialize`|A member or an item has no JSON value, such as a UDT: error 13. One that the SQL does not name counts too.|
+|A `Property Get`'s own error|One of the object's `Property Get`s raised it: each of them runs.|
+
+---
+## 11.4 Values
 
 A column's value is read by its type.
 
@@ -62,13 +193,13 @@ A column's value is read by its type.
 |`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999.|
 |`time`|`Date` on day 0.|
 |`timestamp`, `timestamp with time zone`|`Date`, in UTC for a type with a time zone. `infinity`, `-infinity` and a year before 100 are error 6.|
-|`json`, `jsonb`|The value of the JSON text ([§11.4](#114-json-columns)).|
+|`json`, `jsonb`|The value of the JSON text ([§11.5](#115-json-columns)).|
 |`void`|`Null`|
 |`NULL`|`Null`|
 |Any other type, such as `interval`, `time with time zone`, an array, a range or a network type|Error 13, which names the column and its type.|
 
 ---
-## 11.4 JSON Columns
+## 11.5 JSON Columns
 
 A `json` or `jsonb` column reads as `JsonValue.Deserialize` reads the same text ([§8.5](rdweb.8.0.json-values.md#85-the-rdjson-library)): an object as a
 `Scripting.Dictionary`, an array as a `Variant()`, a string or a number at the top level as that value.
@@ -79,11 +210,14 @@ A `json` or `jsonb` column reads as `JsonValue.Deserialize` reads the same text 
 - A number past the range of a `Double` is error 13.
 
 ---
-## 11.5 Errors
+## 11.6 Errors
 
 A command that fails raises an error of RDWeb's enumeration `DataError`: code compares `Err.Number` with its member. `Err.Source` is `RDWeb`, and
 `Err.Description` is the member's description, in English or in French. The error's verbose text names the database and, for a command the server
-refused, its SQLSTATE, constraint and primary message, which can quote a value. The editor shows it for an error the program does not handle.
+refused, its SQLSTATE, the SQLSTATE's name for the most common ones, and the constraint and the column the server gives. The editor shows it for an error
+the program does not handle.
+The server's own message is in the verbose text only for a mistake it finds by reading the SQL, such as an unknown column, with the parameters by their
+names: any other message can quote a value.
 RDWeb's host does not log it: it logs a
 warning only when a database cannot be reached, with the database's name and the SQLSTATE or the type of the failure. For an error the program does not
 handle, a visitor of the host's endpoints gets `Err.Description` and the number, never the server's message.
@@ -98,6 +232,7 @@ handle, a visitor of the host's endpoints gets `Err.Description` and the number,
 |`dataForeignKeyViolation`|-2147217498|The command refers to a row that does not exist, or removes one that others refer to.|
 |`dataConstraintViolation`|-2147217497|A value breaks a check, `NOT NULL` or exclusion constraint.|
 |`dataConflict`|-2147217496|The command conflicted with another, or was chosen in a deadlock: run it again.|
+|`dataInvalidValue`|-2147217495|A value does not fit where the command uses it: text that is not a number, a `uuid` or a date, a number out of range, a text too long, a negative `LIMIT`.|
 
 ```vba
 On Error Resume Next
@@ -107,11 +242,11 @@ If Err.Number = DataError.dataUniqueViolation Then
 End If
 ```
 
-A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 or `dataTooManyRows`, or `dataCommandFailed` for a
+A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 for a column, or `dataTooManyRows`, or `dataCommandFailed` for a
 second result set.
 
 ---
-## 11.6 Host Options
+## 11.7 Host Options
 
 Each database is a section of the host's configuration, `RDWeb:Data:<Name>`.
 
@@ -132,8 +267,8 @@ the `PGPASSFILE` variable, or the user's default file).
 The host does not start when a database's `Provider` or `ConnectionString` is missing, or a value is not valid. The message names the database and the key,
 never its value. The host starts when a server is down: nothing connects until `Execute`.
 
-The library sets `Timezone=UTC`, `Include Error Detail=false`, `Log Parameters=false`, `Persist Security Info=false` and `Enlist=false`, whatever the
-connection string says, and `Application Name=RDWeb` unless the string gives one. The command's time limit is the string's `Command Timeout`, 30 seconds
+The library sets `Timezone=UTC`, `Include Error Detail=false`, `Log Parameters=false`, `Persist Security Info=false`, `Enlist=false` and
+the UTF-8 encoding (`Encoding`, `Client Encoding`), whatever the connection string says, and `Application Name=RDWeb` unless the string gives one. The command's time limit is the string's `Command Timeout`, 30 seconds
 unless given. TLS is required only when the string asks for it (`SSL Mode`).
 
 > [!NOTE]
@@ -148,11 +283,14 @@ For F5 in the editor, set the keys as environment variables before the editor st
 > password. Give the site's database role only the verbs it needs, table by table, and never let it own the tables:
 > the role is what stops a statement such as `COPY ... TO PROGRAM`.
 
+PostgreSQL's own log can hold the values of parameters: `log_statement` and `log_min_duration_statement` write them with the statement, unless the server
+sets `log_parameter_max_length = 0`.
+
 A machine waits while its command runs: with `MaxMachines` machines, that many slow commands make every other request wait. A short `Command Timeout`
 keeps the others served.
 
 ---
-## 11.7 Execution Policy and the Run's End
+## 11.8 Execution Policy and the Run's End
 
 `Database.Execute` is in the execution policy's `Network` category, a local socket included. Every other member of `Databases`, `Database`, `Rows` and
 `Row` is in the `Workspace` category. The policy decides each `Execute` before anything is sent ([§7.2](rdweb.7.0.hosting.md#execution-policy)).
@@ -173,7 +311,8 @@ interrupt occurred*, and asks for a break, so that no error handler runs and the
 |---|---|
 |`RDWebDataOptions`|The databases of `RDWeb:Data`.|
 |`RDWebDatabases`, `RDWebDatabase`|A factory's databases: each makes its data source at its first command, and `Execute` runs one.|
-|`RDWebDataProvider`|What differs between database servers: the connection string's forced settings, the errors and the column types.|
+|`RDWebDataProvider`|What differs between database servers: the connection string's forced settings, the errors, the column types, and how names and values are sent.|
+|`RDWebSqlText`|Finds the names in the SQL, and refuses a text that cannot be read for certain.|
 |`RDWebLibraryFactory`|Makes the library's provider in each session, over the factory's databases, and disposes them with it.|
 |`RDWebCallProvider`|Runs the calls of `Databases`, `Database`, `Rows` and `Row`.|
 |`RDWebHostApplication.DataSection`|The section the host reads the databases from, for each application.|
@@ -187,7 +326,13 @@ interrupt occurred*, and asks for a break, so that no error handler runs and the
 |A row out of range is error 9, an unknown column error 5|`RDWebCallProviderTests.ARowOutOfRange_IsError9_AndAColumnTheRowsDoNotHave_IsError5`|
 |A failed command is its `DataError`, from `RDWeb`|`RDWebCallProviderTests.AFailedCommand_IsItsDataErrorsNumber_AtTheCall_AndNoBreak`|
 |A column or a value that is not read is error 13 or 6|`RDWebCallProviderTests.AColumnOrAValueThatIsNotRead_IsItsError_NamingTheColumn`|
-|Each SQLSTATE is its error, and each type its value|`RDWebDataProviderTests`|
+|`Parameters` is an optional object, by value|`RDWebCallProviderTests.TheParameters_AreAnOptionalObjectByValue_AfterTheSql_AndNeedNotBeConstant`|
+|Each name is given its value, and a member the SQL does not name is ignored|`RDWebCallProviderTests.TheParameters_GiveEachNameOfTheSqlItsValue`|
+|`Parameters` left out, or `Nothing`, gives no value|`RDWebCallProviderTests.ParametersLeftOut_OrNothing_AreNoValues_SoTheSqlRunsOnlyWhenItUsesNoName`|
+|An error of reading the parameters is the call's, unchanged|`RDWebCallProviderTests.TheErrorOfReadingTheParameters_IsTheCallsError_Unchanged_AndNothingConnects`|
+|A call that is not sent says what is wrong, without a value|`RDWebCallProviderTests.ACallThatIsNotSent_IsItsError_SayingWhatIsWrong_WithoutAValue`, `RDWebDatabaseTests`|
+|Where an `@` is a name, and the texts that are refused|`RDWebSqlTextTests`|
+|Each SQLSTATE is its error, and each type its value, read and sent|`RDWebDataProviderTests`|
 |Rows, several statements, `MaxRows` and the connection's closing|`RDWebDatabaseTests`|
 |The run's cancellation ends a command as a break; after an acknowledged break the next is answered|`RDWebCallProviderTests.TheRunsCancellation_EndsACommand_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextCommandIsAnswered`|
 |`Execute` is `Network`, every other member `Workspace`|`RDWebCallProviderTests.HttpClientSendAndDatabaseExecute_AreInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace`|
