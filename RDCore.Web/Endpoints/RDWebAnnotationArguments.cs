@@ -15,20 +15,29 @@ internal static class RDWebAnnotationArguments
     public static string? TextOf(AnnotationTriviaNode annotation, string parameter)
         => RDWebAnnotations.Catalogue.Bind(annotation) is { IsValid: true } bound ? bound.ArgumentOf(parameter)?.Text : null;
 
-    // the startup error of the first annotation that is refused; none when every one is valid. owner is the module, or the procedure, the annotations are
-    // written on. An annotation is refused when the text left over after it names one of RDWeb's, which nothing reads there, whoever declares the
-    // annotation it follows: an '@Authorize would leave its endpoint open. One of RDWeb's is refused when its arguments are in error too
-    // (BoundAnnotation.Errors). The name comes first: the other message says to write a colon, which hides the annotation it names.
-    public static RDWebStartupException? Refusal(IEnumerable<AnnotationTriviaNode> annotations, string owner)
+    // the startup error of the first annotation whose leftover text names one of RDWeb's, whoever declares the annotation; none when no text does. Nothing
+    // reads an annotation there: an '@Authorize would leave its endpoint open. It is asked before Refusal, whose message says to write a colon, which
+    // hides the annotation the text names.
+    public static RDWebStartupException? Unread(IEnumerable<AnnotationTriviaNode> annotations, string moduleName)
     {
         foreach (var annotation in annotations)
         {
             if (annotation.Leftover is { } leftover && leftover.Names.FirstOrDefault(name => RDWebAnnotations.Catalogue.Find(name) is not null) is { } unread)
             {
-                return new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AnnotationNotRead, annotation.Name, owner,
-                    leftover.Range.Start.Line + 1, unread));
+                return new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AnnotationNotRead, annotation.Name,
+                    moduleName, leftover.Range.Start.Line + 1, unread));
             }
+        }
 
+        return null;
+    }
+
+    // the startup error of the first of RDWeb's annotations whose arguments are in error (BoundAnnotation.Errors): where it is written, and each error;
+    // none when every one is valid. owner is the module, or the procedure, the annotations are written on.
+    public static RDWebStartupException? Refusal(IEnumerable<AnnotationTriviaNode> annotations, string owner)
+    {
+        foreach (var annotation in annotations)
+        {
             if (RDWebAnnotations.Catalogue.Bind(annotation) is { IsValid: false } bound)
             {
                 return new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AnnotationArguments, annotation.Name, owner,

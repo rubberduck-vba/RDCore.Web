@@ -52,7 +52,7 @@ public static class RDWebServiceReader
             throw Refused(RDWebResources.Service_NotAClass, moduleName);
         }
 
-        if (RDWebAnnotationArguments.Refusal([service], moduleName) is { } refused)
+        if ((RDWebAnnotationArguments.Unread([service], moduleName) ?? RDWebAnnotationArguments.Refusal([service], moduleName)) is { } refused)
         {
             throw refused;
         }

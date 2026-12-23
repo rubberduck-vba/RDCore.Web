@@ -101,8 +101,8 @@ public sealed class RDWebServiceReaderTests
 
     // '@Service "SqlOrders" one per request, and '@Service "SqlOrders" needs @Authorize "Admins": the text left over, with the names after an @ in it.
     [TestMethod]
-    [DataRow("", DisplayName = "words")]
-    [DataRow("Authorize", DisplayName = "an annotation's name")]
+    [DataRow("", DisplayName = "a service's comment with no colon")]
+    [DataRow("Authorize", DisplayName = "an annotation named after a service")]
     public void TextLeftOverAfterAServiceAnnotation_IsAStartupError_ThatNamesTheAnnotationInIt(string named)
     {
         var trivia = Service("SqlOrders");

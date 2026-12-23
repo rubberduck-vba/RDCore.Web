@@ -194,7 +194,8 @@ public sealed class RDWebEndpointReaderTests
 
     // a file of two blocks, Greetings a controller and Other not: 0-1 above Greetings' header; 2 the header; 3 above Hello; 4-6 Hello; 7 the end. 8
     // Other's header; 9 above Bye; 10-11 Bye; 12 the end.
-    private static (RDCoreDocument Document, BlockModule Greetings, BlockModule Other) FileOfBlocks()
+    // more is trivia added to it.
+    private static (RDCoreDocument Document, BlockModule Greetings, BlockModule Other) FileOfBlocks(params SyntaxNode[] more)
     {
         BlockModule Block(string name, int header, int end, params SyntaxNode[] children)
             => new(name, ModuleType.StdModule, RDCoreDocument.BlockUri(File, name), new SourceRange(header, 0, end, 10),
@@ -210,7 +211,7 @@ public sealed class RDWebEndpointReaderTests
             [
                 .. Annotated(0, RDWebAnnotations.Controller, "api"), .. Annotated(1, RDWebAnnotations.HttpGet, "above"), Boundary(2, false),
                 .. Annotated(3, RDWebAnnotations.HttpGet, "hello"), Boundary(7, true),
-                Boundary(8, false), .. Annotated(9, RDWebAnnotations.HttpGet, "bye"), Boundary(12, true),
+                Boundary(8, false), .. Annotated(9, RDWebAnnotations.HttpGet, "bye"), Boundary(12, true), .. more,
             ],
             BlockModules = [greetings, other],
         };
@@ -348,7 +349,7 @@ public sealed class RDWebEndpointReaderTests
                 {
                     "text" => Refused(RDWebResources.Annotation_LeftoverText),
                     "names Authorize" or "wrong kind" when takesNone => Refused(RDWebResources.Annotation_LeftoverText),
-                    "names Authorize" => Format(RDWebResources.Startup_AnnotationNotRead, name, owner, line + 1, "Authorize"),
+                    "names Authorize" => Format(RDWebResources.Startup_AnnotationNotRead, name, "Greetings", line + 1, "Authorize"),
                     "wrong kind" => Refused(Format(RDWebResources.Annotation_ArgumentOfWrongKind, declaration.Parameters[0].Name, "Text")),
                     "starts, or missing" => name is RDWebAnnotations.KeptMachine or RDWebAnnotations.FromBody or RDWebAnnotations.ControllerFactory
                         ? Refused(Format(RDWebResources.Annotation_ArgumentMissing, declaration.Parameters[0].Name))
@@ -377,9 +378,54 @@ public sealed class RDWebEndpointReaderTests
 
         var expected = unread is null
             ? "starts"
-            : Format(RDWebResources.Startup_AnnotationNotRead, name, line == 4 ? "Greetings.Save" : "Greetings", line + 1, unread);
+            : Format(RDWebResources.Startup_AnnotationNotRead, name, "Greetings", line + 1, unread);
         Assert.AreEqual(expected, OutcomeOf(Saves(line, annotation)));
     }
+
+    // '@Folder "Web" needs @Authorize "Admins" or '@KeptMachine game needs @Authorize "Admins", anywhere in a module: the annotation the text follows may be
+    // attached to a variable, or to nothing. 0 '@Controller; 1 '@KeptMachine; 2; 3 a variable or a constant; 4 blank; 5 '@HttpPost; 6-8 Save; 9 to 10; 11
+    // '@HttpGet; 12-14 Load; 15 blank; 16.
+    [TestMethod]
+    [DataRow("Folder", 2, "variable", true, DisplayName = "above a variable")]
+    [DataRow("Folder", 2, "constant", true, DisplayName = "above a constant")]
+    [DataRow("Folder", 7, "variable", true, DisplayName = "in a procedure")]
+    [DataRow("Folder", 9, "variable", true, DisplayName = "a blank line under it, before the second procedure")]
+    [DataRow(RDWebAnnotations.KeptMachine, 10, "variable", true, DisplayName = "a module's annotation above the second procedure")]
+    [DataRow("Folder", 16, "variable", true, DisplayName = "after the last procedure")]
+    [DataRow("Folder", 2, "variable", false, DisplayName = "in a module that serves no endpoint")]
+    public void TextThatNamesAnAnnotation_IsAStartupError_WhereverItIsWritten_InAModuleThatServesAnEndpoint(
+        string name, int line, string declared, bool isController)
+    {
+        SyntaxNode declaration = declared == "variable"
+            ? new VariableDeclarationNode(Id(), Lines(3, 3), "db", [])
+            : new ConstantDeclarationNode(Id(), Lines(3, 3), "Limit", ConstKind.ModuleMember, []);
+        var parse = Parse([declaration, Procedure("Save", 6, 8), Procedure("Load", 12, 14)],
+            isController ? Annotated(0, RDWebAnnotations.Controller, "api/{game}") : [],
+            Annotated(1, RDWebAnnotations.KeptMachine, "game"),
+            Annotated(5, RDWebAnnotations.HttpPost, "save"),
+            Annotated(11, RDWebAnnotations.HttpGet, "load"),
+            NeedsAuthorize(line, name));
+
+        var expected = isController ? Format(RDWebResources.Startup_AnnotationNotRead, name, "Greetings", line + 1, "Authorize") : "starts";
+        Assert.AreEqual(expected, OutcomeOf(parse));
+    }
+
+    // the file of blocks has one controller, Greetings: the text in it stops the host, and the text in Other, which serves nothing, does not.
+    [TestMethod]
+    [DataRow(5, true, DisplayName = "in the controller's block")]
+    [DataRow(11, false, DisplayName = "in another block")]
+    public void InAFileOfBlocks_TextThatNamesAnAnnotation_IsAStartupError_OnlyInTheBlockThatServesAnEndpoint(int line, bool isRefused)
+    {
+        var program = new ScriptedProgram(() => throw new AssertFailedException("no machine"), [FileOfBlocks(NeedsAuthorize(line, "Folder")).Document]);
+
+        var expected = isRefused ? Format(RDWebResources.Startup_AnnotationNotRead, "Folder", "Greetings", line + 1, "Authorize") : "starts";
+        Assert.AreEqual(expected, OutcomeOf(() => RDWebEndpointReader.Read(program)));
+    }
+
+    // a line of one annotation with a correct argument, then: needs @Authorize "Admins".
+    private static SyntaxNode[] NeedsAuthorize(int line, string name)
+        => [new CommentTriviaNode(Id(), Lines(line, line), $"'@{name}"),
+            Written(line, name, [Text(line, "game")]) with { Leftover = Leftover(line, "Authorize") }];
 
     // 0 '@Controller; 1 '@KeptMachine; 2 a line of the module's; 3 blank; 4 a line of the action's; 5 '@HttpPost; 6 Save(line). The annotations given are the
     // line's, in place of the one it has. The action's route is from the root, so that a '@Controller with no route still has the machine's key.
@@ -419,12 +465,14 @@ public sealed class RDWebEndpointReaderTests
     private static string Format(string format, params object[] arguments) => string.Format(CultureInfo.CurrentUICulture, format, arguments);
 
     // what the host makes of a module: it starts, with every endpoint for Admins or not, or the startup error's message.
-    private static string OutcomeOf(ModuleParseResult parse)
+    private static string OutcomeOf(ModuleParseResult parse) => OutcomeOf(() => RDWebEndpointReader.Read(parse, "Greetings"));
+
+    private static string OutcomeOf(Func<IEnumerable<RDWebEndpoint>> read)
     {
         try
         {
-            var endpoints = RDWebEndpointReader.Read(parse, "Greetings");
-            return endpoints.All(endpoint => endpoint.AuthorizePolicies.Contains("Admins")) ? "starts, Admins only" : "starts";
+            var endpoints = read().ToArray();
+            return endpoints.Length > 0 && endpoints.All(endpoint => endpoint.AuthorizePolicies.Contains("Admins")) ? "starts, Admins only" : "starts";
         }
         catch (RDWebStartupException exception)
         {
