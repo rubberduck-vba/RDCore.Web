@@ -142,7 +142,7 @@ A request is one run on one machine, in this order:
 1. its `RequestContext`, made from its method, path, headers and user. It has every header of the request, `Authorization` and `Cookie` included. The
    user's roles are the values of the claims of each identity's own role claim type, so `ClaimsUser.IsInRole` answers what ASP.NET Core's
    `ClaimsPrincipal.IsInRole` answers for the same user. Its claims are only those of the types its scheme's `Claims` lists ([§7.4](#74-authentication)).
-   A request to a controller with `'@KeptMachine` is made by an anonymous user: no user's claims stay in the state the next request of its key reaches;
+   The user is that of this request, on a controller with `'@KeptMachine` too; what the program's code stores of it stays for its key's next caller;
 2. the services the run needs, each before the one it is given to;
 3. each filter, in order: one that returns `Nothing` lets the request go on, and one that returns a result answers the request, which skips to step 7;
 4. the factory, for a controller class with a default instance ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory));
@@ -267,7 +267,7 @@ The host runs the request through these steps, in this order:
 |A result's body is held for the result, and a response's for the response, and goes with it|`RDWebCallProviderTests.AnObjectABodyIs_IsHeldForTheResult_AndForItsResponse`|
 |A valid token reaches the action; RD-VBA reads only its scheme's claims, and every role|`RDWebAuthenticationTests.AValidToken_ReachesTheAction_AndRDVBAReadsOnlyTheAllowListedClaims_AndEveryRole`|
 |A policy's scheme authenticates its requests, with no default scheme|`RDWebAuthenticationTests.APolicysScheme_AuthenticatesItsRequests_ThoughThereIsNoDefaultScheme`|
-|A request to a kept machine's controller is made by an anonymous user|`RDWebAuthenticationTests.AKeptControllersRequest_IsMadeByAnAnonymousUser_ThoughItCarriesAValidToken`|
+|A request to a kept machine's controller is given its own caller's user|`RDWebAuthenticationTests.AKeptControllersRequest_IsGivenItsOwnCallersUser_AndNoOneElses`|
 |`X-Forwarded-Proto` is believed from loopback and the known proxies only|`RDWebAuthenticationTests.ForwardedProto_IsBelieved_FromLoopbackAndTheKnownProxiesOnly`|
 |Each startup error of authentication names why, and serves nothing|`RDWebAuthenticationTests.EachStartupError_NamesWhy_AndNoRequestIsServed`|
 |Without a valid token, an authorized endpoint answers `401` and runs nothing|`RDWebAuthenticationTests.AnAuthorizedEndpoint_Answers401_WithoutAValidToken_AndRunsNothing`|

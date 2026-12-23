@@ -377,7 +377,7 @@ public sealed class RDWebCallProviderTests
         var request = new DefaultHttpContext { User = principal };
         var user = ObjectOf("RDWeb.RequestContext.User/get",
             O(ObjectOf("RDWeb.Requests.ContextOf/method",
-                S(RDWebRequests.RequestOf(request, new Dictionary<string, FrozenSet<string>>(), anonymous: false).ToJsonString()))));
+                S(RDWebRequests.RequestOf(request, new Dictionary<string, FrozenSet<string>>()).ToJsonString()))));
 
         string[] candidates = ["Admin", "admin", "Reader", "Other", "Mapped", "Guest", "Elsewhere", "ada@example.com", "roles", ""];
         var answers = candidates.Select(role => (role, BooleanOf("RDWeb.ClaimsUser.IsInRole/method", O(user), S(role)))).ToArray();

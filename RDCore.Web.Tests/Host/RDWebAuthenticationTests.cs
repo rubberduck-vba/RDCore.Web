@@ -276,24 +276,32 @@ public sealed class RDWebAuthenticationTests
         Assert.AreEqual("tid", claims.Single()!["type"]!.GetValue<string>(), "the claims are those its own scheme allows");
     }
 
+    // one key's program, three callers: each request is given its own caller's user, on actions that ask for none.
     [TestMethod]
-    public async Task AKeptControllersRequest_IsMadeByAnAnonymousUser_ThoughItCarriesAValidToken()
+    public async Task AKeptControllersRequest_IsGivenItsOwnCallersUser_AndNoOneElses()
     {
         var games = ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
-            .Annotation(RDWebAnnotations.KeptMachine, "game")
-            .Member("Start", MemberKind.Function, [(RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])]);
+            .Annotation(RDWebAnnotations.KeptMachine, "game").Blank()
+            .Member("Start", MemberKind.Function, [(RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])])
+            .Member("State", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["state"])]);
         var program = Program(Recorded(Site), EntryPoint(), games);
         await using var host = await StartedAsync(program, Scheme("Site"));
-        using var message = new HttpRequestMessage(HttpMethod.Post, "api/games/g1/new");
-        message.Headers.Authorization = new("Bearer", Token(Ada("Admin")));
+        var grace = Ada("Reader");
+        grace["oid"] = "0002";
+        grace["name"] = "Grace";
 
-        using var response = await host.Application.GetTestClient().SendAsync(message, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, await SendAsync(host, HttpMethod.Post, "api/games/g1/new", Token(Ada("Admin"))));
+        Assert.AreEqual(HttpStatusCode.OK, await GetAsync(host, "api/games/g1/state", Token(grace)));
+        Assert.AreEqual(HttpStatusCode.OK, await GetAsync(host, "api/games/g1/state"));
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        var user = UserOf(Requests(program).Single());
-        Assert.IsFalse(user["isAuthenticated"]!.GetValue<bool>());
-        Assert.IsEmpty(user["claims"]!.AsArray());
-        Assert.IsEmpty(user["roles"]!.AsArray());
+        var seen = program.Made.Last().Invocations.Select(invocation =>
+        {
+            var user = UserOf(invocation);
+            var claims = user["claims"]!.AsArray().Select(claim => $"{claim!["type"]}={claim["value"]}").Order(StringComparer.Ordinal);
+            var roles = user["roles"]!.AsArray().Select(role => role!.GetValue<string>());
+            return $"{user["isAuthenticated"]!.GetValue<bool>()} {user["name"]?.GetValue<string>()} [{string.Join(",", roles)}] {string.Join(",", claims)}";
+        }).ToArray();
+        CollectionAssert.AreEqual(new[] { "True Ada [Admin] name=Ada,oid=0001", "True Grace [Reader] name=Grace,oid=0002", "False  [] " }, seen);
     }
 
     // '@Authorize on a kept controller, or on its actions, is asked of every request: the one that makes its key's program and each that reaches it. Knowing
@@ -337,6 +345,7 @@ public sealed class RDWebAuthenticationTests
         Assert.AreEqual(HttpStatusCode.OK, await SendAsync(host, HttpMethod.Get, "api/games/g1/state", Token(Ada("Admin"))));
         Assert.AreEqual(madeAtStartup + 1, program.Made.Count, "the same program serves the key");
         Assert.HasCount(2, program.Made.Last().Invocations);
+        Assert.IsTrue(program.Made.Last().Invocations.All(invocation => UserOf(invocation)["name"]!.GetValue<string>() == "Ada"), "its user is seen");
     }
 
     private async Task<HttpStatusCode> SendAsync(RDWebHostApplication host, HttpMethod method, string path, string? token)

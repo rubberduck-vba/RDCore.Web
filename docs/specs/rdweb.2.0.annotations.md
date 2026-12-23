@@ -363,8 +363,10 @@ program a caller reaches: any signed-in user who meets the policies and knows an
 ### Runtime Semantics
 
 A request with no valid token answers `401 Unauthorized`, with the scheme's `WWW-Authenticate` header, and one whose user does not meet a policy answers
-`403 Forbidden`. Neither response has a body, and nothing runs for either. On a controller with `'@KeptMachine`, RD-VBA is given an anonymous user,
-with or without `'@Authorize` ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+`403 Forbidden`. Neither response has a body, and nothing runs for either.
+
+On a controller with `'@KeptMachine`, as on any other, `Context.User` is the user of the request being run, with or without `'@Authorize`
+([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). What the program's code stores of a user stays for the next caller of that key.
 
 ### Implementation
 
