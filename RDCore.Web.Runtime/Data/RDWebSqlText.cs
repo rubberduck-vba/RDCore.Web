@@ -3,7 +3,7 @@ using System.Text;
 namespace RDCore.Web.Runtime.Data;
 
 // the SQL of a command as it is sent: the names it uses, in order of first use and each once in any case, are replaced with the server's numbered
-// parameters. Wrong is what keeps the text from being read for certain, or null: a text that has one is never sent.
+// parameters. Wrong is why the text is refused, or null: a text that has one is never sent.
 internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> Names, string? Wrong)
 {
     // reads the text as PostgreSQL's lexer does, since an @name left in it is the absolute-value operator before a column of that name. A place that two
@@ -122,7 +122,7 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
 
     private static bool IsWordPart(char c) => IsWordStart(c) || char.IsAsciiDigit(c) || c == '$';
 
-    // the name's @ can also end an operator, as in 'ids <@tags': only after the characters that end none of the server's own is it the name's for certain.
+    // the name's @ can also end an operator, as in 'ids <@tags': after a character that could make an operator with it, the text is refused.
     private static string? WrongAround(string sql, int at, int end)
     {
         var before = at > 0 ? sql[at - 1] : ' ';
