@@ -69,81 +69,31 @@ internal sealed record RDWebDataProvider(
         _ => DataError.dataCommandFailed,
     };
 
-    private static Func<object, JsonNode?>? PostgreSqlReads(string typeName, Type type)
+    // the columns read by their field type; a column of any other one is not read.
+    private static readonly Dictionary<Type, Func<object, JsonNode?>> PostgreSqlTypes = new()
+    {
+        [typeof(string)] = value => JsonValue.Create((string)value),
+        [typeof(bool)] = value => JsonValue.Create((bool)value),
+        [typeof(short)] = value => JsonValue.Create((short)value),
+        [typeof(int)] = value => JsonValue.Create((int)value),
+        [typeof(long)] = value => JsonValue.Create((long)value),
+        [typeof(float)] = value => JsonValue.Create((float)value),
+        [typeof(double)] = value => JsonValue.Create((double)value),
+        [typeof(decimal)] = value => JsonValue.Create((decimal)value),
+        [typeof(Guid)] = value => JsonValue.Create((Guid)value),
+        [typeof(byte[])] = value => JsonValue.Create<byte[]>((byte[])value),
+        // DateTime.MaxValue is how infinity is read.
+        [typeof(DateTime)] = value => (DateTime)value == DateTime.MaxValue ? throw new OverflowException() : JsonValue.Create((DateTime)value),
+        [typeof(DateOnly)] = value => JsonValue.Create(((DateOnly)value).ToDateTime(TimeOnly.MinValue)),
+        [typeof(TimeOnly)] = value => JsonValue.Create<TimeSpan>(((TimeOnly)value).ToTimeSpan()),
+    };
+
+    private static Func<object, JsonNode?>? PostgreSqlReads(string typeName, Type type) => typeName switch
     {
         // a function that returns nothing, such as pg_sleep.
-        if (typeName == "void")
-        {
-            return _ => null;
-        }
-
-        if (type == typeof(string))
-        {
-            // a json column is read as its value; return JsonValue.Create here to read it as its text.
-            return typeName is "json" or "jsonb" ? value => JsonNode.Parse((string)value) : value => JsonValue.Create((string)value);
-        }
-
-        if (type == typeof(bool))
-        {
-            return value => JsonValue.Create((bool)value);
-        }
-
-        if (type == typeof(short))
-        {
-            return value => JsonValue.Create((short)value);
-        }
-
-        if (type == typeof(int))
-        {
-            return value => JsonValue.Create((int)value);
-        }
-
-        if (type == typeof(long))
-        {
-            return value => JsonValue.Create((long)value);
-        }
-
-        if (type == typeof(float))
-        {
-            return value => JsonValue.Create((float)value);
-        }
-
-        if (type == typeof(double))
-        {
-            return value => JsonValue.Create((double)value);
-        }
-
-        if (type == typeof(decimal))
-        {
-            return value => JsonValue.Create((decimal)value);
-        }
-
-        if (type == typeof(Guid))
-        {
-            return value => JsonValue.Create((Guid)value);
-        }
-
-        if (type == typeof(byte[]))
-        {
-            return value => JsonValue.Create<byte[]>((byte[])value);
-        }
-
-        if (type == typeof(DateTime))
-        {
-            // DateTime.MaxValue is how infinity is read.
-            return value => (DateTime)value == DateTime.MaxValue ? throw new OverflowException() : JsonValue.Create((DateTime)value);
-        }
-
-        if (type == typeof(DateOnly))
-        {
-            return value => JsonValue.Create(((DateOnly)value).ToDateTime(TimeOnly.MinValue));
-        }
-
-        if (type == typeof(TimeOnly))
-        {
-            return value => JsonValue.Create<TimeSpan>(((TimeOnly)value).ToTimeSpan());
-        }
-
-        return null;
-    }
+        "void" => _ => null,
+        // a json column is read as its value; without this arm it is read as its text.
+        "json" or "jsonb" => value => JsonNode.Parse((string)value),
+        _ => PostgreSqlTypes.GetValueOrDefault(type),
+    };
 }
