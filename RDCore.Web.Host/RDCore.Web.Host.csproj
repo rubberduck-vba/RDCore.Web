@@ -23,4 +23,19 @@
     <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- the licence and the notices go with every published copy. RDCorePlatformNotices is the platform's THIRD-PARTY-NOTICES.txt, which release.yml passes:
+       it covers the packages RDCore.Runtime.Hosting brings. -->
+  <ItemGroup>
+    <None Include="..\LICENSE-GPLv3.md;..\NOTICE.md" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(RDCorePlatformNotices)" Condition="'$(RDCorePlatformNotices)' != ''" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- SkiaSharp and HarfBuzzSharp bring the symbols of their Windows libraries, 105 MB that no program reads. Taken out before the deps.json is written,
+       which must not name a file that isn't there. -->
+  <Target Name="LeaveOutNativeSymbols" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
