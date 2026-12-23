@@ -159,11 +159,11 @@ public sealed class RDWebAuthorizeParityTests
     }
 
     // sends one request, with one token, to both applications, compares the answers, and checks that RDWeb ran the action for a 200 only.
-    private async Task<(string Headers, string Body)> AssertParityAsync(ScriptedProgram program, ModuleDocumentSet set, string method, string path,
+    private async Task<(string Headers, string Body)> AssertParityAsync(ScriptedProgram program, int schemes, string method, string path,
         string credential, int expected)
     {
-        await using var rdweb = await RDWebAsync(program, set.Schemes);
-        await using var stock = await StockAsync(set.Schemes);
+        await using var rdweb = await RDWebAsync(program, schemes);
+        await using var stock = await StockAsync(schemes);
         var authorization = CredentialOf(credential);
 
         var aspNet = await SendAsync(stock, method, path, authorization);
@@ -173,11 +173,6 @@ public sealed class RDWebAuthorizeParityTests
         Assert.HasCount(expected == 200 ? 1 : 0, Requests(program));
         return (served.Headers, aspNet.Body);
     }
-
-    private readonly record struct ModuleDocumentSet(int Schemes);
-
-    private static readonly ModuleDocumentSet OneScheme = new(1);
-    private static readonly ModuleDocumentSet WithTwo = new(2);
 
     [TestMethod]
     [DataRow("GET", "api/bare/7", "none", 401)]
@@ -208,12 +203,12 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("GET", "api/anon/7", "bad signature", 200)]
     public async Task ARequestToAnAuthorizedAction_IsAnsweredAsAspNetCoresAuthorizeAnswersIt(string method, string path, string credential, int expected)
     {
-        var program = Program(Recorded([("JwtBearer", "Site")], Policy("Admins", role: "Admin")), EntryPoint(),
+        var program = RDWebAuthenticationTests.Program(Recorded([("JwtBearer", "Site")], Policy("Admins", role: "Admin")), EntryPoint(),
             Controller("Bare", "api/bare", [Authorize()], ("{id}", []), ("admins/{id}", [Authorize("Admins")]), ("open/{id}", [Anonymous()])),
             Controller("Administration", "api/admins", [Authorize("Admins")], ("{id}", [])),
             Anon());
 
-        await AssertParityAsync(program, OneScheme, method, path, credential, expected);
+        await AssertParityAsync(program, 1, method, path, credential, expected);
     }
 
     // a policy name of spaces only names no policy, as for [Authorize]: the default policy applies.
@@ -222,9 +217,10 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("Reader", 200)]
     public async Task APolicyNameOfSpaces_IsTheDefaultPolicy_AsForAspNetCore(string credential, int expected)
     {
-        var program = Program(Recorded([("JwtBearer", "Site")]), EntryPoint(), Controller("Spaces", "api/spaces", [], ("{id}", [Authorize("  ")])));
+        var program = RDWebAuthenticationTests.Program(Recorded([("JwtBearer", "Site")]), EntryPoint(),
+            Controller("Spaces", "api/spaces", [], ("{id}", [Authorize("  ")])));
 
-        await AssertParityAsync(program, OneScheme, "GET", "api/spaces/7", credential, expected);
+        await AssertParityAsync(program, 1, "GET", "api/spaces/7", credential, expected);
     }
 
     // with two schemes there is no default: a policy that names none, and a bare '@Authorize, add to the scheme another policy of the endpoint names.
@@ -236,10 +232,10 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("api/other/7", "Other Reader", 200)]
     public async Task WithTwoSchemes_APolicyWithNoSchemeAndABareAuthorize_JoinTheNamedOne_AsForAspNetCore(string path, string credential, int expected)
     {
-        var program = Program(Recorded(TwoSchemes, Policy("Admins", role: "Admin"), Policy("FromOther", scheme: "Other")), EntryPoint(),
+        var program = RDWebAuthenticationTests.Program(Recorded(TwoSchemes, Policy("Admins", role: "Admin"), Policy("FromOther", scheme: "Other")), EntryPoint(),
             Controller("FromOther", "api/other", [Authorize("FromOther")], ("{id}", [Authorize()]), ("admins/{id}", [Authorize("Admins")])));
 
-        await AssertParityAsync(program, WithTwo, "GET", path, credential, expected);
+        await AssertParityAsync(program, 2, "GET", path, credential, expected);
     }
 
     [TestMethod]
@@ -248,10 +244,11 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("Other Reader", 200)]
     public async Task WithTwoSchemes_TwoPoliciesOfTwoSchemes_AreAnsweredAsAspNetCoreAnswersThem(string credential, int expected)
     {
-        var program = Program(Recorded(TwoSchemes, Policy("FromSite", scheme: "Site"), Policy("FromOther", scheme: "Other")), EntryPoint(),
+        var program = RDWebAuthenticationTests.Program(Recorded(TwoSchemes, Policy("FromSite", scheme: "Site"), Policy("FromOther", scheme: "Other")),
+            EntryPoint(),
             Controller("Either", "api/either", [], ("{id}", [Authorize("FromSite"), Authorize("FromOther")])));
 
-        var (headers, _) = await AssertParityAsync(program, WithTwo, "GET", "api/either/7", credential, expected);
+        var (headers, _) = await AssertParityAsync(program, 2, "GET", "api/either/7", credential, expected);
 
         if (expected == 401)
         {
@@ -264,18 +261,18 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("Other Reader")]
     public async Task WithTwoSchemes_ABareAuthorizeUnderAllowAnonymous_IsServed_AsAspNetCoreServesIt(string credential)
     {
-        var program = Program(Recorded(TwoSchemes), EntryPoint(), Anon());
+        var program = RDWebAuthenticationTests.Program(Recorded(TwoSchemes), EntryPoint(), Anon());
 
-        await AssertParityAsync(program, WithTwo, "GET", "api/anon/7", credential, 200);
+        await AssertParityAsync(program, 2, "GET", "api/anon/7", credential, 200);
     }
 
     [TestMethod]
     public async Task AnAllowAnonymousAction_UnderAPolicyOfAScheme_KnowsItsUser_AsAspNetCoresDoes()
     {
-        var program = Program(Recorded(TwoSchemes, Policy("FromOther", scheme: "Other")), EntryPoint(),
+        var program = RDWebAuthenticationTests.Program(Recorded(TwoSchemes, Policy("FromOther", scheme: "Other")), EntryPoint(),
             Controller("Known", "api/known", [Authorize("FromOther")], ("open/{id}", [Anonymous()])));
 
-        var (_, aspNet) = await AssertParityAsync(program, WithTwo, "GET", "api/known/open/7", "Other Reader", 200);
+        var (_, aspNet) = await AssertParityAsync(program, 2, "GET", "api/known/open/7", "Other Reader", 200);
 
         Assert.AreEqual("true", aspNet, "the C# action's user is signed in");
         Assert.IsTrue(UserOf(Requests(program).Single())["isAuthenticated"]!.GetValue<bool>(), "and RD-VBA's is");
