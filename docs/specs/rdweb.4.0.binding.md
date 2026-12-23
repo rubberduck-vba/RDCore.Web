@@ -94,7 +94,7 @@ JSON.", "The request body of this endpoint is JSON (application/json)."), in Eng
 |The body replaces a query string value of the same name|`RDWebEndpointsHostingTests.APostedJsonBody_ReplacesAQueryStringValueOfTheSameName`|
 |A `POST` with no body reads nothing, whatever its media type, and its body parameter binds from the query string|`RDWebEndpointsHostingTests.APostWithNoBody_ReadsNothing_AndItsBodyParameterBindsFromTheQueryString`|
 |A body that is not valid JSON answers `400` and runs nothing|`RDWebEndpointsHostingTests.APostedBodyThatIsNotValidJson_AnswersBadRequest_AndRunsNothing`|
-|A body with a key given twice, or text that cannot be decoded, answers `400` and runs nothing|`RDWebEndpointsHostingTests.ABodyThatCannotBeReadWhole_AnswersBadRequest_AndRunsNothing`, and in RD-VBA `RDWebHostedControllerTests.ABodyThatCannotBeReadWhole_AnswersBadRequest_AndRunsNothing`, `RDWebHostedControllerTests.ABodyThatCannotBeReadWhole_OfAKeptMachinesRequest_AnswersBadRequest_AndRunsNothing`|
+|A body with a key given twice, or text that cannot be decoded, answers `400` and runs nothing|`RDWebEndpointsHostingTests.ABodyThatCannotBeReadWhole_AnswersBadRequest_AndRunsNothing`, and in RD-VBA `RDWebHostedBodyIntegrationTests.ABodyThatCannotBeReadWhole_AnswersBadRequest_AndRunsNothing`|
 |Any other JSON reaches the procedure as it was sent|`RDWebEndpointsHostingTests.ABodyThatCanBeReadWhole_ReachesTheProcedureAsItWasSent`|
 |A request whose body stops arriving ends as it failed, not as a `400`|`RDWebEndpointsHostingTests.ABodyThatStopsArriving_EndsTheRequestAsItFailed_AndRunsNothing`|
 |A body that is not JSON answers `415` and runs nothing|`RDWebEndpointsHostingTests.APostedBodyThatIsNotJson_AnswersUnsupportedMediaType_AndRunsNothing`|

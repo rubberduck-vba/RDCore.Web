@@ -5,7 +5,6 @@ using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
 using System.Net;
-using System.Text;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Tests.Hosting;
@@ -29,9 +28,6 @@ public sealed class RDWebKeptMachinesHostingTests
 
     private static readonly RDWebEndpoint Events = Kept(RDWebAnnotations.HttpGet, "Events", "events");
 
-    private static readonly RDWebEndpoint Play = RDWebEndpoint.FromAnnotation("GamesController", "api/games/{game}", "Play", ["move"],
-        RDWebAnnotations.HttpPost, "play", keptMachineKey: "game")!;
-
     // the application, the pool it serves the endpoints that keep no machine from (none here, and its machine is never asked), and the kept machines.
     private sealed class Served(RunningApplication app, RDWebMachinePool pool, RDWebKeptMachines kept, ScriptedProgram program) : IAsyncDisposable
     {
@@ -53,7 +49,7 @@ public sealed class RDWebKeptMachinesHostingTests
         var pool = await RDWebMachinePool.StartAsync(new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed())), OneMachine,
             TestContext.CancellationToken);
         var kept = new RDWebKeptMachines(program, new RDWebKeptMachinesOptions { MaxMachines = maxMachines });
-        var app = await RunningApplication.StartAsync(app => app.MapRDWebEndpoints([NewGame, Events, Play], pool, kept), TestContext.CancellationToken);
+        var app = await RunningApplication.StartAsync(app => app.MapRDWebEndpoints([NewGame, Events], pool, kept), TestContext.CancellationToken);
         return new Served(app, pool, kept, program);
     }
 
@@ -74,21 +70,24 @@ public sealed class RDWebKeptMachinesHostingTests
     [TestMethod]
     public async Task ABodyThatCannotBeReadWhole_AnswersBadRequest_AndTheKeysNextRequestRuns()
     {
-        await using var served = await ServeAsync(invocation => ProgramInvocationResult.Returned(
-            JsonValue.Create(invocation.Arguments.GetValueOrDefault("move") is JsonObject move ? move.Count : 0)));
-        using var made = await served.Client.PostAsync("api/games/g1/new", null, TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.OK, made.StatusCode, "the key's machine is made");
+        var program = new ScriptedProgram(() => new ScriptedMachine(invocation => ProgramInvocationResult.Returned(
+            JsonValue.Create(invocation.Arguments.GetValueOrDefault("move") is JsonObject move ? move.Count : 0))));
+        var play = RDWebEndpoint.FromAnnotation("GamesController", "api/games/{game}", "Play", ["move"], RDWebAnnotations.HttpPost, "play",
+            keptMachineKey: "game")!;
+        await using var pool = await RDWebMachinePool.StartAsync(program, new() { MinMachines = 0, MaxMachines = 1 }, TestContext.CancellationToken);
+        await using var kept = new RDWebKeptMachines(program, new RDWebKeptMachinesOptions());
+        await using var app = await InMemoryApplication.StartAsync(app => app.MapRDWebEndpoints([NewGame, play], pool, kept), TestContext.CancellationToken);
+        var made = await app.PostAsync("api/games/g1/new", "{}", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, made.Status, made.Body);
 
-        using var refused = await served.Client.PostAsync("api/games/g1/play", Json("{\"a\":1,\"a\":2}"), TestContext.CancellationToken);
-        using var next = await served.Client.PostAsync("api/games/g1/play", Json("{\"a\":1}"), TestContext.CancellationToken);
+        var refused = await app.PostAsync("api/games/g1/play", "{\"a\":1,\"a\":2}", TestContext.CancellationToken);
+        var next = await app.PostAsync("api/games/g1/play", "{\"a\":1}", TestContext.CancellationToken);
 
-        TestContext.WriteLine($"ROW fake, kept, a key given twice: {(int)refused.StatusCode}, next {(int)next.StatusCode}");
-        Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode);
-        Assert.AreEqual(HttpStatusCode.OK, next.StatusCode);
-        CollectionAssert.AreEqual(new[] { "NewGame", "Play" }, served.Program.Made.Single().Invocations.Select(each => each.Procedure).ToArray());
+        TestContext.WriteLine($"ROW fake, kept, a key given twice: {(int)refused.Status}, next {(int)next.Status}, {refused.Body}");
+        Assert.AreEqual(HttpStatusCode.BadRequest, refused.Status, refused.Body);
+        Assert.AreEqual(HttpStatusCode.OK, next.Status, next.Body);
+        CollectionAssert.AreEqual(new[] { "NewGame", "Play" }, program.Made.Single().Invocations.Select(each => each.Procedure).ToArray());
     }
-
-    private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
 
     [TestMethod]
     public async Task ARequestOfAKeyWithNoMachine_AnswersNotFound_AndMakesNone()

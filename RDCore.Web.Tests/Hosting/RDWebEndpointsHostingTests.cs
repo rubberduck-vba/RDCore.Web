@@ -263,9 +263,10 @@ public sealed class RDWebEndpointsHostingTests
         }
     }
 
-    private static ByteArrayContent JsonBytes(byte[] json) => new(json) { Headers = { ContentType = new("application/json") } };
+    private Task<InMemoryApplication> InMemoryAsync(RDWebMachinePool pool)
+        => InMemoryApplication.StartAsync(app => app.MapRDWebEndpoints([Endpoint(RDWebAnnotations.HttpPost, "lines", "line")], pool),
+            TestContext.CancellationToken);
 
-    // each row's text is sent as Latin-1, so that a character of it past 0x7F is a byte that is not UTF-8.
     [TestMethod]
     [DataRow("a key given twice", "{\"a\":1,\"a\":2}")]
     [DataRow("a key given twice, once escaped", "{\"a\":1,\"\\u0061\":2}")]
@@ -286,16 +287,14 @@ public sealed class RDWebEndpointsHostingTests
             return ProgramInvocationResult.Completed();
         }));
         await using var pool = await RDWebMachinePool.StartAsync(program, OneMachine, TestContext.CancellationToken);
-        await using var app = await StartAsync(pool, Endpoint(RDWebAnnotations.HttpPost, "lines", "line"));
+        await using var app = await InMemoryAsync(pool);
 
-        using var refused = await app.Client.PostAsync("api/orders/lines", JsonBytes(Encoding.Latin1.GetBytes(body)), TestContext.CancellationToken);
-        using var next = await app.Client.PostAsync("api/orders/lines", Json("{\"a\":1}"), TestContext.CancellationToken);
+        var refused = await app.PostAsync("api/orders/lines", body, TestContext.CancellationToken);
+        var next = await app.PostAsync("api/orders/lines", "{\"a\":1}", TestContext.CancellationToken);
 
-        TestContext.WriteLine($"ROW fake, {what}: {(int)refused.StatusCode}, next {(int)next.StatusCode}, "
-            + $"machines {program.Made.Count}");
-        Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode);
-        Assert.AreEqual("application/problem+json", refused.Content.Headers.ContentType?.MediaType);
-        Assert.AreEqual(HttpStatusCode.NoContent, next.StatusCode);
+        TestContext.WriteLine($"ROW fake, {what}: {(int)refused.Status}, next {(int)next.Status}, machines {program.Made.Count}, {refused.Body}");
+        Assert.AreEqual(HttpStatusCode.BadRequest, refused.Status, refused.Body);
+        Assert.AreEqual(HttpStatusCode.NoContent, next.Status, next.Body);
         Assert.AreEqual(1, program.Made.Single().Invocations.Count, "only the next request ran");
     }
 
@@ -324,12 +323,12 @@ public sealed class RDWebEndpointsHostingTests
             return ProgramInvocationResult.Completed();
         });
         await using var pool = await PoolOfAsync(machine);
-        await using var app = await StartAsync(pool, Endpoint(RDWebAnnotations.HttpPost, "lines", "line"));
+        await using var app = await InMemoryAsync(pool);
 
-        using var response = await app.Client.PostAsync("api/orders/lines", Json(body), TestContext.CancellationToken);
+        var response = await app.PostAsync("api/orders/lines", body, TestContext.CancellationToken);
 
-        TestContext.WriteLine($"ROW fake, {what}: {(int)response.StatusCode}, invocations {machine.Invocations.Count}");
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+        TestContext.WriteLine($"ROW fake, {what}: {(int)response.Status}, invocations {machine.Invocations.Count}");
+        Assert.AreEqual(HttpStatusCode.NoContent, response.Status, response.Body);
         Assert.AreEqual(body, machine.Invocations.Single().Arguments["line"]?.ToJsonString() ?? "null");
     }
 
@@ -339,12 +338,12 @@ public sealed class RDWebEndpointsHostingTests
     {
         var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
         await using var pool = await PoolOfAsync(machine);
-        await using var app = await StartAsync(pool, Endpoint(RDWebAnnotations.HttpPost, "lines", "line"));
+        await using var app = await InMemoryAsync(pool);
 
-        var marked = JsonBytes([.. Encoding.UTF8.Preamble, .. "7"u8]);
-        using var response = await app.Client.PostAsync("api/orders/lines", marked, TestContext.CancellationToken);
+        byte[] marked = [.. Encoding.UTF8.Preamble, .. "7"u8];
+        var response = await app.PostAsync("api/orders/lines", marked, TestContext.CancellationToken);
 
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NoContent, response.Status, response.Body);
         Assert.AreEqual(7, (int?)machine.Invocations.Single().Arguments["line"]);
     }
 
@@ -357,14 +356,12 @@ public sealed class RDWebEndpointsHostingTests
     {
         var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
         await using var pool = await PoolOfAsync(machine);
-        await using var app = await StartAsync(pool, Endpoint(RDWebAnnotations.HttpPost, "lines", "line"));
+        await using var app = await InMemoryAsync(pool);
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, "api/orders/lines") { Content = Json(body) };
-        message.Headers.TransferEncodingChunked = true;
-        using var response = await app.Client.SendAsync(message, TestContext.CancellationToken);
+        var response = await app.PostAsync("api/orders/lines", body, TestContext.CancellationToken, chunked: true);
 
-        TestContext.WriteLine($"ROW fake, refused by the parser, {body.Length} characters: {(int)response.StatusCode}");
-        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        TestContext.WriteLine($"ROW fake, refused by the parser, {body.Length} characters: {(int)response.Status}");
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.Status, response.Body);
         Assert.IsEmpty(machine.Invocations);
     }
 

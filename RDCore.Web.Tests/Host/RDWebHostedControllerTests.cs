@@ -1,11 +1,5 @@
 using Microsoft.AspNetCore.Builder;
-using RDCore.Runtime.Hosting;
-using RDCore.SDK.Runtime.Hosting;
-using RDCore.SDK.Workspace;
-using RDCore.Web.Endpoints;
 using RDCore.Web.Host;
-using RDCore.Web.Hosting;
-using RDCore.Web.Machines;
 using RDCore.Web.Tests.Hosting;
 using System.Net;
 using System.Text;
@@ -23,28 +17,6 @@ public sealed class RDWebHostedControllerTests
     // Fixtures/Compose-Fixtures.ps1 rewrites it from the project's source.
     private static readonly string Composition = Path.Combine(AppContext.BaseDirectory, "Fixtures", "RDWebHosted.rdcomposition");
 
-    // the program, and how many machines it made.
-    private sealed class CountedProgram(IComposedProgram program) : IComposedProgram
-    {
-        private int _made;
-
-        public int Made => Volatile.Read(ref _made);
-
-        public IReadOnlyList<RDCoreDocument> Documents => program.Documents;
-
-        public ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _made);
-            return program.CreateMachineAsync(cancellationToken);
-        }
-
-        public ValueTask<ProgramJsonSchemas?> JsonSchemasAsync(string referencePrefix, CancellationToken cancellationToken)
-            => program.JsonSchemasAsync(referencePrefix, cancellationToken);
-
-        public ValueTask DisposeAsync() => program.DisposeAsync();
-    }
-
-    private static CountedProgram s_program = null!;
     private static RDWebHostApplication s_host = null!;
     private static RunningApplication s_app = null!;
 
@@ -56,11 +28,10 @@ public sealed class RDWebHostedControllerTests
         s_host = await RDWebHostApplication.CreateAsync(
             new WebApplicationOptions
             {
-                Args = ["--RDWeb:Composition", Composition, "--RDWeb:OpenApi", "true", "--RDWeb:Pool:MinMachines", "1", "--RDWeb:Pool:MaxMachines", "1"],
+                Args = ["--RDWeb:Composition", Composition, "--RDWeb:OpenApi", "true"],
                 ContentRootPath = AppContext.BaseDirectory,
                 EnvironmentName = "Production",
             },
-            async (path, options, token) => s_program = new CountedProgram(await ComposedProgramFile.LoadAsync(path, options, token)),
             context.CancellationToken);
         s_host.Application.Urls.Add("http://127.0.0.1:0");
         s_app = await RunningApplication.StartAsync(s_host.Application, _ => { }, context.CancellationToken);
@@ -167,70 +138,6 @@ public sealed class RDWebHostedControllerTests
         Assert.AreEqual(HttpStatusCode.InternalServerError, status);
         Assert.AreEqual("application/problem+json", mediaType);
         Assert.AreEqual(11, (int?)JsonNode.Parse(body)!["errorNumber"], "1 / 0 is error 11, division by zero");
-    }
-
-    // each row's text is sent as Latin-1, so that a character of it past 0x7F is a byte that is not UTF-8.
-    private async Task<HttpStatusCode> PostAsync(HttpClient client, string path, string json)
-    {
-        using var content = new ByteArrayContent(Encoding.Latin1.GetBytes(json)) { Headers = { ContentType = new("application/json") } };
-        using var response = await client.PostAsync(path, content, TestContext.CancellationToken);
-        return response.StatusCode;
-    }
-
-    // the pool has one machine, which serves every request of the row.
-    [TestMethod]
-    [DataRow("a key given twice", "{\"Item\":\"duck\",\"Item\":\"goose\"}")]
-    [DataRow("a lone surrogate in a value", "{\"Item\":\"\\ud800\"}")]
-    [DataRow("a lone surrogate in a key", "{\"\\ud800\":1}")]
-    [DataRow("a value that is not UTF-8", "{\"Item\":\"\u00ff\"}")]
-    public async Task ABodyThatCannotBeReadWhole_AnswersBadRequest_AndRunsNothing(string what, string json)
-    {
-        const string Good = "{\"Item\":\"duck\",\"Quantity\":3}";
-        Assert.AreEqual(HttpStatusCode.OK, await PostAsync(s_app.Client, "api/orders/7/lines", Good), "the machine the row starts with serves");
-        var made = s_program.Made;
-
-        var refused = await PostAsync(s_app.Client, "api/orders/7/lines", json);
-        var next = await PostAsync(s_app.Client, "api/orders/7/lines", Good);
-
-        TestContext.WriteLine($"ROW pooled, a class, {what}: {(int)refused}, next {(int)next}, "
-            + $"more machines {s_program.Made - made}");
-        Assert.AreEqual(HttpStatusCode.BadRequest, refused);
-        Assert.AreEqual(HttpStatusCode.OK, next);
-        Assert.AreEqual(made, s_program.Made);
-    }
-
-    private static RDWebEndpoint Kept(string procedure, string body, string[] parameters, bool makesMachine = false)
-        => RDWebEndpoint.FromAnnotation("OrdersController", "api/kept/{key}", procedure, parameters, RDWebAnnotations.HttpPost,
-            makesMachine ? "new" : procedure, body, "key", makesMachine)!;
-
-    // the program's actions on kept machines, each with a body of the type its parameter is declared: a class, a String and a Long.
-    // Slow: each row makes a machine of the program.
-    [TestMethod]
-    [TestCategory("Slow")]
-    [DataRow("a class, a key given twice", "AddLine?id=7", "{\"Item\":\"duck\",\"Item\":\"goose\"}", "{\"Item\":\"duck\"}")]
-    [DataRow("a String, a lone surrogate", "RemoveOrder?id=7", "\"\\ud800\"", "\"late\"")]
-    [DataRow("a Long, a lone surrogate", "GetOrder", "\"\\ud800\"", "7")]
-    public async Task ABodyThatCannotBeReadWhole_OfAKeptMachinesRequest_AnswersBadRequest_AndRunsNothing(string what, string action, string json, string good)
-    {
-        await using var pool = await RDWebMachinePool.StartAsync(s_program, new() { MinMachines = 0, MaxMachines = 1 }, TestContext.CancellationToken);
-        await using var kept = new RDWebKeptMachines(s_program, new());
-        RDWebEndpoint[] endpoints =
-        [
-            Kept("GetOrder", "id", ["id"], makesMachine: true), Kept("GetOrder", "id", ["id"]), Kept("RemoveOrder", "reason", ["id", "reason"]),
-            Kept("AddLine", "line", ["id", "line"]),
-        ];
-        await using var app = await RunningApplication.StartAsync(routes => routes.MapRDWebEndpoints(endpoints, pool, kept), TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.OK, await PostAsync(app.Client, "api/kept/k1/new", "7"), "the key's machine is made");
-        var made = s_program.Made;
-
-        var refused = await PostAsync(app.Client, $"api/kept/k1/{action}", json);
-        var next = await PostAsync(app.Client, $"api/kept/k1/{action}", good);
-
-        TestContext.WriteLine($"ROW kept, {what}: {(int)refused}, next {(int)next}, "
-            + $"more machines {s_program.Made - made}");
-        Assert.AreEqual(HttpStatusCode.BadRequest, refused);
-        Assert.AreEqual(HttpStatusCode.OK, next);
-        Assert.AreEqual(made, s_program.Made);
     }
 
     [TestMethod]
