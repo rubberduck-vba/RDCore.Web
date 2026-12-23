@@ -214,13 +214,12 @@ A `json` or `jsonb` column reads as `JsonValue.Deserialize` reads the same text 
 
 A command that fails raises an error of RDWeb's enumeration `DataError`: code compares `Err.Number` with its member. `Err.Source` is `RDWeb`, and
 `Err.Description` is the member's description, in English or in French. The error's verbose text names the database and, for a command the server
-refused, its SQLSTATE, the SQLSTATE's name for the most common ones, and the constraint and the column the server gives. The editor shows it for an error
-the program does not handle.
-The server's own message is in the verbose text only for a mistake it finds by reading the SQL, such as an unknown column, with the parameters by their
-names: any other message can quote a value.
-RDWeb's host does not log it: it logs a
-warning only when a database cannot be reached, with the database's name and the SQLSTATE or the type of the failure. For an error the program does not
-handle, a visitor of the host's endpoints gets `Err.Description` and the number, never the server's message.
+refused, its SQLSTATE, the name of the most common ones, and the constraint and the column the server gives. The server's own message is added only for a
+mistake the server finds by reading the SQL, such as an unknown column, with the parameters by their names: any other message can quote a value.
+
+The editor shows the verbose text of an error the program does not handle. RDWeb's host does not log it: it logs a warning only when a database cannot be
+reached, with the database's name and the SQLSTATE or the type of the failure. For an error the program does not handle, a visitor of the host's endpoints
+gets `Err.Description` and the number, never the server's message.
 
 |Member|`Err.Number`|Raised when|
 |---|---|---|
@@ -242,8 +241,8 @@ If Err.Number = DataError.dataUniqueViolation Then
 End If
 ```
 
-A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 for a column, or `dataTooManyRows`, or `dataCommandFailed` for a
-second result set.
+A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 for a column, `dataTooManyRows`, or
+`dataCommandFailed` for a second result set.
 
 ---
 ## 11.7 Host Options
@@ -268,8 +267,8 @@ The host does not start when a database's `Provider` or `ConnectionString` is mi
 never its value. The host starts when a server is down: nothing connects until `Execute`.
 
 The library sets `Timezone=UTC`, `Include Error Detail=false`, `Log Parameters=false`, `Persist Security Info=false`, `Enlist=false` and
-the UTF-8 encoding (`Encoding`, `Client Encoding`), whatever the connection string says, and `Application Name=RDWeb` unless the string gives one. The command's time limit is the string's `Command Timeout`, 30 seconds
-unless given. TLS is required only when the string asks for it (`SSL Mode`).
+the UTF-8 encoding (`Encoding`, `Client Encoding`), whatever the connection string says, and `Application Name=RDWeb` unless the string gives one. The
+command's time limit is the string's `Command Timeout`, 30 seconds unless given. TLS is required only when the string asks for it (`SSL Mode`).
 
 > [!NOTE]
 > **Not implemented.** A program built as an executable has no databases: `Databases.Item` raises error 5.

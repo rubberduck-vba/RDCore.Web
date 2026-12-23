@@ -102,7 +102,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
     }
 
     // the parameters are read before anything connects, as RDJson reads an object: that can run the program's own Property Gets, and an error is given as it
-    // is. None given, or Nothing, is no value for any name.
+    // is. An argument left out, or Nothing, gives no name a value.
     private RuntimeSemanticsEvaluationResult Execute(ExtensionCall call, RDWebDatabase database)
     {
         JsonNode? parameters = null;
