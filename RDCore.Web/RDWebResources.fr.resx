@@ -154,7 +154,7 @@
     <value>Le statut et le corps du RDWeb.Result que la procédure renvoie.</value>
   </data>
   <data name="OpenApi_RuntimeError" xml:space="preserve">
-    <value>Une erreur d&apos;exécution, ou une exécution qui ne s&apos;est pas terminée. Une réponse 500 n&apos;a le detail, l&apos;errorNumber et l&apos;errorCode que dans l&apos;environnement Development.</value>
+    <value>Une erreur d&apos;exécution, ou une exécution qui ne s&apos;est pas terminée. Une telle réponse 500 n&apos;a le detail, l&apos;errorNumber et l&apos;errorCode que dans l&apos;environnement Development.</value>
   </data>
   <data name="OpenApi_Unavailable" xml:space="preserve">
     <value>Aucune machine ne peut exécuter la requête pour l&apos;instant.</value>

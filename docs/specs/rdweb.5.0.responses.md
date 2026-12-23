@@ -8,7 +8,7 @@ answers with a problem details body (RFC 9457, media type `application/problem+j
 |---|---|---|
 |The procedure completed and returned a value|`200 OK`|The value, as JSON ([§5.1](#51-returned-values)).|
 |The procedure completed and returned none|`204 No Content`|None.|
-|A run-time error the procedure did not handle|`500 Internal Server Error`|Problem details with the error's number and code ([§5.2](#52-run-time-errors)).|
+|A run-time error the procedure did not handle|`500 Internal Server Error`|Problem details, with the error's number and code in the Development environment only ([§5.2](#52-run-time-errors)).|
 |No machine was idle in time, or the machine refused the request|`503 Service Unavailable`|Problem details ([§5.3](#53-other-outcomes)).|
 |Any other outcome|`500 Internal Server Error`|Problem details ([§5.3](#53-other-outcomes)).|
 
@@ -42,7 +42,7 @@ members, and ASP.NET Core adds its own, such as `type`.
 |`errorNumber`|The error's number, as `Err.Number` gives it.|
 |`errorCode`|The error's diagnostic code, such as `VBR00011`: `VBR` for one the runtime raised, `VBA` for one the program raised ([**RD-VBAL §2.6.3** Runtime Errors](https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.2.6.3.runtime-errors.html)).|
 
-In any other environment, an error's description is neither sent nor logged, since it can hold data: the body has only the `type`, `title` and `status`
+In any other environment, RDCore.Web neither sends nor logs an error's description, since it can hold data: the body has only the `type`, `title` and `status`
 that ASP.NET Core gives a `500`. It has no `detail`, `errorNumber`, `errorCode`, module or procedure name, so a client of a live site must not count on
 `errorNumber`. To read an error's description, make the request again on your own machine, with the application in the Development environment.
 

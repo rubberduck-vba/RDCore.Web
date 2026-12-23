@@ -29,7 +29,7 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// <c>500</c>.</item>
     /// <item>In the Development environment, the body of a <c>500</c> says what happened: for a run-time error, its description, its <c>errorNumber</c> and
     /// its diagnostic code, <c>errorCode</c>. In any other environment, it has only the <c>type</c>, <c>title</c> and <c>status</c> ASP.NET Core gives a
-    /// <c>500</c>. Each such answer is logged as an error in the category <c>RDCore.Web.Requests</c>, with the outcome, the error's number, the module and
+    /// <c>500</c>. Each such answer is logged as an error in the category <c>RDCore.Web.Requests</c>, with the outcome, the error's number, the endpoint's module and
     /// the procedure, and without the error's description; a run that a visitor who left interrupted is not logged.</item>
     /// <item>A body that is not valid JSON answers <c>400</c>, and one that is not of the JSON media type answers <c>415</c>, before the procedure
     /// runs.</item>
