@@ -312,6 +312,21 @@ public sealed class RDWebDatabaseTests
     }
 
     [TestMethod]
+    public void ATextValueThatCannotBeSent_IsAnInvalidValue_AndNothingConnects()
+    {
+        foreach (var character in new[] { '\0', '\ud800', '\udc00' })
+        {
+            var source = new FakeDataSource();
+
+            var outcome = Execute(source, sql: Delete, parameters: new JsonObject { ["id"] = $"value_Secret{character}" });
+
+            Assert.AreEqual((DataError.dataInvalidValue, 0), (outcome.Error, source.Opened), $"U+{(int)character:X4}");
+            Assert.Contains("'@id'", outcome.Verbose);
+            Assert.DoesNotContain("_Secret", outcome.ToString());
+        }
+    }
+
+    [TestMethod]
     public void ParametersThatAreNotAnObject_AreError13_AndNothingConnects()
     {
         AssertRefused(13, Delete, new JsonArray("value_Secret"));

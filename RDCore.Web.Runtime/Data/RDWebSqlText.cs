@@ -10,9 +10,15 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
     // servers, or two settings of one, read differently is refused.
     public static RDWebSqlText PostgreSql(string sql)
     {
-        if (Unsendable(sql))
+        if (IsUnsendable(sql))
         {
             return Refused("has a character that can't be sent: a null character, or half of a surrogate pair");
+        }
+
+        // with no @ there is no name to misread: whatever else is wrong with the text, the server answers for it.
+        if (!sql.Contains('@'))
+        {
+            return new RDWebSqlText(sql, [], null);
         }
 
         var names = new List<string>();
@@ -25,7 +31,7 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
             switch (sql[i])
             {
                 case '\'':
-                    i = EndOfString(sql, i + 1, escapes: false, out wrong);
+                    i = EndOfString(sql, i + 1, out wrong);
                     break;
                 case '"':
                     i = EndOfQuotedName(sql, i + 1, out wrong);
@@ -60,13 +66,7 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
                     i = EndOfNumber(sql, i, out wrong);
                     break;
                 case var letter when IsWordStart(letter):
-                    var word = i;
                     i = EndOfWord(sql, i);
-                    if (i - word == 1 && letter is ('e' or 'E') && At(sql, i) == '\'')
-                    {
-                        i = EndOfString(sql, i + 1, escapes: true, out wrong);
-                    }
-
                     break;
                 default:
                     i++;
@@ -83,15 +83,16 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
 
     private static char At(string sql, int index) => index < sql.Length ? sql[index] : '\0';
 
-    private static bool Unsendable(string sql)
+    // a null character, or half of a surrogate pair, which UTF-8 can't hold.
+    public static bool IsUnsendable(string text)
     {
-        for (var i = 0; i < sql.Length; i++)
+        for (var i = 0; i < text.Length; i++)
         {
-            if (char.IsHighSurrogate(sql[i]) && char.IsLowSurrogate(At(sql, i + 1)))
+            if (char.IsHighSurrogate(text[i]) && char.IsLowSurrogate(At(text, i + 1)))
             {
                 i++;
             }
-            else if (sql[i] == '\0' || char.IsSurrogate(sql[i]))
+            else if (text[i] == '\0' || char.IsSurrogate(text[i]))
             {
                 return true;
             }
@@ -125,7 +126,8 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
     private static string? WrongAround(string sql, int at, int end)
     {
         var before = at > 0 ? sql[at - 1] : ' ';
-        if (before is '<' or '@' or '^' or '?' or '&' or '#' or '~' or '!' or '`' || (before == '|' && (at < 2 || sql[at - 2] != '|')))
+        var first = at > 1 ? sql[at - 2] : ' ';
+        if (before is '<' or '@' or '^' or '?' or '&' or '#' or '~' or '!' or '`' || (before == '|' && first != '|') || (before == '-' && first == '@'))
         {
             return $"has '{before}@' directly before a name: put a space before the @ of a parameter, or after the @ of an operator";
         }
@@ -143,7 +145,7 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
         return from;
     }
 
-    // where a number runs into a word, versions of the server differ on where the word starts, and so on what its $ or the quote after it opens.
+    // where a number runs into a word, versions of the server differ on where the word starts, and so on whether its $ opens a quote.
     private static int EndOfNumber(string sql, int from, out string? wrong)
     {
         wrong = null;
@@ -160,9 +162,9 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
 
         var word = end;
         end = EndOfWord(sql, end);
-        if (At(sql, end) == '\'' || sql.IndexOf('$', word, end - word) >= 0)
+        if (sql.IndexOf('$', word, end - word) >= 0)
         {
-            wrong = "has a number directly before a word and a quote: put a space between them";
+            wrong = "has a number directly before a word that has a $: put a space between them";
         }
 
         return end;
@@ -248,9 +250,10 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
         return close + tag.Length;
     }
 
-    // the end of a string whose content starts at an index. With escapes, a backslash takes the character after it; without, it does so only on a server
-    // whose standard_conforming_strings is off, which changes where the string ends when that character is a quote.
-    private static int EndOfString(string sql, int from, bool escapes, out string? wrong)
+    // the end of a string whose content starts at an index, whichever way the server reads its backslashes: as characters, or, in E'...' and wherever its
+    // standard_conforming_strings is off, as taking the character after them. The two differ on where the string ends only when that character is a quote,
+    // which is refused. So the parts of a string continued on the next line can be read as strings of their own.
+    private static int EndOfString(string sql, int from, out string? wrong)
     {
         wrong = null;
         for (; from < sql.Length; from++)
@@ -258,59 +261,24 @@ internal readonly record struct RDWebSqlText(string Text, IReadOnlyList<string> 
             if (sql[from] == '\\')
             {
                 from++;
-                if (!escapes && At(sql, from) == '\'')
+                if (At(sql, from) == '\'')
                 {
-                    wrong = "has a backslash directly before a quote, which a server's settings can read two ways: write the string as "
-                        + @"E'...', with \\ for each backslash";
+                    wrong = @"has a backslash directly before a quote, which can be read two ways: write '' for a quote, or E'...' with \\ for each backslash";
                     return from;
                 }
             }
             else if (sql[from] == '\'')
             {
-                if (At(sql, from + 1) == '\'')
-                {
-                    from++;
-                }
-                else if (Continuation(sql, from + 1) is var quote and >= 0)
-                {
-                    from = quote;
-                }
-                else
+                if (At(sql, from + 1) != '\'')
                 {
                     return from + 1;
                 }
+
+                from++;
             }
         }
 
         wrong = "has a string that never closes";
         return from;
-    }
-
-    // the opening quote of a string's next part, which has at least one line end before it and only spaces and line comments, or -1.
-    private static int Continuation(string sql, int from)
-    {
-        var isNextLine = false;
-        while (from < sql.Length)
-        {
-            switch (sql[from])
-            {
-                case '\r' or '\n':
-                    isNextLine = true;
-                    from++;
-                    break;
-                case ' ' or '\t' or '\f' or '\v':
-                    from++;
-                    break;
-                case '-' when At(sql, from + 1) == '-':
-                    from = EndOfLine(sql, from);
-                    break;
-                case '\'' when isNextLine:
-                    return from;
-                default:
-                    return -1;
-            }
-        }
-
-        return -1;
     }
 }

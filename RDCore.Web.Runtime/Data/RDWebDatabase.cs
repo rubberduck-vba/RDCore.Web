@@ -81,6 +81,12 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
                     $"the parameter '@{name}' is an object or an array: for a json column, give its text, from JsonValue.Serialize");
             }
 
+            if (value is string given && RDWebSqlText.IsUnsendable(given))
+            {
+                return RDWebDataOutcome.Failed(DataError.dataInvalidValue,
+                    $"{Name}: the parameter '@{name}' has a character that can't be sent: a null character, or half of a surrogate pair");
+            }
+
             values[i] = parameter;
         }
 

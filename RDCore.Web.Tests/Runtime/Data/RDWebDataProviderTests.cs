@@ -54,6 +54,8 @@ public sealed class RDWebDataProviderTests
     [DataRow("22001", -2147217495)]
     [DataRow("22021", -2147217495)]
     [DataRow("22P05", -2147217495)]
+    [DataRow("2201W", -2147217495)]
+    [DataRow("2201X", -2147217495)]
     [DataRow("22012", -2147217501)]
     public void AServersError_IsTheNumberOfItsSqlState(string state, int number)
         => Assert.AreEqual(number, (int)Provider.ErrorOf(new PostgresException("refused", "ERROR", "ERROR", state)));
