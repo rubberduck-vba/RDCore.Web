@@ -452,7 +452,7 @@ public sealed class RDWebAuthenticationTests
         Assert.IsLessThanOrEqualTo(1, program.Made.Count, "the pool made no machine: at most Program.Run's");
     }
 
-    // '@Authorize Admins is '@Authorize("Admins"), and an argument past the policy is a comment: '@Authorize("Admins", "Editors") is the Admins policy, and
+    // '@Authorize Admins is '@Authorize("Admins"), and an argument past the policy is ignored: '@Authorize("Admins", "Editors") is the Admins policy, and
     // Editors, which Program.Run does not add, is not read.
     [TestMethod]
     [DataRow("a name", "Reader", HttpStatusCode.Forbidden)]

@@ -284,7 +284,7 @@ public sealed class RDWebEndpointReaderTests
     }
 
     // an argument written as a name is the string of its text ('@HttpGet orders is '@HttpGet("orders")), and an argument past an annotation's last
-    // parameter is a comment, which nothing reads.
+    // parameter is ignored.
     [TestMethod]
     public void AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead()
     {

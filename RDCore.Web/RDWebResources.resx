@@ -139,7 +139,7 @@
     <value>{0} is not an HTTP status code: Results.Status takes a code from {1} to {2}, and raises error 5 for any other.</value>
   </data>
   <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
-    <value>&apos;@KeptMachine needs its key, the route parameter whose value keys the controller&apos;s machines, written as a name or a string: &apos;@KeptMachine game.</value>
+    <value>&apos;@KeptMachine needs its key, the route parameter whose value keys the controller&apos;s machines, written as a name or a string, with a colon before any comment: &apos;@KeptMachine game : one per game.</value>
   </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
@@ -208,6 +208,6 @@
     <value>its {0} is not written as its declaration takes it ({1}; a string literal for Text)</value>
   </data>
   <data name="Annotation_LeftoverText" xml:space="preserve">
-    <value>text that is not an argument follows it, and a comment after an annotation starts with a colon</value>
+    <value>text that is neither an argument nor another annotation follows it, and a comment after an annotation starts with a colon</value>
   </data>
 </root>

@@ -139,7 +139,7 @@
     <value>{0} n&apos;est pas un code d&apos;état HTTP : Results.Status prend un code de {1} à {2}, et lève l&apos;erreur 5 pour tout autre.</value>
   </data>
   <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
-    <value>&apos;@KeptMachine demande sa clé, le paramètre de route dont la valeur sert de clé aux machines du contrôleur, écrite comme un nom ou une chaîne : &apos;@KeptMachine game.</value>
+    <value>&apos;@KeptMachine demande sa clé, le paramètre de route dont la valeur sert de clé aux machines du contrôleur, écrite comme un nom ou une chaîne, avec un deux-points avant tout commentaire : &apos;@KeptMachine game : un par partie.</value>
   </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
@@ -208,6 +208,6 @@
     <value>son {0} n&apos;est pas écrit comme sa déclaration le prend ({1}; un littéral de chaîne pour Text)</value>
   </data>
   <data name="Annotation_LeftoverText" xml:space="preserve">
-    <value>du texte qui n&apos;est pas un argument le suit, et un commentaire après une annotation commence par un deux-points</value>
+    <value>du texte qui n&apos;est ni un argument ni une autre annotation le suit, et un commentaire après une annotation commence par un deux-points</value>
   </data>
 </root>
