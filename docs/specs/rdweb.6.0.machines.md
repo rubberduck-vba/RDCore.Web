@@ -114,8 +114,8 @@ aborts a request while it waits leaves the machine to the next one.
 ---
 ## 6.3 Metrics
 
-The RDCore.Web host publishes four .NET metrics on the meter `RDCore.Web` when it serves a composition. `dotnet-counters` and an OpenTelemetry collector
-read them, for example `dotnet-counters monitor --process-id <id> --counters RDCore.Web`.
+The RDCore.Web host publishes four .NET metrics on the meter `RDCore.Web` when it serves a composition. `dotnet-counters` reads them from the running host,
+for example `dotnet-counters monitor --process-id <id> --counters RDCore.Web`.
 
 |Instrument|Kind|Reads|
 |---|---|---|
@@ -128,8 +128,8 @@ read them, for example `dotnet-counters monitor --process-id <id> --counters RDC
 counts the kept machines that are abandoned. `rdcore.web.pool.failed` does not count a making whose request was aborted or passed its deadline before the
 making failed, or a kept machine that cannot be made: its request gets the error.
 
-When the pool cannot make a machine and no request gets that failure as its error, the pool also logs an error, with the exception: the failed machine was
-replacing one the pool let go, or its request waits for another machine.
+Once started, when the pool cannot make a machine and no request gets that failure as its error, the pool also logs an error, with the exception: the failed
+machine was replacing one the pool let go, or its request waits for another machine.
 
 ---
 ## Implementation

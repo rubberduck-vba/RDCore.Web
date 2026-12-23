@@ -93,8 +93,8 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// <param name="options">The pool's size and limits.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <param name="timeProvider">The clock of the pool's deadlines; <see cref="TimeProvider.System"/> by default.</param>
-    /// <param name="logger">Where the pool logs, as an error, a machine it could not make when no request gets that failure as its error; nothing is logged
-    /// without it.</param>
+    /// <param name="logger">Where the pool, once started, logs as an error a machine it could not make when no request gets that failure as its error; nothing is
+    /// logged without it.</param>
     /// <returns>The pool, started.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="RDWebMachinePoolOptions.MaxMachines"/> is less than 1, <see cref="RDWebMachinePoolOptions.MinMachines"/> is negative or more than the
