@@ -14,7 +14,6 @@ using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Host;
 using RDCore.Web.Tests.Hosting;
 using RDCore.Web.Tests.Runtime.Data;
-using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -492,8 +491,8 @@ public sealed partial class RDWebDatabaseEndToEndTests
     // the premise of the tests of a Date: in a zone that is UTC, a conversion by the machine's zone would change nothing.
     private static void AssertTheMachineIsNotInUtc()
         => Assert.AreNotEqual(TimeSpan.Zero, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 7, 1, 23, 30, 0)),
-            string.Create(CultureInfo.InvariantCulture, $"This test needs a machine whose time zone is not UTC, and this one's is {TimeZoneInfo.Local.Id}: "
-                + "on Linux, set the environment variable TZ to America/Toronto."));
+            $"This test needs a machine whose time zone is not UTC, and this one's is {TimeZoneInfo.Local.Id}: on Linux, set the environment variable TZ to "
+                + "America/Toronto.");
 
     private static void AssertJson(string expected, string actual)
         => Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual)), $"expected {expected}; got {actual}");
