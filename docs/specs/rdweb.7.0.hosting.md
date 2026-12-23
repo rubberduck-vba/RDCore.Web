@@ -121,7 +121,7 @@ that has a value, as a string), and records the application with it. A `Run` tha
 |`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the `Module.Function` that makes one. It wins over a `'@Service` class of its name.|
 |`UseFilter`|A filter: a `Module.Function` that runs before each controller, in the order the filters are added.|
 |`Authentication.JwtBearer(Name)`, `Authentication.OpenIdConnect(Name)`|A scheme the host's configuration declares, by its name and its kind ([§7.4](#74-authentication)).|
-|`Authorization.AddPolicy(Name, [RequiredRole], [RequiredClaim], [ClaimValue], [Scheme])`|A policy that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): a user its scheme, or the default scheme, signs in, who has the role and the claim, of the value when one is given. A policy needs a name, and a role, a claim or a scheme; a value needs its claim. Otherwise, error 5.|
+|`Authorization.AddPolicy(Name, [RequiredRole], [RequiredClaim], [ClaimValue], [Scheme])`|A policy that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): a user its scheme signs in, or, when no policy of the endpoint names one, the default scheme, who has the role and the claim, of the value when one is given. A policy needs a name, and a role, a claim or a scheme; a value needs its claim. Otherwise, error 5.|
 |`Configuration`|Nothing: it reads the host's configuration.|
 
 A service's lifetime says when another object of it is made:
@@ -167,11 +167,10 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A factory is not a public `Function` of its class, or a registration or a filter names no public `Function` of a standard module.|Name a public `Function`.|
 |`Program.Run` names an authentication scheme that the host's configuration does not declare, or declares as another kind.|Declare it in `RDWeb:Authentication` ([§7.4](#74-authentication)), with its kind.|
 |The host's configuration declares a scheme that `Program.Run` does not name, or the program has no `Program.Run`.|Name it in `Program.Run`, or remove its section.|
-|`'@Authorize` with no policy, or a policy that names no scheme, and the host has no default scheme.|Declare one `JwtBearer` scheme, or name the scheme in the policy.|
+|No policy of an endpoint's `'@Authorize` names a scheme, the endpoint has no `'@AllowAnonymous`, and the host has no default scheme.|Declare one `JwtBearer` scheme, or name the scheme in a policy.|
 |`'@Authorize` names a policy that `Program.Run` does not add.|Add the policy.|
 |An annotation the host reads has a required argument left out, or an argument written as a number or an expression ([§2.0](rdweb.2.0.annotations.md)). The message names the annotation, its module or procedure, its line and how it differs.|Write the argument as a string or a name: `'@KeptMachine game`.|
 |A policy names a scheme that `Program.Run` does not name.|Name the scheme.|
-|`'@Authorize` on a controller with `'@KeptMachine`, or on one of its actions.|Remove it: anyone who knows a key reaches its machine.|
 |A scheme's section is not valid ([§7.4](#74-authentication)), or `RDWeb:ForwardedHeaders:KnownProxies` holds a value that is not an IP address.|Fix the key the message names.|
 
 ---
@@ -197,8 +196,8 @@ RDWeb__Authentication__Extension__Audiences=api://<application>
 RDWeb__Authentication__Extension__Claims=oid,tid
 ```
 
-The default scheme is the only `JwtBearer` scheme; with two or more there is none. It authenticates every request, and `'@Authorize` with no policy,
-or a policy that names no scheme, requires its user.
+The default scheme is the only `JwtBearer` scheme; with two or more there is none. It authenticates every request, and an endpoint whose policies name
+no scheme requires its user.
 
 > [!NOTE]
 > **Not implemented.** The kinds `OpenIdConnect` and `StripeSignature` are a startup error.
@@ -271,10 +270,14 @@ The host runs the request through these steps, in this order:
 |A request to a kept machine's controller is made by an anonymous user|`RDWebAuthenticationTests.AKeptControllersRequest_IsMadeByAnAnonymousUser_ThoughItCarriesAValidToken`|
 |`X-Forwarded-Proto` is believed from loopback and the known proxies only|`RDWebAuthenticationTests.ForwardedProto_IsBelieved_FromLoopbackAndTheKnownProxiesOnly`|
 |Each startup error of authentication names why, and serves nothing|`RDWebAuthenticationTests.EachStartupError_NamesWhy_AndNoRequestIsServed`|
-|Without a valid token, an authorized endpoint answers `401` and runs nothing|`RDWebAuthenticationTests.AnAuthorizedEndpoint_Answers401WithProblemDetails_WithoutAValidToken_AndRunsNothing`|
+|Without a valid token, an authorized endpoint answers `401` and runs nothing|`RDWebAuthenticationTests.AnAuthorizedEndpoint_Answers401_WithoutAValidToken_AndRunsNothing`|
 |A policy's role and claim are read from the token; a user who fails it is answered `403`|`RDWebAuthenticationTests.APolicysRole_IsTheTokensRoles`, `RDWebAuthenticationTests.APolicysClaim_IsReadFromTheToken_NotFromTheAllowList`|
 |`'@AllowAnonymous` lifts the controller's `'@Authorize` for its action only|`RDWebAuthenticationTests.AllowAnonymous_LiftsTheControllersAuthorize_ForItsActionOnly`|
-|Mapped without the host, an endpoint with `'@Authorize` or `'@AllowAnonymous` is refused|`RDWebEndpointsHostingTests.AnEndpointWithAuthorizeOrAllowAnonymous_IsNeverMappedWithoutTheHost_SoNothingItProtectsIsServed`|
+|`'@Authorize` and `'@AllowAnonymous` answer as `[Authorize]` and `[AllowAnonymous]` do|`RDWebAuthorizeParityTests.ARequestToAnAuthorizedAction_IsAnsweredAsAspNetCoresAuthorizeAnswersIt`, `RDWebAuthorizeParityTests.APolicyNameOfSpaces_IsTheDefaultPolicy_AsForAspNetCore`|
+|With two schemes, a policy with no scheme and a bare `'@Authorize` join the named one|`RDWebAuthorizeParityTests.WithTwoSchemes_APolicyWithNoSchemeAndABareAuthorize_JoinTheNamedOne_AsForAspNetCore`, `RDWebAuthorizeParityTests.WithTwoSchemes_TwoPoliciesOfTwoSchemes_AreAnsweredAsAspNetCoreAnswersThem`|
+|An anonymous action under `'@Authorize` is served, and knows its user|`RDWebAuthorizeParityTests.WithTwoSchemes_ABareAuthorizeUnderAllowAnonymous_IsServed_AsAspNetCoreServesIt`, `RDWebAuthorizeParityTests.AnAllowAnonymousAction_UnderAPolicyOfAScheme_KnowsItsUser_AsAspNetCoresDoes`|
+|Mapped without the host, the application's own policies apply, and one without `UseAuthorization` runs nothing|`RDWebAuthorizeParityTests.MappedIntoAnotherApplication_AuthorizeUsesItsOwnPolicies`, `RDWebAuthorizeParityTests.MappedIntoAnApplicationWithoutAuthorization_AnAuthorizedEndpointRunsNothing`|
+|A kept controller with `'@Authorize` asks every request for its user, before a program is made or reached|`RDWebAuthenticationTests.AKeptControllerWithAuthorize_AsksEveryRequestForItsUser_BeforeAProgramIsMadeOrReached`|
 |The controller's `'@Authorize` and the action's policy both apply|`RDWebAuthenticationTests.TheControllersAuthorize_AndTheActionsPolicy_BothApply`|
 |An annotation the host reads whose arguments do not match its declaration stops the host, naming where and how|`RDWebAuthenticationTests.AnAnnotationWhoseArgumentsDoNotMatchItsDeclaration_IsAStartupError_NamingWhereAndHow`|
 |`'@Authorize Admins` and `'@Authorize("Admins", "Editors")` each require the Admins policy alone|`RDWebAuthenticationTests.AnAuthorizeWrittenAsAName_OrWithMoreArguments_RequiresItsOnePolicy`|

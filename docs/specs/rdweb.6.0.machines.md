@@ -70,8 +70,9 @@ A controller with `'@KeptMachine` ([§2.5](rdweb.2.0.annotations.md#25-keptmachi
 runs on its key's machine, which is never reset: its module-level variables, its objects and the rest of its state are what the key's earlier requests left.
 A game, a wizard or any other conversation of several requests keeps its state in a standard module.
 
-A request to such a controller is made by an anonymous user ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), and the controller never has
-`'@Authorize` ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): anyone who knows a key reaches its machine.
+A request to such a controller is made by an anonymous user ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), with or without `'@Authorize`
+([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)). `'@Authorize` decides who may call the controller. It does not decide whose kept
+program a caller reaches: any signed-in user who meets its policies and knows a key reaches that key's machine.
 
 ### Static Semantics
 
