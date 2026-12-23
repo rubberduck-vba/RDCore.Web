@@ -36,6 +36,70 @@ Ce fichier accompagne le code source de RDCore.Web.
   HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS,
   OR MODIFICATIONS.
   ```
+- ⚖️ **SkiaSharp, HarfBuzzSharp et ANGLE** — l'hôte publié pour Windows ou macOS contient aussi des bibliothèques natives de paquets NuGet que **RDCore.Runtime.Hosting** apporte : pour Windows, celles de **SkiaSharp.NativeAssets.Win32** et de **HarfBuzzSharp.NativeAssets.Win32**, publiés sous licence **MIT**, et d'**Avalonia.Angle.Windows.Natives**, dont la licence est ci-dessous; pour macOS, celles de **SkiaSharp.NativeAssets.macOS** et de **HarfBuzzSharp.NativeAssets.macOS**, publiés sous licence **MIT**.
+- ⚖️ **Licence MIT** — les avis de droit d'auteur de ces paquets, publiés sous cette licence, puis son texte, en anglais :
+  - **Swashbuckle.AspNetCore.SwaggerUI** : `Copyright (c) 2016 Richard Morris`
+  - **Microsoft.AspNetCore.Authentication.JwtBearer** et **Microsoft.Bcl.Cryptography** : `Copyright (c) .NET Foundation and Contributors`, `All rights reserved.`
+  - **Microsoft.IdentityModel.Abstractions**, **Microsoft.IdentityModel.JsonWebTokens**, **Microsoft.IdentityModel.Logging**, **Microsoft.IdentityModel.Protocols**, **Microsoft.IdentityModel.Protocols.OpenIdConnect**, **Microsoft.IdentityModel.Tokens** et **System.IdentityModel.Tokens.Jwt** : `Copyright (c) Microsoft Corporation`
+  - **SkiaSharp.NativeAssets.Win32**, **SkiaSharp.NativeAssets.macOS**, **HarfBuzzSharp.NativeAssets.Win32** et **HarfBuzzSharp.NativeAssets.macOS** : `Copyright (c) 2015-2016 Xamarin, Inc.`, `Copyright (c) 2017-2018 Microsoft Corporation.`
+
+  ```text
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+  ```
+
+- ⚖️ **ANGLE** — la licence d'**Avalonia.Angle.Windows.Natives**, en anglais :
+  ```text
+  // Copyright 2018 The ANGLE Project Authors.
+  // All rights reserved.
+  //
+  // Redistribution and use in source and binary forms, with or without
+  // modification, are permitted provided that the following conditions
+  // are met:
+  //
+  //     Redistributions of source code must retain the above copyright
+  //     notice, this list of conditions and the following disclaimer.
+  //
+  //     Redistributions in binary form must reproduce the above
+  //     copyright notice, this list of conditions and the following
+  //     disclaimer in the documentation and/or other materials provided
+  //     with the distribution.
+  //
+  //     Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+  //     Ltd., nor the names of their contributors may be used to endorse
+  //     or promote products derived from this software without specific
+  //     prior written permission.
+  //
+  // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  // "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+  // LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+  // FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+  // COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+  // INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+  // BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+  // LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  // CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+  // LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+  // ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+  // POSSIBILITY OF SUCH DAMAGE.
+  ```
+
+- ⚖️ **THIRD-PARTY-NOTICES.txt** — un paquet d'extension de RDCore.Web contient aussi ce fichier, qui provient de la plateforme RDCore. Il contient le texte de la licence **Apache-2.0**, ainsi que les licences et les avis des autres paquets que **RDCore.Runtime.Hosting** apporte. Les avis de tiers qu'il donne pour les paquets Linux de SkiaSharp et de HarfBuzzSharp sont aussi ceux de leurs paquets Windows et macOS.
 
 Le fichier de licence reproduit le texte officiel de la licence, en anglais. Une version française de cette licence est disponible sur demande.
 
@@ -92,6 +156,70 @@ This file accompanies the RDCore.Web source code.
   HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS,
   OR MODIFICATIONS.
   ```
+- ⚖️ **SkiaSharp, HarfBuzzSharp and ANGLE** — the host published for Windows or macOS also contains native libraries from NuGet packages that **RDCore.Runtime.Hosting** brings: for Windows, those of **SkiaSharp.NativeAssets.Win32** and **HarfBuzzSharp.NativeAssets.Win32**, published under the **MIT** licence, and of **Avalonia.Angle.Windows.Natives**, whose licence is below; for macOS, those of **SkiaSharp.NativeAssets.macOS** and **HarfBuzzSharp.NativeAssets.macOS**, published under the **MIT** licence.
+- ⚖️ **MIT licence** — the copyright notices of these packages, published under this licence, then its text:
+  - **Swashbuckle.AspNetCore.SwaggerUI**: `Copyright (c) 2016 Richard Morris`
+  - **Microsoft.AspNetCore.Authentication.JwtBearer** and **Microsoft.Bcl.Cryptography**: `Copyright (c) .NET Foundation and Contributors`, `All rights reserved.`
+  - **Microsoft.IdentityModel.Abstractions**, **Microsoft.IdentityModel.JsonWebTokens**, **Microsoft.IdentityModel.Logging**, **Microsoft.IdentityModel.Protocols**, **Microsoft.IdentityModel.Protocols.OpenIdConnect**, **Microsoft.IdentityModel.Tokens** and **System.IdentityModel.Tokens.Jwt**: `Copyright (c) Microsoft Corporation`
+  - **SkiaSharp.NativeAssets.Win32**, **SkiaSharp.NativeAssets.macOS**, **HarfBuzzSharp.NativeAssets.Win32** and **HarfBuzzSharp.NativeAssets.macOS**: `Copyright (c) 2015-2016 Xamarin, Inc.`, `Copyright (c) 2017-2018 Microsoft Corporation.`
+
+  ```text
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+  ```
+
+- ⚖️ **ANGLE** — the licence of **Avalonia.Angle.Windows.Natives**:
+  ```text
+  // Copyright 2018 The ANGLE Project Authors.
+  // All rights reserved.
+  //
+  // Redistribution and use in source and binary forms, with or without
+  // modification, are permitted provided that the following conditions
+  // are met:
+  //
+  //     Redistributions of source code must retain the above copyright
+  //     notice, this list of conditions and the following disclaimer.
+  //
+  //     Redistributions in binary form must reproduce the above
+  //     copyright notice, this list of conditions and the following
+  //     disclaimer in the documentation and/or other materials provided
+  //     with the distribution.
+  //
+  //     Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+  //     Ltd., nor the names of their contributors may be used to endorse
+  //     or promote products derived from this software without specific
+  //     prior written permission.
+  //
+  // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  // "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+  // LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+  // FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+  // COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+  // INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+  // BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+  // LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  // CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+  // LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+  // ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+  // POSSIBILITY OF SUCH DAMAGE.
+  ```
+
+- ⚖️ **THIRD-PARTY-NOTICES.txt** — an extension package of RDCore.Web also holds this file, from the RDCore platform. It has the text of the **Apache-2.0** licence, and the licences and notices of the other packages that **RDCore.Runtime.Hosting** brings. The third-party notices it gives for the Linux packages of SkiaSharp and HarfBuzzSharp are also those of their Windows and macOS packages.
 
 The licence file reproduces the official text of the licence, in English. A French version of this licence is available on request.
 
