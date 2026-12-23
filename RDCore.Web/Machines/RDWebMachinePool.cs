@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using System.Threading.Channels;
@@ -26,6 +27,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     private readonly Func<CancellationToken, Task<IProgramMachine>> _create;
     private readonly RDWebMachinePoolOptions _options;
     private readonly TimeProvider _time;
+    private readonly ILogger? _logger;
 
     // the idle machines, and a null for each vacant place, one that a machine left with no other in it: the request that reads it has the place.
     private readonly Channel<Pooled?> _idle = Channel.CreateUnbounded<Pooled?>();
@@ -35,10 +37,12 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     private int _size;
     private int _vacant;
     private int _abandoned;
+    private int _failed;
     private bool _disposed;
 
-    private RDWebMachinePool(Func<CancellationToken, Task<IProgramMachine>> create, RDWebMachinePoolOptions options, TimeProvider time)
+    private RDWebMachinePool(Func<CancellationToken, Task<IProgramMachine>> create, RDWebMachinePoolOptions options, TimeProvider time, ILogger? logger)
     {
+        _logger = logger;
         _create = create;
         _options = options;
         _time = time;
@@ -72,6 +76,12 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// </summary>
     public int Abandoned => Volatile.Read(ref _abandoned);
 
+    /// <summary>
+    /// How many times the pool, once started, could not make a machine, whether a request waited for it or not. A making whose request was aborted or passed
+    /// its deadline before the making failed is not counted.
+    /// </summary>
+    public int Failed => Volatile.Read(ref _failed);
+
     // told once the pool has dealt with a making that failed (the place given up, or kept by a request that waits again), on the thread that dealt with it,
     // outside the gate. Only the tests set it: they read the size or move the clock after it, not after the failure, which the pool handles a moment later.
     internal Action? FailedMakingHandled { get; set; }
@@ -83,13 +93,15 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     /// <param name="options">The pool's size and limits.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <param name="timeProvider">The clock of the pool's deadlines; <see cref="TimeProvider.System"/> by default.</param>
+    /// <param name="logger">Where the pool, once started, logs as an error a machine it could not make when no request gets that failure as its error; nothing is
+    /// logged without it.</param>
     /// <returns>The pool, started.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="RDWebMachinePoolOptions.MaxMachines"/> is less than 1, <see cref="RDWebMachinePoolOptions.MinMachines"/> is negative or more than the
     /// maximum, <see cref="RDWebMachinePoolOptions.RecycleAfter"/> is less than 1, a timeout is not positive, or a timeout with the stop timeout is more than 49 days.
     /// </exception>
     public static async Task<RDWebMachinePool> StartAsync(IComposedProgram program, RDWebMachinePoolOptions options,
-        CancellationToken cancellationToken, TimeProvider? timeProvider = null)
+        CancellationToken cancellationToken, TimeProvider? timeProvider = null, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(options);
@@ -104,7 +116,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(options), options, RDWebResources.Pool_InvalidLimit);
         }
 
-        var pool = new RDWebMachinePool(token => program.CreateMachineAsync(token).AsTask(), options, timeProvider ?? TimeProvider.System);
+        var pool = new RDWebMachinePool(token => program.CreateMachineAsync(token).AsTask(), options, timeProvider ?? TimeProvider.System, logger);
         try
         {
             for (var made = 0; made < options.MinMachines; made++)
@@ -261,7 +273,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
             {
                 return await MakeAsync(cancellationToken).ConfigureAwait(false);
             }
-            catch
+            catch (Exception exception)
             {
                 bool fails;
                 lock (_gate)
@@ -281,6 +293,12 @@ public sealed class RDWebMachinePool : IAsyncDisposable
                     }
                 }
 
+                // a request that waits again does not get the failure: the log is where it shows.
+                if (!fails)
+                {
+                    _logger?.LogError(exception, RDWebResources.Pool_MachineNotMade);
+                }
+
                 FailedMakingHandled?.Invoke();
                 if (fails)
                 {
@@ -295,7 +313,15 @@ public sealed class RDWebMachinePool : IAsyncDisposable
     private async Task<Pooled> MakeAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
+        try
+        {
+            return new Pooled(await _create(cancellationToken).ConfigureAwait(false));
+        }
+        catch when (!cancellationToken.IsCancellationRequested)
+        {
+            Interlocked.Increment(ref _failed);
+            throw;
+        }
     }
 
     // gives up a place the pool counted, for the next request that waits: it is written to the queue unless nobody can take it, and is then the pool's own,
@@ -381,7 +407,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
         {
             made = await MakeAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             // a request that waits makes one in its place, or the next that finds none idle.
             lock (_gate)
@@ -389,6 +415,7 @@ public sealed class RDWebMachinePool : IAsyncDisposable
                 LeavePlace();
             }
 
+            _logger?.LogError(exception, RDWebResources.Pool_MachineNotMade);
             FailedMakingHandled?.Invoke();
             return;
         }

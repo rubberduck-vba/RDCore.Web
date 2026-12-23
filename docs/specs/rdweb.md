@@ -54,6 +54,7 @@ A section not yet written is listed without a link.
 - [6.0 Machines](rdweb.6.0.machines.md)
   - [6.1 The Machine Pool](rdweb.6.0.machines.md#61-the-machine-pool)
   - [6.2 Kept Machines](rdweb.6.0.machines.md#62-kept-machines)
+  - [6.3 Metrics](rdweb.6.0.machines.md#63-metrics)
 - [7.0 Hosting](rdweb.7.0.hosting.md)
   - [7.1 Mapping Endpoints](rdweb.7.0.hosting.md#71-mapping-endpoints)
   - [7.2 The RDCore.Web Host](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)

@@ -114,6 +114,26 @@ runs, one that runs past it is interrupted and its machine disposed, and a machi
 aborts a request while it waits leaves the machine to the next one.
 
 ---
+## 6.3 Metrics
+
+The RDCore.Web host publishes four .NET metrics on the meter `RDCore.Web` when it serves a composition. `dotnet-counters` reads them from the running host,
+for example `dotnet-counters monitor --process-id <id> --counters RDCore.Web`.
+
+|Instrument|Kind|Reads|
+|---|---|---|
+|`rdcore.web.pool.machines`|Observable gauge|The machines the pool holds: idle, serving a request, or being made. An abandoned machine is not one of them.|
+|`rdcore.web.kept.machines`|Observable gauge|The kept machines: made, or being made.|
+|`rdcore.web.pool.abandoned`|Observable counter|The pool's machines abandoned because they did not stop past the deadline of their request, or of the reset that follows it.|
+|`rdcore.web.pool.failed`|Observable counter|The times the pool, once started, could not make a machine, whether a request waited for it or not.|
+
+`rdcore.web.pool.abandoned` does not count a machine that does not stop while it is being ended (recycled, or disposed with the pool), and no instrument
+counts the kept machines that are abandoned. `rdcore.web.pool.failed` does not count a making whose request was aborted or passed its deadline before the
+making failed, or a kept machine that cannot be made: its request gets the error.
+
+Once started, when the pool cannot make a machine and no request gets that failure as its error, the pool also logs an error, with the exception: the failed
+machine was replacing one the pool let go, or its request waits for another machine.
+
+---
 ## Implementation
 
 |Type or member|Role|
@@ -162,5 +182,8 @@ aborts a request while it waits leaves the machine to the next one.
 |The deadlines and an aborted wait|`RDWebKeptMachinesTests.ARequestThatWaitsForItsMachinePastItsDeadline_IsRefused_AndNeverRuns`, `RDWebKeptMachinesTests.ARequestCancelledWhileItWaits_DoesNotRun`, `RDWebKeptMachinesTests.ARequestWhoseMachineDoesNotStopAfterItsDeadline_AnswersInterrupted_AndItsMachineIsDisposedOnceItEnds`|
 |Disposing the registry disposes its machines, an abandoned one once it ends|`RDWebKeptMachinesTests.DisposingTheRegistry_DisposesAFreeMachineNow_AndABusyOneOnceItsRequestEnds`, `RDWebKeptMachinesTests.AMachineAbandonedOnceTheRegistryIsDisposed_IsDisposedOnlyOnceItEnds`, `RDWebKeptMachinesTests.DisposingTheRegistry_WaitsForAMachineItIsDisposing`|
 |A machine ends by a reset with a deadline, then it is disposed; one that ignores its token is abandoned|`RDWebMachinePoolTests.AMachineThePoolRecycles_IsEndedByAResetWithADeadline_AndDisposedOnceItIsCut`, `RDWebMachinePoolTests.DisposingThePool_EndsAnIdleMachineByAResetWithADeadline`, `RDWebMachinePoolTests.DisposingThePool_EndsItsIdleMachinesTogether_InOneDeadline`, `RDWebMachinePoolTests.AMachineWhoseEndingIgnoresItsToken_IsAbandonedAtTheDeadlines_AndDisposedOnceItEnds`, `RDWebMachinePoolTests.DisposingThePool_DisposesAMachineWhoseResetFailsOrAnswersFalse`, `RDWebKeptMachinesTests.AMachineIdlePastItsIdleTimeout_IsEndedByAResetWithADeadline_AndDisposedOnceItIsCut`, `RDWebKeptMachinesTests.AMachineWhoseRequestEndsIt_IsEndedByAResetWithADeadline`, `RDWebKeptMachinesTests.DisposingTheRegistry_EndsEachFreeMachineByAResetWithADeadline_AllTogether`, `RDWebKeptMachinesTests.AMachineWhoseResetFailsOrAnswersFalseAsItEnds_IsDisposed`|
+|The host's metrics read the pool's and the registry's machines, and each counter its own number|`RDWebMetricsTests.TheHost_ReportsItsPoolsMachinesAndItsKeptMachines_OnAMeterOfItsOwn`, `RDWebMetricsTests.EachCounter_ReadsItsOwnNumber_AlsoOnceThePoolAndTheKeptMachinesAreDisposed`|
+|A machine that cannot be made is counted once, and a canceled making is not|`RDWebMetricsTests.AReplacementThatCannotBeMade_IsCountedOnce_AndLoggedOnce`, `RDWebMetricsTests.AMachineARequestCannotMake_IsCountedOnce_AndLoggedOnlyWhenTheRequestDoesNotGetIt`, `RDWebMetricsTests.AMakingCancelledWithItsRequest_IsNotCounted`|
+|The host logs a machine that cannot be made and that no request waits for|`RDWebMetricsTests.TheHost_LogsAndCountsAMachineItCouldNotMake_ThatNoRequestWaitedFor`|
 |A registry with a limit that is out of range is not made|`RDWebKeptMachinesTests.ARegistryWithALimitThatIsOutOfRange_IsRefused`|
 |Endpoints that keep machines need a registry|`RDWebKeptMachinesHostingTests.EndpointsThatKeepMachines_MappedWithNoKeptMachines_AreAnArgumentException`|
