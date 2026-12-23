@@ -62,6 +62,8 @@ public sealed class RDWebStaticPagesIntegrationTests
     [DataRow("/secret%00", "400")]
     [DataRow("/.secret", "404")]
     [DataRow("/secret::$DATA", "404")]
+    [DataRow("/about.html::$DATA", "404")]
+    [DataRow("/about::$DATA", "404")]
     public async Task Integration_AnOddAddress_ReachesNothingOutsideTheWebRoot(string address, string status)
     {
         var folder = Folder();

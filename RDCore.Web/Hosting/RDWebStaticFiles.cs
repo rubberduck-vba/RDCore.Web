@@ -59,10 +59,12 @@ internal sealed record class RDWebStaticFiles(bool HtmlPages, PathString Immutab
     }
 
     // the options of the static files; none without an immutable folder, whose files alone are kept: a browser asks for any other again.
+    // An error answer of one of them, a 412 or a 416, is not kept.
     public StaticFileOptions? Options() => !ImmutableFolder.HasValue ? null : new StaticFileOptions
     {
         OnPrepareResponse = file => file.Context.Response.Headers.CacheControl
-            = file.Context.Request.Path.StartsWithSegments(ImmutableFolder) ? Immutable : Revalidated,
+            = file.Context.Response.StatusCode < StatusCodes.Status400BadRequest && file.Context.Request.Path.StartsWithSegments(ImmutableFolder) ? Immutable
+                : Revalidated,
     };
 
     // the last step before the endpoints: a request that no route matched is a 404 with the site's page for a browser that opens an address, and with
@@ -96,7 +98,7 @@ internal sealed record class RDWebStaticFiles(bool HtmlPages, PathString Immutab
         response.ContentLength = page.Length;
         if (!HttpMethods.IsHead(context.Request.Method))
         {
-            await response.SendFileAsync(page, context.RequestAborted);
+            await response.SendFileAsync(page, 0, page.Length, context.RequestAborted);
         }
     }
 }

@@ -108,4 +108,15 @@ public sealed class RDWebResponseHeadersTests
         Assert.AreEqual(string.Format(CultureInfo.CurrentUICulture, format, $"RDWeb:ResponseHeaders:{name}"), exception.Message);
         Assert.DoesNotContain("secret", exception.Message);
     }
+
+    [TestMethod]
+    [DataRow("\"X-Policy: secret\"", "RDWeb:ResponseHeaders")]
+    [DataRow("[ \"X-Policy: secret\" ]", "RDWeb:ResponseHeaders:0")]
+    public async Task HeadersWrittenAsOneText_OrAsAList_AreAStartupError(string json, string key)
+    {
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(
+            () => StartAsync(TestContext.CancellationToken, ["about.html"], [], settings: $$"""{ "RDWeb": { "ResponseHeaders": {{json}} } }"""));
+
+        Assert.AreEqual(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Hosting_HeaderNameInvalid, key), exception.Message);
+    }
 }

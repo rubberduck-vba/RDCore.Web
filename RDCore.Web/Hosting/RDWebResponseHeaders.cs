@@ -20,7 +20,14 @@ internal static class RDWebResponseHeaders
     public static ImmutableArray<KeyValuePair<string, string>> Read(IConfiguration configuration)
     {
         var headers = ImmutableArray.CreateBuilder<KeyValuePair<string, string>>();
-        foreach (var section in configuration.GetSection(Section).GetChildren())
+        var written = configuration.GetSection(Section);
+        // one text for all of them: no header would be sent.
+        if (written.Value is { Length: > 0 })
+        {
+            throw Refused(RDWebResources.Hosting_HeaderNameInvalid, written);
+        }
+
+        foreach (var section in written.GetChildren())
         {
             // a list or an object has no text: its header would silently not be sent.
             if (section.GetChildren().Any())
@@ -33,7 +40,8 @@ internal static class RDWebResponseHeaders
                 continue;
             }
 
-            if (section.Key.Length == 0 || section.Key.AsSpan().ContainsAnyExcept(NameCharacters))
+            // digits only are an item of a list: the header meant is in its value, and would silently not be sent.
+            if (!section.Key.AsSpan().ContainsAnyExceptInRange('0', '9') || section.Key.AsSpan().ContainsAnyExcept(NameCharacters))
             {
                 throw Refused(RDWebResources.Hosting_HeaderNameInvalid, section);
             }

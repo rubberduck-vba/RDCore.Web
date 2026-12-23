@@ -288,6 +288,21 @@ public sealed class RDWebStaticPagesTests
     }
 
     [TestMethod]
+    [DataRow("If-Match", "\"x\"", HttpStatusCode.PreconditionFailed)]
+    [DataRow("Range", "bytes=999999999-", HttpStatusCode.RequestedRangeNotSatisfiable)]
+    public async Task AnErrorAnswer_OfTheImmutableFolder_IsNotKept(string header, string value, HttpStatusCode status)
+    {
+        await using var host = await StartAsync(["assets/app-1a2b.js"], ["--RDWeb:StaticFiles:ImmutableFolder", "assets"]);
+        using var message = new HttpRequestMessage(HttpMethod.Get, "/assets/app-1a2b.js");
+        message.Headers.TryAddWithoutValidation(header, value);
+
+        using var response = await host.Application.GetTestClient().SendAsync(message, TestContext.CancellationToken);
+
+        Assert.AreEqual(status, response.StatusCode);
+        Assert.AreEqual("no-cache", HeaderOf(response, "Cache-Control"));
+    }
+
+    [TestMethod]
     public async Task WithNoKey_NothingChanges()
     {
         await using var host = await StartAsync(["about.html", "404.html"], []);

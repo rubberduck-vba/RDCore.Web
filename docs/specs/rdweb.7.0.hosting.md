@@ -279,6 +279,8 @@ What a route answers is never replaced: an action's own `404`, a `401`, a `403`,
 |In the folder|`max-age=31536000, immutable`|Keeps it for a year without asking again.|
 |Any other|`no-cache`|Asks each time. The answer is `304 Not Modified` when the file has not changed.|
 
+An error answer, such as a `416`, is `no-cache` in the folder too.
+
 Only files whose name changes with their content, such as `index-DkT3x1aB.js`, belong in that folder. A browser that kept any other file shows it for up to a
 year, and only a new name replaces it.
 
@@ -308,7 +310,8 @@ belong in `appsettings.json` or on the command line: a shell or a service manage
 
 These stop the host before it starts ([§7.3](#73-the-request-dispatch)):
 
-- a name with a character that a header's name cannot have, such as a space;
+- a name with a character that a header's name cannot have, such as a space, or with digits only;
+- a section that is one text or a list, instead of a name and a value for each header;
 - a value that is a list or an object, has a line break, or has a character that is not ASCII;
 - `Transfer-Encoding` and `Content-Length`, which the server writes.
 
@@ -319,7 +322,7 @@ The headers are set before anything else runs, so a header that the host sets it
 
 Every answer has them, except three that the host's own steps do not make:
 
-- the `400` of a request the server cannot read;
+- a request the server refuses, such as a `400` or a `413`, or a body cut short while an action reads it;
 - the `400` of a host name that `AllowedHosts` does not list;
 - the empty `500` of a .NET exception that nothing handles, and the page that shows that exception in the Development environment.
 
@@ -402,4 +405,4 @@ Every answer has them, except three that the host's own steps do not make:
 |Without the keys, files are served as ASP.NET Core serves them|`RDWebStaticPagesTests.WithNoKey_NothingChanges`|
 |Every answer has the site's headers, and a header the host sets wins|`RDWebResponseHeadersTests.EveryAnswer_HasTheHeaders`, `RDWebResponseHeadersTests.WhatTheCodeSets_Wins`|
 |A later source replaces a header, and an empty value removes it|`RDWebResponseHeadersTests.ALaterSource_ReplacesAHeader_InAnyCase_AndAnEmptyValueRemovesIt`|
-|A header that cannot be sent, or an immutable folder that is the web root, stops the host|`RDWebResponseHeadersTests.EachWrongHeader_IsAStartupError_ThatDoesNotShowItsValue`, `RDWebStaticPagesTests.AnImmutableFolderThatIsTheRoot_IsAStartupError`|
+|A header that cannot be sent, or an immutable folder that is the web root, stops the host|`RDWebResponseHeadersTests.EachWrongHeader_IsAStartupError_ThatDoesNotShowItsValue`, `RDWebResponseHeadersTests.HeadersWrittenAsOneText_OrAsAList_AreAStartupError`, `RDWebStaticPagesTests.AnImmutableFolderThatIsTheRoot_IsAStartupError`|
