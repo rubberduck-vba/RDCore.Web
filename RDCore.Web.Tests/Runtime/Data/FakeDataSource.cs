@@ -1,3 +1,4 @@
+using Npgsql;
 using System.Collections;
 using System.Data;
 using System.Data.Common;
@@ -24,6 +25,9 @@ internal sealed class FakeDataSource(params FakeResult[] results) : DbDataSource
     public FakeResult[] Results => results;
 
     public string? CommandText { get; set; }
+
+    // the parameters of the command, in order.
+    public NpgsqlParameter[] Parameters { get; set; } = [];
 
     public int Opened { get; set; }
 
@@ -116,6 +120,9 @@ internal sealed class FakeConnection(FakeDataSource source) : DbConnection
 
 internal sealed class FakeCommand(FakeDataSource source) : DbCommand
 {
+    // a real one, since only its own command makes the client's collection. It connects to nothing.
+    private readonly NpgsqlCommand _parameters = new();
+
     [AllowNull]
     public override string CommandText { get; set; } = string.Empty;
 
@@ -129,7 +136,7 @@ internal sealed class FakeCommand(FakeDataSource source) : DbCommand
 
     protected override DbConnection? DbConnection { get; set; }
 
-    protected override DbParameterCollection DbParameterCollection => throw new NotSupportedException();
+    protected override DbParameterCollection DbParameterCollection => _parameters.Parameters;
 
     protected override DbTransaction? DbTransaction { get; set; }
 
@@ -148,6 +155,7 @@ internal sealed class FakeCommand(FakeDataSource source) : DbCommand
     protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
     {
         source.CommandText = CommandText;
+        source.Parameters = _parameters.Parameters.ToArray();
         await source.Running(cancellationToken);
         return new FakeReader(source);
     }
