@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -20,6 +21,10 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// <param name="pool">The machines that run the procedures.</param>
     /// <returns>A builder of the conventions of every endpoint mapped, such as an authorization policy.</returns>
     /// <remarks>
+    /// <para>
+    /// <c>'@Authorize</c> is mapped as <see cref="AuthorizeAttribute"/> with the policy it names, and <c>'@AllowAnonymous</c> as
+    /// <see cref="AllowAnonymousAttribute"/>. The application's own authorization reads them.
+    /// </para>
     /// <list type="bullet">
     /// <item>A route parameter binds to the procedure's parameter of that name, as a string; a query string value binds to a parameter the route does not
     /// bind, by its name. The request's JSON body binds to <see cref="RDWebEndpoint.BodyParameter"/>.</item>
@@ -32,10 +37,6 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// </list>
     /// </remarks>
     /// <exception cref="ArgumentException">An endpoint keeps a machine for each key (<see cref="RDWebEndpoint.KeptMachineKey"/>).</exception>
-    /// <exception cref="RDWebStartupException">
-    /// An endpoint has <c>'@Authorize</c> or <c>'@AllowAnonymous</c> (<see cref="RDWebEndpoint.AuthorizePolicies"/>,
-    /// <see cref="RDWebEndpoint.AllowsAnonymous"/>), which only the RDCore.Web host serves.
-    /// </exception>
     public static IEndpointConventionBuilder MapRDWebEndpoints(this IEndpointRouteBuilder routes, IEnumerable<RDWebEndpoint> endpoints,
         RDWebMachinePool pool)
         => routes.MapRDWebEndpoints(endpoints, pool, keptMachines: null);
@@ -52,6 +53,7 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// </param>
     /// <returns>A builder of the conventions of every endpoint mapped, such as an authorization policy.</returns>
     /// <remarks>
+    /// <c>'@Authorize</c> and <c>'@AllowAnonymous</c> are mapped as <see cref="AuthorizeAttribute"/> and <see cref="AllowAnonymousAttribute"/>.
     /// A request to an endpoint that keeps machines is answered as a request to the pool is, and also:
     /// <list type="bullet">
     /// <item><c>404</c> with a problem details body when its key has no machine, and the endpoint does not make one;</item>
@@ -64,9 +66,6 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// <exception cref="ArgumentException">
     /// An endpoint keeps a machine for each key (<see cref="RDWebEndpoint.KeptMachineKey"/>), and <paramref name="keptMachines"/> is
     /// <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="RDWebStartupException">
-    /// An endpoint has <c>'@Authorize</c> or <c>'@AllowAnonymous</c>, which only the RDCore.Web host serves.
     /// </exception>
     public static IEndpointConventionBuilder MapRDWebEndpoints(this IEndpointRouteBuilder routes, IEnumerable<RDWebEndpoint> endpoints,
         RDWebMachinePool pool, RDWebKeptMachines? keptMachines)
@@ -84,13 +83,6 @@ public static class RDWebEndpointRouteBuilderExtensions
                 kept.ModuleName, kept.ProcedureName), nameof(keptMachines));
         }
 
-        // '@Authorize and '@AllowAnonymous are served with the host's dispatch only, which plans each endpoint's policy: mapped without it, an endpoint that
-        // has either is refused, so that nothing it protects is served to anyone.
-        if (dispatches is null && all.FirstOrDefault(endpoint => endpoint.AuthorizePolicies.Length > 0 || endpoint.AllowsAnonymous) is { } asking)
-        {
-            throw new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AuthenticationNotServed, asking.ModuleName));
-        }
-
         var group = routes.MapGroup(string.Empty);
         foreach (var endpoint in all)
         {
@@ -98,9 +90,16 @@ public static class RDWebEndpointRouteBuilderExtensions
             var mapped = group
                 .MapMethods(endpoint.Route, [endpoint.HttpMethod], context => RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines, dispatch))
                 .WithDisplayName($"{endpoint.HttpMethod} {endpoint.Route} ({endpoint.ModuleName}.{endpoint.ProcedureName})");
-            if (dispatch?.Authorization is { } authorization)
+
+            // '@Authorize is [Authorize] and '@AllowAnonymous is [AllowAnonymous]: ASP.NET Core's authorization reads them, and answers.
+            foreach (var policy in endpoint.AuthorizePolicies)
             {
-                mapped.WithMetadata(authorization);
+                mapped.WithMetadata(new AuthorizeAttribute(policy));
+            }
+
+            if (endpoint.AllowsAnonymous)
+            {
+                mapped.WithMetadata(new AllowAnonymousAttribute());
             }
         }
 

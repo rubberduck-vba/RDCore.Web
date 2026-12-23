@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Runtime.Hosting;
@@ -169,6 +171,13 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             {
                 var configuration = await RDWebStartup.RunAsync(program, modules, ConfigurationOf(app.Configuration), cancellationToken);
                 var planner = RDWebDispatchPlanner.Create(modules, configuration, services, schemes);
+                // ASP.NET Core's authorization reads a policy by its name from the application's options, which nothing reads before it starts.
+                var authorization = app.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
+                foreach (var (name, policy) in planner.Policies)
+                {
+                    authorization.AddPolicy(name, policy);
+                }
+
                 dispatches = new Dictionary<RDWebEndpoint, RDWebDispatch>(ReferenceEqualityComparer.Instance);
                 foreach (var endpoint in endpoints)
                 {

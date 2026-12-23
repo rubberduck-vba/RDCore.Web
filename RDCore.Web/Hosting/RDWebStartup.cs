@@ -14,8 +14,8 @@ internal sealed record class RDWebRegistration(string Name, RDWebServiceLifetime
 // an authentication scheme Program.Run names: its kind, as the builder names it (RDWebAuthenticationKind), and its name.
 internal sealed record class RDWebNamedScheme(string Kind, string Name);
 
-// a policy Program.Run adds: a user its scheme signs in, or the default scheme when it names none, who has the role and the claim it requires, when it
-// requires them, and the claim's value, when it gives one.
+// a policy Program.Run adds: a signed-in user, of its scheme when it names one, who has the role and the claim it requires, when it requires them, and
+// the claim's value, when it gives one.
 internal sealed record class RDWebPolicy(string Name, string RequiredRole, string RequiredClaim, string ClaimValue, string Scheme);
 
 // what Program.Run recorded with its builder: services, filters (each a Module.Function), authentication schemes and policies, each in the order it was added.

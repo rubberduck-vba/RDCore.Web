@@ -19,7 +19,6 @@ internal static class RDWebResources
     public static string Endpoint_NewMachineIsNotKept => Get(nameof(Endpoint_NewMachineIsNotKept));
     public static string Startup_RunFailed => Get(nameof(Startup_RunFailed));
     public static string Startup_RecordedUnreadable => Get(nameof(Startup_RecordedUnreadable));
-    public static string Startup_AuthenticationNotServed => Get(nameof(Startup_AuthenticationNotServed));
     public static string Startup_NoFunction => Get(nameof(Startup_NoFunction));
     public static string Startup_NonObjectParameter => Get(nameof(Startup_NonObjectParameter));
     public static string Startup_NoService => Get(nameof(Startup_NoService));
@@ -71,7 +70,6 @@ internal static class RDWebResources
     public static string Startup_NoDefaultScheme => Get(nameof(Startup_NoDefaultScheme));
     public static string Startup_PolicyNotAdded => Get(nameof(Startup_PolicyNotAdded));
     public static string Startup_PolicySchemeNotNamed => Get(nameof(Startup_PolicySchemeNotNamed));
-    public static string Startup_KeptMachineAuthorized => Get(nameof(Startup_KeptMachineAuthorized));
     public static string Hosting_KnownProxyInvalid => Get(nameof(Hosting_KnownProxyInvalid));
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));

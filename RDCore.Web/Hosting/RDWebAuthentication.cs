@@ -1,7 +1,4 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization.Policy;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Frozen;
@@ -69,7 +66,7 @@ internal static class RDWebAuthentication
     public static string? DefaultOf(ImmutableArray<RDWebScheme> schemes)
         => schemes.Where(scheme => scheme.Kind is RDWebAuthenticationKind.JwtBearer).Select(scheme => scheme.Name).ToArray() is [var only] ? only : null;
 
-    // each scheme's handler, the default scheme, authorization, and the problem details of a 401 and a 403.
+    // each scheme's handler, the default scheme, and authorization.
     public static void Register(IServiceCollection services, ImmutableArray<RDWebScheme> schemes)
     {
         var authentication = services.AddAuthentication(options => options.DefaultScheme = DefaultOf(schemes));
@@ -88,22 +85,6 @@ internal static class RDWebAuthentication
         }
 
         services.AddAuthorization();
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemResults>();
-    }
-
-    // a request that fails authentication answers 401, and one that fails its policy 403, each as its schemes answer it, with problem details.
-    private sealed class ProblemResults : IAuthorizationMiddlewareResultHandler
-    {
-        private readonly AuthorizationMiddlewareResultHandler _schemes = new();
-
-        public async Task HandleAsync(RequestDelegate next, HttpContext context, AuthorizationPolicy policy, PolicyAuthorizationResult authorizeResult)
-        {
-            await _schemes.HandleAsync(next, context, policy, authorizeResult);
-            if ((authorizeResult.Challenged || authorizeResult.Forbidden) && !context.Response.HasStarted)
-            {
-                await Results.Problem(statusCode: context.Response.StatusCode).ExecuteAsync(context);
-            }
-        }
     }
 
     // a value is required: a startup error names its key.

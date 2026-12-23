@@ -30,23 +30,17 @@ public sealed class RDWebAuthenticationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private const string Issuer = "https://issuer.test/tenant/v2.0";
-    private const string OtherIssuer = "https://other.test/v2.0";
-    private const string Audience = "api://site";
+    // internal: RDWebAuthorizeParityTests shares the issuers, their keys, the tokens, the schemes, the program and the host on a test server.
+    internal const string Issuer = "https://issuer.test/tenant/v2.0";
+    internal const string OtherIssuer = "https://other.test/v2.0";
+    internal const string Audience = "api://site";
 
-    private static RsaSecurityKey _key = null!;
-    private static RsaSecurityKey _otherKey = null!;
-
-    [ClassInitialize]
-    public static void MakeKeys(TestContext _)
-    {
-        _key = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "site" };
-        _otherKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "other" };
-    }
+    private static readonly RsaSecurityKey _key = new(RSA.Create(2048)) { KeyId = "site" };
+    internal static readonly RsaSecurityKey OtherKey = new(RSA.Create(2048)) { KeyId = "other" };
 
     // a token of the issuer, for the audience, signed by the key (none when unsigned), valid for two hours around now, or that ended an hour ago (expired),
     // or that starts in an hour (early).
-    private static string Token(Dictionary<string, object> claims, string issuer = Issuer, string audience = Audience, RsaSecurityKey? key = null,
+    internal static string Token(Dictionary<string, object> claims, string issuer = Issuer, string audience = Audience, RsaSecurityKey? key = null,
         bool expired = false, bool early = false, bool unsigned = false)
     {
         var now = DateTime.UtcNow;
@@ -63,7 +57,7 @@ public sealed class RDWebAuthenticationTests
         });
     }
 
-    private static Dictionary<string, object> Ada(params string[] roles) => new()
+    internal static Dictionary<string, object> Ada(params string[] roles) => new()
     {
         ["oid"] = "0001",
         ["tid"] = "tenant",
@@ -73,7 +67,7 @@ public sealed class RDWebAuthenticationTests
     };
 
     // the arguments that declare a bearer scheme: its issuer, the site's audience, and the claims RD-VBA reads.
-    private static string[] Scheme(string name, string authority = Issuer, string claims = "oid,name")
+    internal static string[] Scheme(string name, string authority = Issuer, string claims = "oid,name")
         =>
         [
             $"--RDWeb:Authentication:{name}:Kind", "JwtBearer", $"--RDWeb:Authentication:{name}:Authority", authority,
@@ -81,7 +75,7 @@ public sealed class RDWebAuthenticationTests
         ];
 
     // what Program.Run recorded: the schemes it names, each a kind and a name, and its policies.
-    private static JsonNode Recorded(IEnumerable<(string Kind, string Name)> schemes, params JsonObject[] policies)
+    internal static JsonNode Recorded(IEnumerable<(string Kind, string Name)> schemes, params JsonObject[] policies)
         => JsonValue.Create(new JsonObject
         {
             ["services"] = new JsonArray(),
@@ -90,14 +84,14 @@ public sealed class RDWebAuthenticationTests
             ["policies"] = new JsonArray([.. policies]),
         }.ToJsonString());
 
-    private static JsonObject Policy(string name, string role = "", string claim = "", string value = "", string scheme = "") => new()
+    internal static JsonObject Policy(string name, string role = "", string claim = "", string value = "", string scheme = "") => new()
     {
         ["name"] = name, ["requiredRole"] = role, ["requiredClaim"] = claim, ["claimValue"] = value, ["scheme"] = scheme,
     };
 
-    private static readonly (string, string)[] Site = [("JwtBearer", "Site")];
+    internal static readonly (string, string)[] Site = [("JwtBearer", "Site")];
 
-    private static ModuleDocument EntryPoint()
+    internal static ModuleDocument EntryPoint()
         => ModuleDocument.Standard("Program").Sub("Run", new ModuleDocument.Parameter("builder", "WebApplicationBuilder", "RDWeb"));
 
     // a standard-module controller at api/orders: GET {id} with the module's annotations, and GET open/{id} with its own as well.
@@ -114,47 +108,43 @@ public sealed class RDWebAuthenticationTests
     }
 
     // a program whose Program.Run records what is given, and whose requests each answer "ok".
-    private static ScriptedProgram Program(JsonNode recorded, params ModuleDocument[] modules)
+    internal static ScriptedProgram Program(JsonNode recorded, params ModuleDocument[] modules)
         => new(() => new ScriptedMachine(invocation => invocation is { Module: RDWebStartup.ProgramModule, Procedure: RDWebStartup.RunProcedure }
             ? ProgramInvocationResult.Returned(recorded)
             : ProgramInvocationResult.Returned(new JsonObject { ["IsResult"] = false, ["Body"] = "ok" })), [.. modules.Select(module => module.Build())]);
 
-    // the host, on a test server, whose bearer schemes take the class's keys for their issuers' in place of their metadata.
-    private Task<RDWebHostApplication> CreateAsync(ScriptedProgram program, params string[] args)
+    // a test server whose bearer schemes take the class's keys for their issuers' in place of their metadata.
+    internal static void UseTestServerAndKeys(WebApplicationBuilder builder)
+    {
+        builder.WebHost.UseTestServer();
+        builder.Services.PostConfigureAll<JwtBearerOptions>(options =>
+        {
+            var configuration = new OpenIdConnectConfiguration { Issuer = options.Authority };
+            configuration.SigningKeys.Add(options.Authority == Issuer ? _key : OtherKey);
+            options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+        });
+    }
+
+    // the host, on that test server.
+    internal static Task<RDWebHostApplication> HostAsync(ScriptedProgram program, CancellationToken cancellationToken, params string[] args)
         => RDWebHostApplication.CreateAsync(
             new WebApplicationOptions
             {
                 Args = ["--RDWeb:Composition", "app.rdcomposition", .. args], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
             },
-            (_, _, _) => Task.FromResult<IComposedProgram>(program), TestContext.CancellationToken, hostFiles: new InMemoryFileProvider(),
-            configure: builder =>
-            {
-                builder.WebHost.UseTestServer();
-                builder.Services.PostConfigureAll<JwtBearerOptions>(options =>
-                {
-                    var configuration = new OpenIdConnectConfiguration { Issuer = options.Authority };
-                    configuration.SigningKeys.Add(options.Authority == Issuer ? _key : _otherKey);
-                    options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
-                });
-            });
+            (_, _, _) => Task.FromResult<IComposedProgram>(program), cancellationToken, hostFiles: new InMemoryFileProvider(),
+            configure: UseTestServerAndKeys);
 
-    private async Task<(HttpStatusCode Status, string? MediaType)> GetAsync(RDWebHostApplication host, string path, string? token = null)
-    {
-        using var message = new HttpRequestMessage(HttpMethod.Get, path);
-        if (token is not null)
-        {
-            message.Headers.Authorization = new("Bearer", token);
-        }
+    private Task<RDWebHostApplication> CreateAsync(ScriptedProgram program, params string[] args)
+        => HostAsync(program, TestContext.CancellationToken, args);
 
-        using var response = await host.Application.GetTestClient().SendAsync(message, TestContext.CancellationToken);
-        return (response.StatusCode, response.Content.Headers.ContentType?.MediaType);
-    }
+    private Task<HttpStatusCode> GetAsync(RDWebHostApplication host, string path, string? token = null) => SendAsync(host, HttpMethod.Get, path, token);
 
-    private static IEnumerable<ProgramInvocation> Requests(ScriptedProgram program)
+    internal static IEnumerable<ProgramInvocation> Requests(ScriptedProgram program)
         => program.Made.SelectMany(machine => machine.Invocations).Where(invocation => invocation.Module != RDWebStartup.ProgramModule);
 
     // the user RD-VBA was given with the request: the JSON its context is read from.
-    private static JsonObject UserOf(ProgramInvocation request)
+    internal static JsonObject UserOf(ProgramInvocation request)
         => JsonNode.Parse(((ProgramValueArgument)request.Calls[0].Arguments.Single()).Value!.GetValue<string>())!["user"]!.AsObject();
 
     private async Task<RDWebHostApplication> StartedAsync(ScriptedProgram program, params string[] args)
@@ -172,26 +162,25 @@ public sealed class RDWebAuthenticationTests
     [DataRow("expired")]
     [DataRow("not yet valid")]
     [DataRow("unsigned")]
-    public async Task AnAuthorizedEndpoint_Answers401WithProblemDetails_WithoutAValidToken_AndRunsNothing(string token)
+    public async Task AnAuthorizedEndpoint_Answers401_WithoutAValidToken_AndRunsNothing(string token)
     {
         var program = Program(Recorded(Site), EntryPoint(), Orders([RDWebAnnotations.Authorize]));
         await using var host = await StartedAsync(program, Scheme("Site"));
 
-        var (status, mediaType) = await GetAsync(host, "api/orders/7", token switch
+        var status = await GetAsync(host, "api/orders/7", token switch
         {
             "none" => null,
             "another audience" => Token(Ada(), audience: "api://other"),
             "another issuer" => Token(Ada(), issuer: OtherIssuer),
-            "another key" => Token(Ada(), key: _otherKey),
+            "another key" => Token(Ada(), key: OtherKey),
             "expired" => Token(Ada(), expired: true),
             "not yet valid" => Token(Ada(), early: true),
             _ => Token(Ada(), unsigned: true),
         });
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, status);
-        Assert.AreEqual("application/problem+json", mediaType);
         Assert.IsEmpty(Requests(program), "nothing ran");
-        var (served, _) = await GetAsync(host, "api/orders/7", Token(Ada()));
+        var served = await GetAsync(host, "api/orders/7", Token(Ada()));
         Assert.AreEqual(HttpStatusCode.OK, served, "the same endpoint serves a valid token");
     }
 
@@ -201,7 +190,7 @@ public sealed class RDWebAuthenticationTests
         var program = Program(Recorded(Site), EntryPoint(), Orders([RDWebAnnotations.Authorize]));
         await using var host = await StartedAsync(program, Scheme("Site", claims: "oid, name"));
 
-        var (status, _) = await GetAsync(host, "api/orders/7", Token(Ada("Admin", "Reader")));
+        var status = await GetAsync(host, "api/orders/7", Token(Ada("Admin", "Reader")));
 
         Assert.AreEqual(HttpStatusCode.OK, status);
         var user = UserOf(Requests(program).Single());
@@ -221,14 +210,10 @@ public sealed class RDWebAuthenticationTests
         var program = Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(), Orders([$"{RDWebAnnotations.Authorize}:Admins"]));
         await using var host = await StartedAsync(program, Scheme("Site"));
 
-        var (status, mediaType) = await GetAsync(host, "api/orders/7", Token(Ada(role)));
+        var status = await GetAsync(host, "api/orders/7", Token(Ada(role)));
 
         Assert.AreEqual(expected, status);
         Assert.HasCount(expected is HttpStatusCode.OK ? 1 : 0, Requests(program), "a request that fails its policy runs nothing");
-        if (expected is HttpStatusCode.Forbidden)
-        {
-            Assert.AreEqual("application/problem+json", mediaType);
-        }
     }
 
     [TestMethod]
@@ -242,7 +227,7 @@ public sealed class RDWebAuthenticationTests
         var claims = Ada();
         claims["azp"] = azp;
 
-        var (status, _) = await GetAsync(host, "api/orders/7", Token(claims));
+        var status = await GetAsync(host, "api/orders/7", Token(claims));
 
         Assert.AreEqual(expected, status);
     }
@@ -253,8 +238,8 @@ public sealed class RDWebAuthenticationTests
         var program = Program(Recorded(Site), EntryPoint(), Orders([RDWebAnnotations.Authorize], (RDWebAnnotations.AllowAnonymous, [])));
         await using var host = await StartedAsync(program, Scheme("Site"));
 
-        var (open, _) = await GetAsync(host, "api/orders/open/7");
-        var (closed, _) = await GetAsync(host, "api/orders/7");
+        var open = await GetAsync(host, "api/orders/open/7");
+        var closed = await GetAsync(host, "api/orders/7");
 
         Assert.AreEqual(HttpStatusCode.OK, open);
         Assert.AreEqual(HttpStatusCode.Unauthorized, closed);
@@ -270,7 +255,7 @@ public sealed class RDWebAuthenticationTests
             Orders([RDWebAnnotations.Authorize], (RDWebAnnotations.Authorize, ["Admins"])));
         await using var host = await StartedAsync(program, Scheme("Site"));
 
-        var (status, _) = await GetAsync(host, "api/orders/open/7", Token(Ada(role)));
+        var status = await GetAsync(host, "api/orders/open/7", Token(Ada(role)));
 
         Assert.AreEqual(expected, status, "the action needs a signed-in user, as its controller says, who is in Admins, as it says itself");
     }
@@ -282,8 +267,8 @@ public sealed class RDWebAuthenticationTests
             Orders([$"{RDWebAnnotations.Authorize}:FromOther"]));
         await using var host = await StartedAsync(program, [.. Scheme("Site"), .. Scheme("Other", OtherIssuer, claims: "tid")]);
 
-        var (other, _) = await GetAsync(host, "api/orders/7", Token(Ada(), issuer: OtherIssuer, key: _otherKey));
-        var (site, _) = await GetAsync(host, "api/orders/7", Token(Ada()));
+        var other = await GetAsync(host, "api/orders/7", Token(Ada(), issuer: OtherIssuer, key: OtherKey));
+        var site = await GetAsync(host, "api/orders/7", Token(Ada()));
 
         Assert.AreEqual(HttpStatusCode.OK, other);
         Assert.AreEqual(HttpStatusCode.Unauthorized, site, "the policy's scheme alone authenticates its requests");
@@ -309,6 +294,61 @@ public sealed class RDWebAuthenticationTests
         Assert.IsFalse(user["isAuthenticated"]!.GetValue<bool>());
         Assert.IsEmpty(user["claims"]!.AsArray());
         Assert.IsEmpty(user["roles"]!.AsArray());
+    }
+
+    // '@Authorize on a kept controller, or on its actions, is asked of every request: the one that makes its key's program and each that reaches it. Knowing
+    // a key is not enough.
+    [TestMethod]
+    [DataRow("controller")]
+    [DataRow("actions")]
+    public async Task AKeptControllerWithAuthorize_AsksEveryRequestForItsUser_BeforeAProgramIsMadeOrReached(string writtenOn)
+    {
+        (string, string[])[] onAction = writtenOn == "actions" ? [(RDWebAnnotations.Authorize, ["Admins"])] : [];
+        var games = ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
+            .Annotation(RDWebAnnotations.KeptMachine, "game");
+        if (writtenOn == "controller")
+        {
+            games.Annotation(RDWebAnnotations.Authorize, "Admins");
+        }
+
+        games.Blank()
+            .Member("Start", MemberKind.Function, [.. onAction, (RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])])
+            .Member("State", MemberKind.Function, [.. onAction, (RDWebAnnotations.HttpGet, ["state"])]);
+        var program = Program(Recorded(Site, Policy("Admins", role: "Admin")), EntryPoint(), games);
+        await using var host = await StartedAsync(program, Scheme("Site"));
+        var madeAtStartup = program.Made.Count;
+
+        async Task AssertTurnedAwayAsync(HttpMethod method, string path)
+        {
+            var ran = Requests(program).Count();
+            var made = program.Made.Count;
+            Assert.AreEqual(HttpStatusCode.Unauthorized, await SendAsync(host, method, path, token: null));
+            Assert.AreEqual(HttpStatusCode.Unauthorized, await SendAsync(host, method, path, Token(Ada("Admin"), expired: true)));
+            Assert.AreEqual(HttpStatusCode.Forbidden, await SendAsync(host, method, path, Token(Ada("Reader"))));
+            Assert.AreEqual(made, program.Made.Count, "no program is made");
+            Assert.AreEqual(ran, Requests(program).Count(), "nothing runs");
+        }
+
+        await AssertTurnedAwayAsync(HttpMethod.Post, "api/games/g1/new");
+        Assert.AreEqual(HttpStatusCode.OK, await SendAsync(host, HttpMethod.Post, "api/games/g1/new", Token(Ada("Admin"))));
+        Assert.AreEqual(madeAtStartup + 1, program.Made.Count, "the key's program");
+
+        await AssertTurnedAwayAsync(HttpMethod.Get, "api/games/g1/state");
+        Assert.AreEqual(HttpStatusCode.OK, await SendAsync(host, HttpMethod.Get, "api/games/g1/state", Token(Ada("Admin"))));
+        Assert.AreEqual(madeAtStartup + 1, program.Made.Count, "the same program serves the key");
+        Assert.HasCount(2, program.Made.Last().Invocations);
+    }
+
+    private async Task<HttpStatusCode> SendAsync(RDWebHostApplication host, HttpMethod method, string path, string? token)
+    {
+        using var message = new HttpRequestMessage(method, path);
+        if (token is not null)
+        {
+            message.Headers.Authorization = new("Bearer", token);
+        }
+
+        using var response = await host.Application.GetTestClient().SendAsync(message, TestContext.CancellationToken);
+        return response.StatusCode;
     }
 
     [TestMethod]
@@ -352,7 +392,6 @@ public sealed class RDWebAuthenticationTests
     [DataRow("no default scheme")]
     [DataRow("policy not added")]
     [DataRow("policy's scheme not named")]
-    [DataRow("kept machine")]
     public async Task EachStartupError_NamesWhy_AndNoRequestIsServed(string why)
     {
         var section = "RDWeb:Authentication:Site";
@@ -378,9 +417,6 @@ public sealed class RDWebAuthenticationTests
             "no default scheme" => Program(Recorded([("JwtBearer", "Site"), ("JwtBearer", "Other")]), EntryPoint(), Orders([RDWebAnnotations.Authorize])),
             "policy not added" => Program(Recorded(Site), EntryPoint(), Orders([$"{RDWebAnnotations.Authorize}:Admins"])),
             "policy's scheme not named" => Program(Recorded(Site, Policy("Admins", scheme: "Elsewhere")), EntryPoint(), Orders([])),
-            "kept machine" => Program(Recorded(Site), EntryPoint(), ModuleDocument.Standard("Games").Annotation(RDWebAnnotations.Controller, "api/games/{game}")
-                .Annotation(RDWebAnnotations.KeptMachine, "game").Annotation(RDWebAnnotations.Authorize)
-                .Member("Start", MemberKind.Function, [(RDWebAnnotations.NewMachine, []), (RDWebAnnotations.HttpPost, ["new"])])),
             _ => Program(Recorded(Site), EntryPoint(), Orders([])),
         };
         var expected = why switch
@@ -397,8 +433,7 @@ public sealed class RDWebAuthenticationTests
             "declared, not named" or "declared, no Program.Run" => Format(RDWebResources.Startup_SchemeNotNamed, "Site"),
             "no default scheme" => Format(RDWebResources.Startup_NoDefaultScheme, "Orders.GetOrder"),
             "policy not added" => Format(RDWebResources.Startup_PolicyNotAdded, "Orders.GetOrder", "Admins"),
-            "policy's scheme not named" => Format(RDWebResources.Startup_PolicySchemeNotNamed, "Admins", "Elsewhere"),
-            _ => Format(RDWebResources.Startup_KeptMachineAuthorized, "Games.Start"),
+            _ => Format(RDWebResources.Startup_PolicySchemeNotNamed, "Admins", "Elsewhere"),
         };
 
         var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(() => CreateAsync(program, args));
@@ -425,7 +460,7 @@ public sealed class RDWebAuthenticationTests
             orders.Blank().Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")));
         await using var host = await StartedAsync(program, Scheme("Site"));
 
-        var (status, _) = await GetAsync(host, "api/orders/7", Token(Ada(role)));
+        var status = await GetAsync(host, "api/orders/7", Token(Ada(role)));
 
         Assert.AreEqual(expected, status);
     }
