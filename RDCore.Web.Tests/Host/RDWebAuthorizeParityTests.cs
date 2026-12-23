@@ -378,8 +378,11 @@ public sealed class StockAdminsController : ControllerBase
 [Route("api/anon"), AllowAnonymous]
 public sealed class StockAnonController : ControllerBase
 {
+    // the analyzer says what the row checks: [AllowAnonymous] on the class wins.
+#pragma warning disable ASP0026
     [HttpGet("{id}"), Authorize]
     public string Get(int id) => "ok";
+#pragma warning restore ASP0026
 }
 
 [Route("api/spaces")]
