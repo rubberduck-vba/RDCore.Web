@@ -1,5 +1,10 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Npgsql;
 using NSubstitute;
+using RDCore.Runtime.Hosting;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Source;
@@ -13,12 +18,20 @@ using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Bindings;
 using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Model.Values.Runtime;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Abstract.Execution;
+using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
+using RDCore.SDK.Semantics;
+using RDCore.Web.Endpoints;
+using RDCore.Web.Host;
 using RDCore.Web.Hosting;
 using RDCore.Web.Runtime;
+using RDCore.Web.Runtime.Data;
 using RDCore.Web.Runtime.Http;
+using RDCore.Web.Tests.Host;
+using RDCore.Web.Tests.Runtime.Data;
 using RDCore.Web.Tests.Runtime.Http;
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
@@ -115,7 +128,19 @@ public sealed class RDWebCallProviderTests
             return RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(number, location, description ?? $"error {number}", verbose));
         }
 
-        public IExtensionJson Json => throw new AssertFailedException("the library converts no JSON");
+        // a column's value, converted as the platform converts JSON: here, the JSON's text as a String, and <null> for no value.
+        public IExtensionJson Json { get; } = JsonText();
+
+        private static IExtensionJson JsonText()
+        {
+            var json = Substitute.For<IExtensionJson>();
+            json.FromJson(Arg.Any<JsonNode?>(), Arg.Any<VBType>(), Arg.Any<SourceLocation>()).Returns(call =>
+            {
+                Assert.AreEqual(VBVariantType.TypeInfo, call.ArgAt<VBType>(1), "a column is read as a Variant");
+                return RuntimeSemanticsEvaluationResult.Success(new VBStringValue(call.ArgAt<JsonNode?>(0)?.ToJsonString() ?? "<null>"));
+            });
+            return json;
+        }
 
         public IExtensionComparison Compare => throw new AssertFailedException("the library compares nothing");
 
@@ -140,14 +165,21 @@ public sealed class RDWebCallProviderTests
     // the host's credentials: Stripe's secret goes to api.stripe.com.
     private const string StripeSecret = "sk_test_51ProviderSecretQ";
 
+    // the host's database, in memory: what a test gives it before its first command. Its connection string holds texts no other has.
+    private const string ConnectionString = "Host=db_Secret;Username=user_Secret;Password=pw_Secret7RecognisableZ";
+    private FakeDataSource _data = new();
+    private readonly RDWebDatabaseTests.CapturedLog _log = new();
+
     [TestInitialize]
     public void Initialize()
     {
         _server = new FakeHttpHandler((request, cancellationToken) => _answer(request, cancellationToken));
+        var databases = new RDWebDatabases(RDWebDataOptionsTests.Options(("site:Provider", "PostgreSQL"), ("site:ConnectionString", ConnectionString),
+            ("broken:Provider", "PostgreSQL")), _log, (_, _) => _data);
         _factory = new RDWebLibraryFactory(new RDWebHttpClient(new RDWebHttpOptions
         {
             Credentials = new() { ["Stripe"] = new RDWebHttpCredential { Secret = StripeSecret, Hosts = ["api.stripe.com"] } },
-        }, _server, TimeProvider.System));
+        }, _server, TimeProvider.System), databases);
         _provider = _factory.Create(_session, _runtime);
     }
 
@@ -623,13 +655,16 @@ public sealed class RDWebCallProviderTests
     }
 
     [TestMethod]
-    public void HttpClientSend_IsInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace()
+    public void HttpClientSendAndDatabaseExecute_AreInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace()
     {
+        string[] network = ["RDWeb.HttpClient.Send/method", "RDWeb.Database.Execute/method"];
+        CollectionAssert.IsSubsetOf(network, Members.Keys.ToList());
+
         foreach (var (key, member) in Members)
         {
             var category = _provider.CategoryOf(new ExternalCallRequest(member, [], CallSite));
 
-            Assert.AreEqual(key.Equals("RDWeb.HttpClient.Send/method", StringComparison.OrdinalIgnoreCase)
+            Assert.AreEqual(network.Contains(key, StringComparer.OrdinalIgnoreCase)
                 ? RDCore.SDK.Runtime.ExecutionCategory.Network
                 : RDCore.SDK.Runtime.ExecutionCategory.Workspace, category, key);
         }
@@ -651,6 +686,227 @@ public sealed class RDWebCallProviderTests
             var french = resources.GetString($"HttpError_{error}", new System.Globalization.CultureInfo("fr-CA"));
             Assert.IsFalse(string.IsNullOrEmpty(english), $"{error} has an English description");
             Assert.AreNotEqual(english, french, $"{error} has a French description");
+        }
+    }
+
+    private static PostgresException Server(string state, string message = "refused") => new(message, "ERROR", "ERROR", state);
+
+    private VBRuntimeObjectId Database(string name = "site") => ObjectOf("RDWeb.Databases.Item/method", S(name));
+
+    private RuntimeSemanticsEvaluationResult Execute(VBRuntimeObjectId database, CancellationToken run = default)
+    {
+        var call = new ExternalCallRequest(Members["RDWeb.Database.Execute/method"], [O(database), S("SELECT 1")], CallSite) { Cancellation = run };
+        return _provider.Dispatch(call, Substitute.For<IRuntimeSymbolResolver>());
+    }
+
+    [TestMethod]
+    public void ACommand_RunAndReadThroughTheLibrary_GivesItsRows_ThroughEveryMemberOfTheDatabaseClasses()
+    {
+        _data = new FakeDataSource(new FakeResult(("version", "text", typeof(string)), ("notes", "text", typeof(string)))
+            .With("1.0", DBNull.Value)
+            .With("2.0", "fixes"))
+        {
+            RecordsAffected = 3,
+        };
+        var database = Database("SITE");
+
+        var provider = StringOf("RDWeb.Database.Provider/get", O(database));
+        var rows = ObjectOf("RDWeb.Database.Execute/method", O(database), S("SELECT version, notes FROM release"));
+        var (first, second) = (ObjectOf("RDWeb.Rows.Item/method", O(rows), L(1)), ObjectOf("RDWeb.Rows.Item/method", O(rows), L(2)));
+
+        Assert.AreEqual(("PostgreSQL", 2, 3), (provider, LongOf("RDWeb.Rows.Count/get", O(rows)), LongOf("RDWeb.Rows.Affected/get", O(rows))));
+        Assert.AreEqual("SELECT version, notes FROM release", _data.CommandText);
+        Assert.AreEqual(("\"1.0\"", "<null>", "\"2.0\"", "\"fixes\""), (StringOf("RDWeb.Row.Item/method", O(first), S("Version")),
+            StringOf("RDWeb.Row.Item/method", O(first), S("notes")), StringOf("RDWeb.Row.Item/method", O(second), S("version")),
+            StringOf("RDWeb.Row.Item/method", O(second), S("NOTES"))));
+        var members = Members.Keys.Where(key => key.StartsWith("RDWeb.Databases.", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("RDWeb.Database.", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("RDWeb.Rows.", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("RDWeb.Row.", StringComparison.OrdinalIgnoreCase));
+        CollectionAssert.AreEquivalent(members.ToList(), _called.ToList(), "every member of the module and its classes is answered");
+    }
+
+    [TestMethod]
+    [DataRow("nowhere", "nowhere", DisplayName = "a database the host has not")]
+    [DataRow("broken", "RDWeb:Data:broken:ConnectionString", DisplayName = "a database with a wrong key")]
+    public void ADatabaseThatCannotBeGiven_IsError5_SayingWhich(string name, string said)
+    {
+        var error = ErrorOf("RDWeb.Databases.Item/method", S(name));
+
+        Assert.AreEqual(5, error.ErrorId);
+        Assert.Contains(said, error.Verbose);
+    }
+
+    [TestMethod]
+    public void ARowOutOfRange_IsError9_AndAColumnTheRowsDoNotHave_IsError5()
+    {
+        _data = new FakeDataSource(new FakeResult(("n", "integer", typeof(int))).With(1));
+        var rows = ObjectOf("RDWeb.Database.Execute/method", O(Database()), S("SELECT 1 AS n"));
+        var row = ObjectOf("RDWeb.Rows.Item/method", O(rows), L(1));
+
+        Assert.AreEqual(9, ErrorOf("RDWeb.Rows.Item/method", O(rows), L(0)).ErrorId, "rows count from 1");
+        Assert.AreEqual(9, ErrorOf("RDWeb.Rows.Item/method", O(rows), L(2)).ErrorId, "past the last row");
+        IsError5("RDWeb.Row.Item/method", O(row), S("absent"));
+    }
+
+    [TestMethod]
+    [DataRow("23505", DataError.dataUniqueViolation, "A row with this key already exists.", DisplayName = "a refused command")]
+    [DataRow(null, DataError.dataUnavailable, "The database can't be reached.", DisplayName = "a database that cannot be opened")]
+    public void AFailedCommand_IsItsDataErrorsNumber_AtTheCall_AndNoBreak(string? state, object number, string description)
+    {
+        if (state is null)
+        {
+            _data.Opening = _ => Task.FromException(new InvalidOperationException("no route"));
+        }
+        else
+        {
+            _data.Running = _ => Task.FromException(Server(state));
+        }
+
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+        VBRuntimeErrorInfo error;
+        try
+        {
+            error = ErrorOf("RDWeb.Database.Execute/method", O(Database()), S("SELECT 1"));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
+        }
+
+        Assert.AreEqual((int)(DataError)number, error.ErrorId);
+        Assert.AreEqual(description, error.Description);
+        Assert.AreEqual("RDWeb", _runtime.Sources[error.ErrorId], "Err.Source is the library");
+        StringAssert.StartsWith(error.Verbose, "site: ");
+        _session.Halt.DidNotReceiveWithAnyArgs().Request(default);
+    }
+
+    [TestMethod]
+    [DataRow("interval", typeof(TimeSpan), false, 13, DisplayName = "a column of a type that isn't read: 13")]
+    [DataRow("integer", typeof(int), true, 6, DisplayName = "a value out of range: 6")]
+    public void AColumnOrAValueThatIsNotRead_IsItsError_NamingTheColumn(string typeName, Type type, bool overflows, int number)
+    {
+        _data = new FakeDataSource(new FakeResult(("late_by", typeName, type))
+        {
+            Thrown = (_, _) => overflows ? new OverflowException() : null,
+        }.With(1));
+
+        var error = ErrorOf("RDWeb.Database.Execute/method", O(Database()), S("SELECT late_by FROM t"));
+
+        Assert.AreEqual(number, error.ErrorId);
+        Assert.Contains("late_by", error.Verbose);
+    }
+
+    [TestMethod]
+    public async Task TheRunsCancellation_EndsACommand_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextCommandIsAnswered()
+    {
+        _data = new FakeDataSource(new FakeResult(("n", "integer", typeof(int))).With(1));
+        _data.Running = _data.WaitAsync;
+        var database = Database();
+        using var run = new CancellationTokenSource();
+
+        var executing = Task.Run(() => Execute(database, run.Token), TestContext.CancellationToken);
+        await Task.WhenAny(_data.Waiting.Task, executing);
+        Assert.IsTrue(_data.Waiting.Task.IsCompleted, "the command is running");
+        await run.CancelAsync();
+        var cancelled = await executing;
+        _data.Running = _ => Task.CompletedTask;
+        var next = Execute(database);
+
+        Assert.IsTrue(cancelled.IsError, "a cancelled call has no rows");
+        Assert.AreEqual(18, cancelled.ErrorInfo!.ErrorId, "User interrupt");
+        _session.Halt.Received(1).Request(RuntimeHaltKind.Break, CallSite);
+        Assert.IsTrue(next.IsSuccess, next.ErrorInfo?.Description);
+    }
+
+    // the whole way to a visitor: the error the library raises for a command a server fails, as the run of an unhandled error gives it to the host (its number
+    // and description, and its verbose text apart), answered by the host's application.
+    [TestMethod]
+    [DataRow("Development", "text/html", false)]
+    [DataRow("Development", "*/*", false)]
+    [DataRow("Staging", "text/html", false)]
+    [DataRow("Production", "application/problem+json", false)]
+    [DataRow("Development", "text/html", true)]
+    [DataRow("Production", "*/*", true)]
+    public async Task AFailedCommandTheProgramDoesNotHandle_NeverGivesAVisitorTheServersMessage(string environment, string accept, bool opening)
+    {
+        const string said = "server_Secret: user_Secret gave the value_Secret";
+        if (opening)
+        {
+            _data.Opening = _ => Task.FromException(new InvalidOperationException(said));
+        }
+        else
+        {
+            _data.Running = _ => Task.FromException(
+                new PostgresException(said, "ERROR", "ERROR", "23505", detail: "detail_Secret", constraintName: "constraint_Secret"));
+        }
+
+        var failed = ErrorOf("RDWeb.Database.Execute/method", O(Database()), S("SELECT sql_Secret"));
+        if (!opening)
+        {
+            Assert.Contains(said, failed.Verbose, "the error's verbose text, which the editor shows, has the server's message");
+        }
+
+        foreach (var text in _log.Lines.Select(line => line.Text).Append(failed.Description).Append(failed.Verbose))
+        {
+            Assert.DoesNotContain("pw_Secret", text);
+            Assert.DoesNotContain("db_Secret", text);
+        }
+
+        var program = new ScriptedProgram(
+            () => new ScriptedMachine(_ => ProgramInvocationResult.RuntimeError(failed.ErrorId, failed.Description, "VBR00000")
+                with { ErrorVerbose = failed.Verbose }),
+            [ControllerDocument.Of(new Uri("file:///c:/app/Releases.bas"), "api", null,
+                new ControllerDocument.Action("Latest", RDWebAnnotations.HttpGet, "releases"))]);
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions
+            {
+                Args = ["--RDWeb:Composition", "app.rdcomposition"], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = environment,
+            },
+            (_, _, _) => Task.FromResult<IComposedProgram>(program), TestContext.CancellationToken, new InMemoryFileProvider(),
+            builder => builder.WebHost.UseTestServer());
+        await host.Application.StartAsync(TestContext.CancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/releases");
+        request.Headers.TryAddWithoutValidation("Accept", accept);
+
+        using var response = await host.Application.GetTestClient().SendAsync(request, TestContext.CancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.AreEqual(failed.Description, JsonNode.Parse(body)!["detail"]!.GetValue<string>(), "the program's error reached the response");
+        Assert.DoesNotContain("_Secret", $"{response.Headers}{response.Content.Headers}{body}");
+    }
+
+    // RDWeb's enumeration DataError, as the library describes it to RD-VBA, is the engine's: each member's name and number, and a description in English and
+    // in French.
+    [TestMethod]
+    public void TheDataErrorEnumeration_IsTheEngines_WithADescriptionInEachLanguage()
+    {
+        var described = Description.Enums.Single(declared => declared.Name == "DataError").Members.ToDictionary(member => member.Name, member => member.Value);
+        var errors = Enum.GetValues<DataError>().ToDictionary(error => error.ToString(), error => (long)(int)error);
+        var resources = new System.Resources.ResourceManager("RDCore.Web.Runtime.Data.RDWebDataResources", typeof(RDWebLibrary).Assembly);
+
+        CollectionAssert.AreEquivalent(errors.ToList(), described.ToList());
+        foreach (var error in errors.Keys)
+        {
+            var english = resources.GetString($"DataError_{error}", System.Globalization.CultureInfo.InvariantCulture);
+            var french = resources.GetString($"DataError_{error}", new System.Globalization.CultureInfo("fr-CA"));
+            Assert.IsFalse(string.IsNullOrEmpty(english), $"{error} has an English description");
+            Assert.AreNotEqual(english, french, $"{error} has a French description");
+        }
+    }
+
+    // the SQL is meant to be constant text, which the diagnostics read from the symbol; and rows and a row are read by found(i) and found(i)("name").
+    [TestMethod]
+    public void TheSqlIsAConstantOnlyParameter_AndRowsAndRowHaveADefaultMember()
+    {
+        var sql = MemberParameters.Of(Members["RDWeb.Database.Execute/method"]).Single(parameter => parameter.Name == "Sql");
+
+        Assert.AreEqual(true, sql.GetProperty(SymbolProperties.ConstantOnly));
+        foreach (var key in new[] { "RDWeb.Rows.Item/method", "RDWeb.Row.Item/method" })
+        {
+            Assert.IsTrue(Members[key].TryGetProperty(SymbolProperties.UserMemId, out var id) && id == 0, $"{key} is the default member");
         }
     }
 }

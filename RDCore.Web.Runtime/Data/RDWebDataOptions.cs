@@ -12,6 +12,14 @@ namespace RDCore.Web.Runtime.Data;
 /// </remarks>
 public sealed class RDWebDataOptions
 {
+    /// <summary>
+    /// The configuration section of the databases, <c>RDWeb:Data</c>.
+    /// </summary>
+    public const string SectionName = "RDWeb:Data";
+
+    // a host with no database.
+    internal static RDWebDataOptions None { get; } = new([]);
+
     private RDWebDataOptions(Dictionary<string, RDWebDatabaseOptions> databases) => Databases = databases;
 
     internal IReadOnlyDictionary<string, RDWebDatabaseOptions> Databases { get; }

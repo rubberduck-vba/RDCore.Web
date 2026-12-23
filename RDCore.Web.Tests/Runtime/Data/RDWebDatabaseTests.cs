@@ -16,7 +16,7 @@ public sealed class RDWebDatabaseTests
     private const string Password = "pw_Secret7RecognisableZ";
     private const string ConnectionString = $"Host=host_Secret;Username=user_Secret;Password={Password}";
 
-    private sealed class CapturedLog : ILogger
+    internal sealed class CapturedLog : ILogger
     {
         public List<(LogLevel Level, string Text)> Lines { get; } = [];
 
