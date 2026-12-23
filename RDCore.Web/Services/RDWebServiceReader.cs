@@ -36,7 +36,8 @@ public static class RDWebServiceReader
     /// in no <c>Implements</c> statement.
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
-    /// The <c>'@Service</c> annotation's arguments do not match its declaration: more than two, or one that is not a string literal.
+    /// The <c>'@Service</c> annotation's arguments do not match its declaration: one not written as its parameter takes it, such as a number
+    /// where a name is, or text left over after them.
     /// </exception>
     public static RDWebService? Read(ModuleParseResult parse, string moduleName, ModuleType moduleType)
     {

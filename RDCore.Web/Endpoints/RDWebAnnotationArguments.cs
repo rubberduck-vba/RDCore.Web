@@ -6,7 +6,7 @@ using System.Globalization;
 namespace RDCore.Web.Endpoints;
 
 // the arguments of RDWeb's annotations, as the SDK reads them against their declarations (RDWebAnnotationDeclarations): a name is read as its text, and an
-// argument past the last parameter is part of the comment. The host refuses to start on an annotation it reads whose arguments the SDK finds in error
+// argument past the last parameter is ignored. The host refuses to start on an annotation it reads whose arguments the SDK finds in error
 // (Refusal), rather than read one as left out; the diagnostics read only valid ones, and never throw.
 internal static class RDWebAnnotationArguments
 {
