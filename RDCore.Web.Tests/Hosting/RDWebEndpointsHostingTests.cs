@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
@@ -224,6 +227,176 @@ public sealed class RDWebEndpointsHostingTests
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.IsEmpty(machine.Invocations);
+    }
+
+    // reads the JSON as a program's conversion does: each key of an object, and the text of each string.
+    private static void ReadAll(JsonNode? json)
+    {
+        IEnumerable<JsonNode?> children = json switch
+        {
+            JsonObject members => members.Select(member => member.Value),
+            JsonArray elements => elements,
+            _ => [],
+        };
+        foreach (var child in children)
+        {
+            ReadAll(child);
+        }
+
+        if (json?.GetValueKind() is JsonValueKind.String)
+        {
+            Assert.IsNotNull(json.GetValue<string>());
+        }
+    }
+
+    private Task<InMemoryApplication> InMemoryAsync(RDWebMachinePool pool)
+        => InMemoryApplication.StartAsync(app => app.MapRDWebEndpoints([Endpoint(RDWebAnnotations.HttpPost, "lines", "line")], pool),
+            TestContext.CancellationToken);
+
+    [TestMethod]
+    [DataRow("a key given twice", "{\"a\":1,\"a\":2}")]
+    [DataRow("a key given twice, once escaped", "{\"a\":1,\"\\u0061\":2}")]
+    [DataRow("a key given twice in a nested object", "{\"x\":{\"a\":1,\"a\":2}}")]
+    [DataRow("a key given twice in an array's object", "[0,{\"a\":1,\"a\":2}]")]
+    [DataRow("a lone surrogate in a value", "{\"a\":\"\\ud800\"}")]
+    [DataRow("a lone surrogate in an array's value", "[\"\\ud800\"]")]
+    [DataRow("a lone surrogate as the body", "\"\\ud800\"")]
+    [DataRow("a lone surrogate in a key", "{\"\\ud800\":1}")]
+    [DataRow("a lone surrogate in a key given twice", "{\"\\ud800\":1,\"\\ud800\":2}")]
+    [DataRow("a value that is not UTF-8", "{\"a\":\"\u00ff\"}")]
+    [DataRow("a key that is not UTF-8", "{\"\u00ff\":1}")]
+    public async Task ABodyThatCannotBeReadWhole_AnswersBadRequest_AndRunsNothing(string what, string body)
+    {
+        var program = new ScriptedProgram(() => new ScriptedMachine(invocation =>
+        {
+            ReadAll(invocation.Arguments["line"]);
+            return ProgramInvocationResult.Completed();
+        }));
+        await using var pool = await RDWebMachinePool.StartAsync(program, OneMachine, TestContext.CancellationToken);
+        await using var app = await InMemoryAsync(pool);
+
+        var refused = await app.PostAsync("api/orders/lines", body, TestContext.CancellationToken);
+        var next = await app.PostAsync("api/orders/lines", "{\"a\":1}", TestContext.CancellationToken);
+
+        TestContext.WriteLine($"ROW fake, {what}: {(int)refused.Status}, next {(int)next.Status}, machines {program.Made.Count}, {refused.Body}");
+        Assert.AreEqual(HttpStatusCode.BadRequest, refused.Status, refused.Body);
+        Assert.AreEqual(HttpStatusCode.NoContent, next.Status, next.Body);
+        Assert.AreEqual(1, program.Made.Single().Invocations.Count, "only the next request ran");
+    }
+
+    // JSON that is unusual and valid: how the program's types take it is the conversion's to say.
+    private static IEnumerable<(string What, string Body)> ReadableBodies =>
+    [
+        ("an empty key", "{\"\":1}"),
+        ("keys that differ by case", "{\"a\":1,\"A\":2}"),
+        ("one key in two objects", "{\"a\":{\"a\":1},\"b\":{\"a\":2}}"),
+        ("a number of 400 digits", new string('9', 400)),
+        ("a number past a Double", "1e400"),
+        ("a negative zero", "-0"),
+        ("an array of 100000 elements", $"[{string.Join(',', Enumerable.Repeat("1", 100_000))}]"),
+        ("the parser's deepest nesting", new string('[', 64) + new string(']', 64)),
+        ("null", "null"),
+        ("a scalar", "true"),
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(ReadableBodies))]
+    public async Task ABodyThatCanBeReadWhole_ReachesTheProcedureAsItWasSent(string what, string body)
+    {
+        var machine = new ScriptedMachine(invocation =>
+        {
+            ReadAll(invocation.Arguments["line"]);
+            return ProgramInvocationResult.Completed();
+        });
+        await using var pool = await PoolOfAsync(machine);
+        await using var app = await InMemoryAsync(pool);
+
+        var response = await app.PostAsync("api/orders/lines", body, TestContext.CancellationToken);
+
+        TestContext.WriteLine($"ROW fake, {what}: {(int)response.Status}, invocations {machine.Invocations.Count}");
+        Assert.AreEqual(HttpStatusCode.NoContent, response.Status, response.Body);
+        Assert.AreEqual(body, machine.Invocations.Single().Arguments["line"]?.ToJsonString() ?? "null");
+    }
+
+    // the UTF-8 byte order mark some clients write before the text is not part of it.
+    [TestMethod]
+    public async Task ABodyThatStartsWithAByteOrderMark_IsReadWithoutIt()
+    {
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
+        await using var pool = await PoolOfAsync(machine);
+        await using var app = await InMemoryAsync(pool);
+
+        byte[] marked = [.. Encoding.UTF8.Preamble, .. "7"u8];
+        var response = await app.PostAsync("api/orders/lines", marked, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.NoContent, response.Status, response.Body);
+        Assert.AreEqual(7, (int?)machine.Invocations.Single().Arguments["line"]);
+    }
+
+    [TestMethod]
+    [DataRow("{\"a\": ", DisplayName = "text that stops half-way")]
+    [DataRow("", DisplayName = "no text, of a length the request does not say")]
+    [DataRow("[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+        DisplayName = "65 nested arrays, one past the parser's limit")]
+    public async Task ABodyTheParserRefuses_AnswersBadRequest_AndRunsNothing(string body)
+    {
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
+        await using var pool = await PoolOfAsync(machine);
+        await using var app = await InMemoryAsync(pool);
+
+        var response = await app.PostAsync("api/orders/lines", body, TestContext.CancellationToken, chunked: true);
+
+        TestContext.WriteLine($"ROW fake, refused by the parser, {body.Length} characters: {(int)response.Status}");
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.Status, response.Body);
+        Assert.IsEmpty(machine.Invocations);
+    }
+
+    // a body whose first bytes arrive, and whose next read fails as the test says.
+    private sealed class FailingBody(Exception failure) : MemoryStream("{\"a\":"u8.ToArray())
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => Position < Length ? base.ReadAsync(buffer, cancellationToken) : ValueTask.FromException<int>(failure);
+
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            var buffer = new byte[bufferSize];
+            while (await ReadAsync(buffer, cancellationToken) is > 0 and var count)
+            {
+                await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+            }
+        }
+    }
+
+    private sealed class HasBody : IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody => true;
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "the request is cancelled")]
+    [DataRow(false, DisplayName = "the connection fails")]
+    public async Task ABodyThatStopsArriving_EndsTheRequestAsItFailed_AndRunsNothing(bool cancelled)
+    {
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
+        await using var pool = await PoolOfAsync(machine);
+        Exception failure = cancelled ? new OperationCanceledException() : new IOException("the connection was reset");
+        var context = new DefaultHttpContext();
+        context.Features.Set<IHttpRequestBodyDetectionFeature>(new HasBody());
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new FailingBody(failure);
+
+        Exception? ended = null;
+        try
+        {
+            await RDWebRequests.ServeAsync(context, Endpoint(RDWebAnnotations.HttpPost, "lines", "line"), pool, keptMachines: null);
+        }
+        catch (Exception exception)
+        {
+            ended = exception;
+        }
+
+        Assert.AreSame(failure, ended);
         Assert.IsEmpty(machine.Invocations);
     }
 

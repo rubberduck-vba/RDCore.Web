@@ -5,6 +5,7 @@ using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
 using System.Net;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Tests.Hosting;
 
@@ -64,6 +65,28 @@ public sealed class RDWebKeptMachinesHostingTests
         Assert.AreEqual(HttpStatusCode.NoContent, events.StatusCode);
         var machine = served.Program.Made.Single();
         CollectionAssert.AreEqual(new[] { "NewGame", "Events" }, machine.Invocations.Select(invocation => invocation.Procedure).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ABodyThatCannotBeReadWhole_AnswersBadRequest_AndTheKeysNextRequestRuns()
+    {
+        var program = new ScriptedProgram(() => new ScriptedMachine(invocation => ProgramInvocationResult.Returned(
+            JsonValue.Create(invocation.Arguments.GetValueOrDefault("move") is JsonObject move ? move.Count : 0))));
+        var play = RDWebEndpoint.FromAnnotation("GamesController", "api/games/{game}", "Play", ["move"], RDWebAnnotations.HttpPost, "play",
+            keptMachineKey: "game")!;
+        await using var pool = await RDWebMachinePool.StartAsync(program, new() { MinMachines = 0, MaxMachines = 1 }, TestContext.CancellationToken);
+        await using var kept = new RDWebKeptMachines(program, new RDWebKeptMachinesOptions());
+        await using var app = await InMemoryApplication.StartAsync(app => app.MapRDWebEndpoints([NewGame, play], pool, kept), TestContext.CancellationToken);
+        var made = await app.PostAsync("api/games/g1/new", "{}", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, made.Status, made.Body);
+
+        var refused = await app.PostAsync("api/games/g1/play", "{\"a\":1,\"a\":2}", TestContext.CancellationToken);
+        var next = await app.PostAsync("api/games/g1/play", "{\"a\":1}", TestContext.CancellationToken);
+
+        TestContext.WriteLine($"ROW fake, kept, a key given twice: {(int)refused.Status}, next {(int)next.Status}, {refused.Body}");
+        Assert.AreEqual(HttpStatusCode.BadRequest, refused.Status, refused.Body);
+        Assert.AreEqual(HttpStatusCode.OK, next.Status, next.Body);
+        CollectionAssert.AreEqual(new[] { "NewGame", "Play" }, program.Made.Single().Invocations.Select(each => each.Procedure).ToArray());
     }
 
     [TestMethod]

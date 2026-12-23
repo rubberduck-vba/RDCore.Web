@@ -19,6 +19,9 @@ internal static class RDWebRequests
     // how many seconds a refused request is asked to wait before it tries again: a refusal is the pool being busy, which a moment can change.
     private const string RetryAfterSeconds = "1";
 
+    // a key given twice in one object is refused: a JsonObject cannot hold it.
+    private static readonly JsonDocumentOptions UniqueKeys = new() { AllowDuplicateProperties = false };
+
     // dispatch is the endpoint's run with RDWeb's dispatch (RDWebDispatchPlanner); null for a program served as each endpoint's procedure alone.
     public static async Task ServeAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebKeptMachines? keptMachines,
         RDWebDispatch? dispatch = null)
@@ -48,15 +51,14 @@ internal static class RDWebRequests
                 return;
             }
 
-            try
-            {
-                arguments[body] = await JsonNode.ParseAsync(request.Body, cancellationToken: context.RequestAborted);
-            }
-            catch (JsonException)
+            var (isRead, json) = await ReadBodyAsync(request.Body, context.RequestAborted);
+            if (!isRead)
             {
                 await Results.Problem(RDWebResources.Request_BodyIsNotJson, statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
                 return;
             }
+
+            arguments[body] = json;
         }
 
         var invocation = dispatch?.InvocationOf(RequestOf(context, dispatch.Claims), arguments.ToImmutable())
@@ -93,6 +95,52 @@ internal static class RDWebRequests
         await (dispatch is not null && result is { Outcome: ExecutionOutcome.Completed, HasValue: true }
             ? AnswerOf(endpoint, result.Value)
             : ResponseOf(endpoint, result)).ExecuteAsync(context);
+    }
+
+    // the JSON the body holds, read whole: every key and string of it is decoded here, before the program runs. IsRead is false for a body that cannot be
+    // read, whatever the parser throws for it. The bytes are received before the try, so the catch covers only their parsing and decoding, and a request
+    // that is cancelled, too long or cut short ends as ASP.NET Core ends it.
+    private static async Task<(bool IsRead, JsonNode? Json)> ReadBodyAsync(Stream body, CancellationToken cancellationToken)
+    {
+        using var received = new MemoryStream();
+        await body.CopyToAsync(received, cancellationToken);
+        received.Position = 0;
+        try
+        {
+            var json = JsonNode.Parse(received, documentOptions: UniqueKeys);
+            Decode(json);
+            return (true, json);
+        }
+        catch (Exception)
+        {
+            return (false, null);
+        }
+    }
+
+    // the parser checks the form of the text, and decodes a key or a string only when it is asked for: enumerating an object decodes its keys. A number
+    // needs no decoding, as its digits are its value. The parser's own limit on depth (64) bounds the recursion.
+    private static void Decode(JsonNode? json)
+    {
+        switch (json)
+        {
+            case JsonObject members:
+                foreach (var (_, value) in members)
+                {
+                    Decode(value);
+                }
+
+                break;
+            case JsonArray elements:
+                foreach (var element in elements)
+                {
+                    Decode(element);
+                }
+
+                break;
+            case JsonValue value when value.GetValueKind() is JsonValueKind.String:
+                _ = value.GetValue<string>();
+                break;
+        }
     }
 
     // the request as RDWeb.Requests.ContextOf reads it: its method, its path, its headers by name (several values joined by a comma), and its user, signed
