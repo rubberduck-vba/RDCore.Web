@@ -50,7 +50,8 @@ public enum RDWebHttpCredentialKind
 /// A secret that the client adds to a request that names it, sent only to the hosts it lists, over <c>https</c>.
 /// </summary>
 /// <remarks>
-/// The secret is never a value of the program: the client adds it to the request it sends, after the execution policy has allowed the call. Printed
+/// A program names the credential and need not handle its secret: the client adds it to the request it sends, after the execution policy has allowed the
+/// call. The host gives <c>Program.Run</c> its whole configuration, so the site's own code can still read the secret there. Printed
 /// (<see cref="ToString"/>), a credential shows its name, its kind and its hosts, never its secret.
 /// </remarks>
 public sealed class RDWebHttpCredential
