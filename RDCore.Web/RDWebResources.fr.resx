@@ -139,7 +139,7 @@
     <value>{0} n&apos;est pas un code d&apos;état HTTP : Results.Status prend un code de {1} à {2}, et lève l&apos;erreur 5 pour tout autre.</value>
   </data>
   <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
-    <value>&apos;@KeptMachine demande sa clé, le paramètre de route dont la valeur sert de clé aux machines du contrôleur, écrite comme un nom ou une chaîne, avec un deux-points avant tout commentaire : &apos;@KeptMachine game : un par partie.</value>
+    <value>&apos;@KeptMachine demande sa clé, le paramètre de route dont la valeur sert de clé aux machines du contrôleur, écrite comme un nom ou une chaîne, avec un deux-points avant tout commentaire : &apos;@KeptMachine game : une par partie.</value>
   </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
