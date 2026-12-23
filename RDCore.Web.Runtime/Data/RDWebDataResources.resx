@@ -36,6 +36,9 @@
   <data name="DataError_dataConflict" xml:space="preserve">
     <value>The command conflicted with another; run it again.</value>
   </data>
+  <data name="DataError_dataInvalidValue" xml:space="preserve">
+    <value>A value doesn't fit where the command uses it.</value>
+  </data>
   <data name="Database_NoProvider" xml:space="preserve">
     <value>The database '{0}' needs RDWeb:Data:{0}:Provider set to PostgreSQL.</value>
   </data>

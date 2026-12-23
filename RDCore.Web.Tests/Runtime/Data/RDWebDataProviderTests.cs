@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 using RDCore.Web.Runtime.Data;
 using System.Collections;
 using System.Net;
@@ -22,10 +23,12 @@ public sealed class RDWebDataProviderTests
     public void TheForcedSettings_WinOverTheConnectionString()
     {
         var settings = new NpgsqlConnectionStringBuilder(Provider.Settings(
-            "Host=db;Timezone=Europe/Paris;Include Error Detail=true;Log Parameters=true;Persist Security Info=true;Enlist=true;Command Timeout=7"));
+            "Host=db;Timezone=Europe/Paris;Include Error Detail=true;Log Parameters=true;Persist Security Info=true;Enlist=true;Command Timeout=7;"
+            + "Client Encoding=SJIS;Encoding=iso-8859-1"));
 
         Assert.AreEqual(("UTC", false, false, false, false, "RDWeb", 7), (settings.Timezone, settings.IncludeErrorDetail, settings.LogParameters,
             settings.PersistSecurityInfo, settings.Enlist, settings.ApplicationName, settings.CommandTimeout));
+        Assert.AreEqual(("UTF8", "UTF8"), (settings.ClientEncoding, settings.Encoding));
         Assert.AreEqual("mine", new NpgsqlConnectionStringBuilder(Provider.Settings("Host=db;Application Name=mine")).ApplicationName);
     }
 
@@ -44,6 +47,16 @@ public sealed class RDWebDataProviderTests
     [DataRow("23P01", -2147217497)]
     [DataRow("40001", -2147217496)]
     [DataRow("40P01", -2147217496)]
+    [DataRow("22P02", -2147217495)]
+    [DataRow("22007", -2147217495)]
+    [DataRow("22008", -2147217495)]
+    [DataRow("22003", -2147217495)]
+    [DataRow("22001", -2147217495)]
+    [DataRow("22021", -2147217495)]
+    [DataRow("22P05", -2147217495)]
+    [DataRow("2201W", -2147217495)]
+    [DataRow("2201X", -2147217495)]
+    [DataRow("22012", -2147217501)]
     public void AServersError_IsTheNumberOfItsSqlState(string state, int number)
         => Assert.AreEqual(number, (int)Provider.ErrorOf(new PostgresException("refused", "ERROR", "ERROR", state)));
 
@@ -54,6 +67,88 @@ public sealed class RDWebDataProviderTests
         Assert.AreEqual(DataError.dataUnavailable, Provider.ErrorOf(new NpgsqlException("read", new IOException())));
         Assert.AreEqual(DataError.dataUnavailable, Provider.ErrorOf(new NpgsqlException("read", new SocketException())));
         Assert.AreEqual(DataError.dataCommandFailed, Provider.ErrorOf(new InvalidOperationException()));
+    }
+
+    private static NpgsqlParameter Parameter(object? value)
+    {
+        var parameter = Provider.Parameter(value) as NpgsqlParameter;
+        Assert.IsNotNull(parameter, $"{value?.GetType().Name} is sent");
+        Assert.AreEqual(string.Empty, parameter.ParameterName, "a parameter is sent by its position");
+        return parameter;
+    }
+
+    [TestMethod]
+    public void AValue_IsSentInItsOwnType()
+    {
+        foreach (var (value, type) in new (object, NpgsqlDbType)[]
+        {
+            (true, NpgsqlDbType.Boolean),
+            ((short)7, NpgsqlDbType.Smallint),
+            (7, NpgsqlDbType.Integer),
+            (long.MaxValue, NpgsqlDbType.Bigint),
+            (1234567890123.4567m, NpgsqlDbType.Numeric),
+            (1.5f, NpgsqlDbType.Real),
+            (1.5d, NpgsqlDbType.Double),
+            (new byte[] { 1, 2 }, NpgsqlDbType.Bytea),
+            // read by the server as a quoted literal is, in the type its place needs.
+            ("it's 7", NpgsqlDbType.Unknown),
+            (string.Empty, NpgsqlDbType.Unknown),
+        })
+        {
+            var parameter = Parameter(value);
+
+            Assert.AreEqual(type, parameter.NpgsqlDbType);
+            Assert.AreEqual(value, parameter.Value);
+        }
+
+        var small = Parameter((byte)200);
+        Assert.AreEqual((NpgsqlDbType.Smallint, (object?)(short)200), (small.NpgsqlDbType, small.Value));
+    }
+
+    [TestMethod]
+    [DataRow(DateTimeKind.Unspecified)]
+    [DataRow(DateTimeKind.Local)]
+    public void ADate_KeepsItsDigits_AsUtc(DateTimeKind kind)
+    {
+        var parameter = Parameter(new DateTime(2026, 12, 23, 9, 30, 15, kind));
+
+        Assert.AreEqual(NpgsqlDbType.TimestampTz, parameter.NpgsqlDbType);
+        var sent = (DateTime)parameter.Value!;
+        Assert.AreEqual((new DateTime(2026, 12, 23, 9, 30, 15), DateTimeKind.Utc), (sent, sent.Kind));
+    }
+
+    [TestMethod]
+    public void NoValue_IsNullWithNoType()
+    {
+        var parameter = Parameter(null);
+
+        Assert.AreEqual(((object?)DBNull.Value, NpgsqlDbType.Unknown), (parameter.Value, parameter.NpgsqlDbType));
+    }
+
+    [TestMethod]
+    public void AValueOfAnotherType_IsNotSent() => Assert.IsNull(Provider.Parameter(new object()));
+
+    // the server's message can quote a value, unless it comes from reading the text, which holds none.
+    [TestMethod]
+    [DataRow("42703", 8, null, "42703: refused @Id, @Name, $3 and a$1", DisplayName = "at a position of the text")]
+    [DataRow("42P18", 0, null, "42P18: refused @Id, @Name, $3 and a$1", DisplayName = "a parameter with no type")]
+    [DataRow("42601", 0, null, "42601 syntax_error", DisplayName = "at no position, as to_tsquery's")]
+    [DataRow("42P01", 8, "PL/pgSQL function f()", "42P01", DisplayName = "in a function")]
+    [DataRow("22P02", 8, null, "22P02 invalid_text_representation", DisplayName = "a value that doesn't fit")]
+    [DataRow("P0001", 0, null, "P0001", DisplayName = "raised by a function")]
+    public void TheServersMessage_IsToldForAMistakeInTheTextOnly(string state, int position, string? where, string reason)
+        => Assert.AreEqual(reason, Provider.Reason(
+            new PostgresException("refused $1, $2, $3 and a$1", "ERROR", "ERROR", state, detail: "detail", hint: "hint", position: position, where: where),
+            ["Id", "Name"]));
+
+    [TestMethod]
+    public void TheConstraintAndTheColumn_AreTold()
+    {
+        Assert.AreEqual("23505 release_version_key", Provider.Reason(
+            new PostgresException("Key (version)=(1.0)", "ERROR", "ERROR", "23505", constraintName: "release_version_key"), []));
+        Assert.AreEqual("23502 version", Provider.Reason(
+            new PostgresException("null value (1.0)", "ERROR", "ERROR", "23502", columnName: "version"), []));
+        Assert.IsNull(Provider.Reason(new NpgsqlException("read"), []));
     }
 
     private static JsonNode? Node(string typeName, object value)
