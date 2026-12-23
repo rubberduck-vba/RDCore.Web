@@ -1,9 +1,11 @@
 name: Build and Test
 
-# every push and pull request, and each Monday: an advisory published after the last push shows on main within a week.
+# every push and pull request to main, and each Monday: an advisory published after the last push shows on main within a week.
 on:
  push:
+  branches: [main]
  pull_request:
+  branches: [main]
  schedule:
   - cron: '17 6 * * 1'
 
