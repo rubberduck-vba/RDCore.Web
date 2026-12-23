@@ -121,7 +121,7 @@ that has a value, as a string), and records the application with it. A `Run` tha
 |`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the `Module.Function` that makes one. It wins over a `'@Service` class of its name.|
 |`UseFilter`|A filter: a `Module.Function` that runs before each controller, in the order the filters are added.|
 |`Authentication.JwtBearer(Name)`, `Authentication.OpenIdConnect(Name)`|A scheme the host's configuration declares, by its name and its kind ([§7.4](#74-authentication)).|
-|`Authorization.AddPolicy(Name, [RequiredRole], [RequiredClaim], [ClaimValue], [Scheme])`|A policy that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): a user its scheme signs in, or, when no policy of the endpoint names one, the default scheme, who has the role and the claim, of the value when one is given. A policy needs a name, and a role, a claim or a scheme; a value needs its claim. Otherwise, error 5.|
+|`Authorization.AddPolicy(Name, [RequiredRole], [RequiredClaim], [ClaimValue], [Scheme])`|A policy that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): a user signed in by its scheme or one another policy of the endpoint names, or, when none names one, by the default scheme, who has the role and the claim, of the value when one is given. A policy needs a name, and a role, a claim or a scheme; a value needs its claim. Otherwise, error 5.|
 |`Configuration`|Nothing: it reads the host's configuration.|
 
 A service's lifetime says when another object of it is made:
@@ -196,8 +196,8 @@ RDWeb__Authentication__Extension__Audiences=api://<application>
 RDWeb__Authentication__Extension__Claims=oid,tid
 ```
 
-The default scheme is the only `JwtBearer` scheme; with two or more there is none. It authenticates every request, and an endpoint whose policies name
-no scheme requires its user.
+The default scheme is the only `JwtBearer` scheme; with two or more there is none. It authenticates every request, and an endpoint with `'@Authorize`
+whose policies name no scheme requires its user.
 
 > [!NOTE]
 > **Not implemented.** The kinds `OpenIdConnect` and `StripeSignature` are a startup error.
