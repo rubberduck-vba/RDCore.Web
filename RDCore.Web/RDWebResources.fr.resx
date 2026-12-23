@@ -198,6 +198,18 @@
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} contient &apos;{1}&apos;, qui n&apos;est pas une adresse IP.</value>
   </data>
+  <data name="Hosting_HeaderNameInvalid" xml:space="preserve">
+    <value>{0} n&apos;est pas un nom d&apos;en-tête.</value>
+  </data>
+  <data name="Hosting_HeaderValueInvalid" xml:space="preserve">
+    <value>{0} doit être une seule ligne de texte ASCII.</value>
+  </data>
+  <data name="Hosting_HeaderOfTheServer" xml:space="preserve">
+    <value>{0} : le serveur écrit lui-même cet en-tête.</value>
+  </data>
+  <data name="Hosting_ImmutableFolderIsTheRoot" xml:space="preserve">
+    <value>{0} vaut &apos;{1}&apos;, toute la racine web : nommez un de ses dossiers.</value>
+  </data>
   <data name="Startup_AnnotationArguments" xml:space="preserve">
     <value>Le &apos;@{0} de {1}, à la ligne {2}, ne correspond pas à sa déclaration : {3}. L&apos;hôte ne sert rien plutôt que de le lire autrement.</value>
   </data>

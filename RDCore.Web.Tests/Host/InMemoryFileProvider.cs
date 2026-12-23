@@ -1,11 +1,13 @@
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
+using System.Collections;
 using System.Text;
 
 namespace RDCore.Web.Tests.Host;
 
 /// <summary>
-/// A folder of files that live in memory: the text each path holds, and the paths that were asked to be watched. No file system is touched.
+/// A folder of files that live in memory: the text each path holds, by its exact case, and the paths that were asked to be watched. A folder exists
+/// when a file's path starts with it. No file system is touched.
 /// </summary>
 internal sealed class InMemoryFileProvider(IReadOnlyDictionary<string, string>? files = null) : IFileProvider
 {
@@ -21,12 +23,26 @@ internal sealed class InMemoryFileProvider(IReadOnlyDictionary<string, string>? 
     public IFileInfo GetFileInfo(string subpath)
         => _files.TryGetValue(subpath.TrimStart('/'), out var text) ? new InMemoryFileInfo(subpath, text) : new NotFoundFileInfo(subpath);
 
-    public IDirectoryContents GetDirectoryContents(string subpath) => NotFoundDirectoryContents.Singleton;
+    public IDirectoryContents GetDirectoryContents(string subpath)
+    {
+        var folder = subpath.Trim('/');
+        return _files.Keys.Any(path => folder.Length == 0 || path.StartsWith($"{folder}/", StringComparison.Ordinal))
+            ? new InMemoryFolder()
+            : NotFoundDirectoryContents.Singleton;
+    }
 
     public IChangeToken Watch(string filter)
     {
         _watched.Add(filter);
         return NullChangeToken.Singleton;
+    }
+
+    // a folder that exists: what it holds is not listed.
+    private sealed class InMemoryFolder : IDirectoryContents
+    {
+        public bool Exists => true;
+        public IEnumerator<IFileInfo> GetEnumerator() => throw new NotSupportedException();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private sealed class InMemoryFileInfo(string name, string text) : IFileInfo

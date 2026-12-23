@@ -198,6 +198,18 @@
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} holds &apos;{1}&apos;, which is not an IP address.</value>
   </data>
+  <data name="Hosting_HeaderNameInvalid" xml:space="preserve">
+    <value>{0} is not a header&apos;s name.</value>
+  </data>
+  <data name="Hosting_HeaderValueInvalid" xml:space="preserve">
+    <value>{0} must be one line of ASCII text.</value>
+  </data>
+  <data name="Hosting_HeaderOfTheServer" xml:space="preserve">
+    <value>{0}: the server writes this header itself.</value>
+  </data>
+  <data name="Hosting_ImmutableFolderIsTheRoot" xml:space="preserve">
+    <value>{0} is &apos;{1}&apos;, the whole web root: name a folder in it.</value>
+  </data>
   <data name="Startup_AnnotationArguments" xml:space="preserve">
     <value>The &apos;@{0} of {1}, on line {2}, does not match its declaration: {3}. The host serves nothing rather than read it otherwise.</value>
   </data>
