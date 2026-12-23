@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Npgsql;
 using NSubstitute;
-using RDCore.Runtime.Hosting;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Model.Errors;
 using RDCore.SDK.Model.Source;
