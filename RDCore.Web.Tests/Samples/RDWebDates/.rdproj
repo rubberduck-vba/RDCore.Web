@@ -1,0 +1,23 @@
+{
+  "Version": "0.1.0",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebDates",
+    "Modules": [
+      {
+        "RelativeUri": "Booking.cls"
+      },
+      {
+        "RelativeUri": "DatesController.cls"
+      },
+      {
+        "RelativeUri": "Visits.bas"
+      }
+    ],
+    "References": [
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {}
+  }
+}
