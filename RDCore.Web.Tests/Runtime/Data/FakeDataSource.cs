@@ -36,7 +36,7 @@ internal sealed class FakeDataSource(params FakeResult[] results) : DbDataSource
     // completed once a phase waits for the run's cancellation.
     public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public async Task Wait(CancellationToken run)
+    public async Task WaitAsync(CancellationToken run)
     {
         Waiting.SetResult();
         await Task.Delay(Timeout.Infinite, run);

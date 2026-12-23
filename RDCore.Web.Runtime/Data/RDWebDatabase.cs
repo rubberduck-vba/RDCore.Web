@@ -29,8 +29,10 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
 
     public string Provider => provider.Name;
 
-    // the machine waits for its command: the one place that blocks.
+    // the machine waits for its command: the one place that blocks. Nothing here awaits a synchronization context, so the wait cannot deadlock.
+#pragma warning disable VSTHRD002
     public RDWebDataOutcome Execute(string sql, CancellationToken run) => ExecuteAsync(sql, run).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
 
     private async Task<RDWebDataOutcome> ExecuteAsync(string sql, CancellationToken run)
     {
@@ -131,7 +133,7 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
             }
         }
 
-        reader.Close();
+        await reader.CloseAsync().ConfigureAwait(false);
         return RDWebDataOutcome.Read(new RDWebRows(columns, rows, Math.Max(0, reader.RecordsAffected)));
     }
 

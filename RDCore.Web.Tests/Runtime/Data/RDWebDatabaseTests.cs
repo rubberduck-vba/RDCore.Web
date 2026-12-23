@@ -203,13 +203,13 @@ public sealed class RDWebDatabaseTests
         switch (phase)
         {
             case "opening":
-                source.Opening = source.Wait;
+                source.Opening = source.WaitAsync;
                 break;
             case "running":
-                source.Running = source.Wait;
+                source.Running = source.WaitAsync;
                 break;
             default:
-                source.Reading = source.Wait;
+                source.Reading = source.WaitAsync;
                 break;
         }
 
@@ -217,7 +217,7 @@ public sealed class RDWebDatabaseTests
         var execution = Task.Run(() => Execute(source, run: run.Token));
         await Task.WhenAny(source.Waiting.Task, execution);
         Assert.IsTrue(source.Waiting.Task.IsCompleted, $"the command waits while {phase}");
-        run.Cancel();
+        await run.CancelAsync();
         var outcome = await execution;
 
         Assert.IsTrue(outcome.IsCancelled, $"{outcome.Error} {outcome.Verbose}");
