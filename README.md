@@ -32,7 +32,7 @@ dotnet test RDCore.Web.slnx
 
 | Project | What it is |
 |---|---|
-| `RDCore.Web` | The framework library, and the repository's package. It builds on RDCore.SDK and ASP.NET Core. |
+| `RDCore.Web` | The framework library. It builds on RDCore.SDK and ASP.NET Core. |
 | `RDCore.Web.Host` | The ASP.NET Core host that serves an application. Started by an RDCore platform, it is the RDWeb extension, which reports the `RDW` diagnostics; `PublishExtension.ps1` publishes it into a platform's `Extensions/RDCore.Web/` folder. |
 | `RDCore.Web.Runtime` | The `RDWeb` library that RD-VBA projects reference by name: the provider that runs its calls, which the host gives its machines and the platform's environment host loads from the extension's folder. It references RDCore.SDK only. |
 | `RDCore.Web.Tests` | The tests (MSTest). |
