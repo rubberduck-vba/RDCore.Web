@@ -207,4 +207,7 @@
   <data name="Annotation_ArgumentOfWrongKind" xml:space="preserve">
     <value>its {0} is not written as its declaration takes it ({1}; a string literal for Text)</value>
   </data>
+  <data name="Annotation_LeftoverText" xml:space="preserve">
+    <value>text that is not an argument follows it, and a comment after an annotation starts with a colon</value>
+  </data>
 </root>

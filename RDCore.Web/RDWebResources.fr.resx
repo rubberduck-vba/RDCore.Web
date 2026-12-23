@@ -207,4 +207,7 @@
   <data name="Annotation_ArgumentOfWrongKind" xml:space="preserve">
     <value>son {0} n&apos;est pas écrit comme sa déclaration le prend ({1}; un littéral de chaîne pour Text)</value>
   </data>
+  <data name="Annotation_LeftoverText" xml:space="preserve">
+    <value>du texte qui n&apos;est pas un argument le suit, et un commentaire après une annotation commence par un deux-points</value>
+  </data>
 </root>

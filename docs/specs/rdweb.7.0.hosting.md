@@ -169,7 +169,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |The host's configuration declares a scheme that `Program.Run` does not name, or the program has no `Program.Run`.|Name it in `Program.Run`, or remove its section.|
 |No policy of an endpoint's `'@Authorize` names a scheme, the endpoint has no `'@AllowAnonymous`, and the host has no default scheme.|Declare one `JwtBearer` scheme, or name the scheme in a policy.|
 |`'@Authorize` names a policy that `Program.Run` does not add.|Add the policy.|
-|An annotation the host reads has a required argument left out, or an argument written as a number or an expression ([§2.0](rdweb.2.0.annotations.md)). The message names the annotation, its module or procedure, its line and how it differs.|Write the argument as a string or a name: `'@KeptMachine game`.|
+|An annotation the host reads has a required argument left out, an argument written as a number or an expression, or text after it with no colon ([§2.0](rdweb.2.0.annotations.md)). The message names the annotation, its module or procedure, its line and how it differs.|Write the argument as a string or a name, `'@KeptMachine game`, and a comment after a colon, `'@KeptMachine game : one per game`.|
 |A policy names a scheme that `Program.Run` does not name.|Name the scheme.|
 |A scheme's section is not valid ([§7.4](#74-authentication)), or `RDWeb:ForwardedHeaders:KnownProxies` holds a value that is not an IP address.|Fix the key the message names.|
 

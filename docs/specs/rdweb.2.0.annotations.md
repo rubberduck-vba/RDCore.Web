@@ -15,8 +15,9 @@ The RDWeb extension declares these annotations in its manifest, with a descripti
 knows them, and where each one is legal, without starting the extension.
 
 An argument is a string literal or a name, and the two are the same: `'@HttpGet orders` is `'@HttpGet("orders")`. An argument past an annotation's
-last parameter is part of the comment, and nothing reads it. The host refuses to start on an annotation whose required argument is left out, or is
-written as a number or an expression ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+last parameter is ignored: `'@HttpGet("orders", "more")` is `'@HttpGet("orders")`. A comment after an annotation starts with a colon:
+`'@AllowAnonymous : temporary`. The host refuses to start on an annotation whose required argument is left out, or is written as a number or an
+expression, and on one that other text follows without the colon ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
