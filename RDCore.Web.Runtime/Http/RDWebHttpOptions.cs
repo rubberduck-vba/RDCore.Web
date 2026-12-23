@@ -5,7 +5,7 @@ namespace RDCore.Web.Runtime.Http;
 /// <c>RDWeb:Http</c>.
 /// </summary>
 /// <remarks>
-/// Only the host's configuration sets them (its <c>appsettings.json</c>, its environment variables, its command line). RD-VBA code reads none of them.
+/// Only the host's configuration sets them (its <c>appsettings.json</c>, its environment variables, its command line). RD-VBA code sets none of them.
 /// </remarks>
 public sealed class RDWebHttpOptions
 {
