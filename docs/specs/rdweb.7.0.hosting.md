@@ -252,7 +252,6 @@ With `HtmlPages`, a `GET` or a `HEAD` of an address finds its page:
 |`/about/`|`about.html` only|`404`: a final `/` is a folder's address.|
 |`/guides`|`guides/index.html` only|A redirect to `/guides/`, which serves it.|
 |`/downloads`|`downloads.html` and a `downloads` folder|`downloads.html`. The folder's `index.html` is at `/downloads/`.|
-|`/app.js`|`app.js` and `app.js.html`|`app.js`: the exact file wins.|
 
 The case of a file's name matters where it does for the file system: on Linux, `/About` does not find `about.html`.
 
@@ -263,14 +262,15 @@ address reaches its action.
 > The files of the web root are served to everyone, before the user is known. `'@Authorize` does not protect a page, even at the address of its action: a
 > private file does not belong in the web root.
 
-With `HtmlPages`, a request that matches no file and no route is a `404`, whatever its method:
+With `HtmlPages`, a request that no file and no route answers is a `404`, whatever its method:
 
 |The request|Answer|
 |---|---|
 |Its `Accept` header names `text/html`, as a browser's does when it opens an address|`404.html`, from the root of the web root. Without that file, an empty body.|
 |Any other, such as a script's or an image's|Problem details, which do not repeat the address.|
 
-What a route answers is never replaced: an action's own `404`, a `401`, a `403`, a `405` and a `500` stay as they are.
+Without `HtmlPages`, that `404` has an empty body. What a route answers is never replaced: an action's own `404`, a `401`, a `403`,
+a `405` and a `500` stay as they are.
 
 `ImmutableFolder` names one folder, such as `assets` or `static/assets`, and sets the `Cache-Control` header of every file:
 
@@ -278,8 +278,6 @@ What a route answers is never replaced: an action's own `404`, a `401`, a `403`,
 |---|---|---|
 |In the folder|`max-age=31536000, immutable`|Keeps it for a year without asking again.|
 |Any other|`no-cache`|Asks each time. The answer is `304 Not Modified` when the file has not changed.|
-
-An error answer, such as a `416`, is `no-cache` in the folder too.
 
 Only files whose name changes with their content, such as `index-DkT3x1aB.js`, belong in that folder. A browser that kept any other file shows it for up to a
 year, and only a new name replaces it.
@@ -312,15 +310,15 @@ These stop the host before it starts ([§7.3](#73-the-request-dispatch)):
 
 - a name with a character that a header's name cannot have, such as a space, or with digits only;
 - a section that is one text or a list, instead of a name and a value for each header;
-- a value that is a list or an object, has a line break, or has a character that is not ASCII;
+- a value that is a list or an object, has a line break or another control character except a tab, or has a character that is not ASCII;
 - `Transfer-Encoding` and `Content-Length`, which the server writes.
 
 ### Runtime Semantics
 
 The headers are set before anything else runs, so a header that the host sets itself wins: the `Content-Type` and `Location` of an answer, or the
-`Cache-Control` of a file ([§7.5](#75-static-files)).
+`Cache-Control` of an unmatched `404` and, with `ImmutableFolder`, of a file ([§7.5](#75-static-files)).
 
-Every answer has them, except three that the host's own steps do not make:
+Every answer has them, except these:
 
 - a request the server refuses, such as a `400` or a `413`, or a body cut short while an action reads it;
 - the `400` of a host name that `AllowedHosts` does not list;
