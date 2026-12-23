@@ -42,7 +42,7 @@ A request to an endpoint's route with another HTTP method answers `405 Method No
 |---|---|
 |By the RDCore platform, with the pipe the platform names|The RDWeb extension: it reports the `RDW` diagnostics of the documents the language server sends it, each linked to its page ([Diagnostics](../diagnostics/rdw00001.md)).|
 |By itself, as the external host of its machines|The process that makes their forms, the objects of automation servers and their native calls. A deployed host needs no `rdc` beside it.|
-|Any other way|An ASP.NET Core application that serves the files of its web root, `index.html` at the root, and the program its configuration names.|
+|Any other way|An ASP.NET Core application that serves the files of its web root ([§7.5](#75-static-files)), `index.html` at the root, and the program its configuration names.|
 
 The host is started from the application's folder, which is its content root: its web root, its `appsettings.json` and the relative paths of the command line
 are there. The configuration is ASP.NET Core's, over the host's own settings. Where two sources give a key, the later one wins:
@@ -66,6 +66,9 @@ The host reads these keys:
 |`RDWeb:OpenApi`|Whether the host serves the OpenAPI document of the endpoints and its Swagger UI page ([§9.0](rdweb.9.0.openapi.md)): by default in the Development environment only.|
 |`RDWeb:Authentication`|The authentication schemes, a section each ([§7.4](#74-authentication)).|
 |`RDWeb:ForwardedHeaders:KnownProxies`|The addresses of the proxies, besides loopback, whose `X-Forwarded-For` and `X-Forwarded-Proto` headers the host believes ([§7.4](#74-authentication)): comma-separated.|
+|`RDWeb:StaticFiles:HtmlPages`|Whether `/about` serves `about.html`, and an address that matches nothing shows `404.html` ([§7.5](#75-static-files)): `false` by default.|
+|`RDWeb:StaticFiles:ImmutableFolder`|The folder of the web root whose files browsers keep for a year ([§7.5](#75-static-files)): none by default.|
+|`RDWeb:ResponseHeaders`|The site's own response headers, a name and a value each ([§7.6](#76-response-headers)).|
 |`webroot`|The folder of the static files: `wwwroot` by default.|
 
 Given a composition, the host loads the program, runs `Program.Run` and plans each endpoint's run ([§7.3](#73-the-request-dispatch)), and maps the
@@ -172,6 +175,8 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |An annotation the host reads has a required argument left out, or an argument written as a number or an expression ([§2.0](rdweb.2.0.annotations.md)). The message names the annotation, its module or procedure, its line and how it differs.|Write the argument as a string or a name: `'@KeptMachine game`.|
 |A policy names a scheme that `Program.Run` does not name.|Name the scheme.|
 |A scheme's section is not valid ([§7.4](#74-authentication)), or `RDWeb:ForwardedHeaders:KnownProxies` holds a value that is not an IP address.|Fix the key the message names.|
+|A header of `RDWeb:ResponseHeaders` has a name or a value that cannot be sent, or is one the server writes itself ([§7.6](#76-response-headers)).|Fix or remove the header the message names. The message does not show its value.|
+|`RDWeb:StaticFiles:ImmutableFolder` is `/`, the whole web root ([§7.5](#75-static-files)).|Name a folder of the web root.|
 
 ---
 ## 7.4 Authentication
@@ -209,12 +214,118 @@ A token is validated against its scheme's issuer, keys and audiences, and its li
 
 The host runs the request through these steps, in this order:
 
-1. the forwarded headers: `X-Forwarded-For` and `X-Forwarded-Proto`, believed only from loopback and `RDWeb:ForwardedHeaders:KnownProxies`;
-2. the static files of its web root;
-3. routing;
-4. authentication, by the default scheme;
-5. authorization, by the endpoint's policies ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous));
-6. the endpoint.
+1. the site's response headers ([§7.6](#76-response-headers));
+2. the forwarded headers: `X-Forwarded-For` and `X-Forwarded-Proto`, believed only from loopback and `RDWeb:ForwardedHeaders:KnownProxies`;
+3. the page of an address, then the static files of its web root ([§7.5](#75-static-files));
+4. routing;
+5. authentication, by the default scheme;
+6. authorization, by the endpoint's policies ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous));
+7. the endpoint, or the `404` of an address that matches none.
+
+---
+## 7.5 Static Files
+
+### Static Semantics
+
+```json
+{
+  "RDWeb": {
+    "StaticFiles": {
+      "HtmlPages": true,
+      "ImmutableFolder": "assets"
+    }
+  }
+}
+```
+
+Without these keys, the host serves its web root as ASP.NET Core does by default
+([Static files in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/static-files)). They are read once, when the host starts.
+
+### Runtime Semantics
+
+With `HtmlPages`, a `GET` or a `HEAD` of an address finds its page:
+
+|Address|Files|Answer|
+|---|---|---|
+|`/about`|`about.html`|The page, with no redirect.|
+|`/about.html`|`about.html`|The page.|
+|`/about/`|`about.html` only|`404`: a final `/` is a folder's address.|
+|`/guides`|`guides/index.html` only|A redirect to `/guides/`, which serves it.|
+|`/downloads`|`downloads.html` and a `downloads` folder|`downloads.html`. The folder's `index.html` is at `/downloads/`.|
+|`/app.js`|`app.js` and `app.js.html`|`app.js`: the exact file wins.|
+
+The case of a file's name matters where it does for the file system: on Linux, `/About` does not find `about.html`.
+
+A file wins over a route: with `orders.html`, a `GET` of `/orders` serves the page, and an action with `'@HttpGet("/orders")` does not run. A `POST` to that
+address reaches its action.
+
+> [!IMPORTANT]
+> The files of the web root are served to everyone, before the user is known. `'@Authorize` does not protect a page, even at the address of its action: a
+> private file does not belong in the web root.
+
+With `HtmlPages`, a request that matches no file and no route is a `404`, whatever its method:
+
+|The request|Answer|
+|---|---|
+|Its `Accept` header names `text/html`, as a browser's does when it opens an address|`404.html`, from the root of the web root. Without that file, an empty body.|
+|Any other, such as a script's or an image's|Problem details, which do not repeat the address.|
+
+What a route answers is never replaced: an action's own `404`, a `401`, a `403`, a `405` and a `500` stay as they are.
+
+`ImmutableFolder` names one folder, such as `assets` or `static/assets`, and sets the `Cache-Control` header of every file:
+
+|File|`Cache-Control`|A browser|
+|---|---|---|
+|In the folder|`max-age=31536000, immutable`|Keeps it for a year without asking again.|
+|Any other|`no-cache`|Asks each time. The answer is `304 Not Modified` when the file has not changed.|
+
+Only files whose name changes with their content, such as `index-DkT3x1aB.js`, belong in that folder. A browser that kept any other file shows it for up to a
+year, and only a new name replaces it.
+
+> [!NOTE]
+> A file has changed when its date or its length has. A deployment that gives every file one fixed date can leave visitors with an old page.
+
+---
+## 7.6 Response Headers
+
+### Static Semantics
+
+`RDWeb:ResponseHeaders` holds the site's own headers, a name and its value each:
+
+```json
+{
+  "RDWeb": {
+    "ResponseHeaders": {
+      "Content-Security-Policy": "default-src 'none'; script-src 'self'; frame-ancestors 'none'",
+      "X-Content-Type-Options": "nosniff"
+    }
+  }
+}
+```
+
+A later source of the configuration ([§7.2](#72-the-rdcoreweb-host)) replaces a header by its name, in any case, and an empty value removes it. The headers
+belong in `appsettings.json` or on the command line: a shell or a service manager can refuse an environment variable with a `-` in its name.
+
+These stop the host before it starts ([§7.3](#73-the-request-dispatch)):
+
+- a name with a character that a header's name cannot have, such as a space;
+- a value that is a list or an object, has a line break, or has a character that is not ASCII;
+- `Transfer-Encoding` and `Content-Length`, which the server writes.
+
+### Runtime Semantics
+
+The headers are set before anything else runs, so a header that the host sets itself wins: the `Content-Type` and `Location` of an answer, or the
+`Cache-Control` of a file ([§7.5](#75-static-files)).
+
+Every answer has them, except three that the host's own steps do not make:
+
+- the `400` of a request the server cannot read;
+- the `400` of a host name that `AllowedHosts` does not list;
+- the empty `500` of a .NET exception that nothing handles, and the page that shows that exception in the Development environment.
+
+> [!WARNING]
+> A `Cache-Control` in this section reaches the answers of every action, private ones included. One that lets caches keep them can show a user's data to
+> another.
 
 ---
 ## Implementation
@@ -227,6 +338,8 @@ The host runs the request through these steps, in this order:
 |`RDWebHostApplication`|The host's application, and the program it serves.|
 |[`RDWebStartupException`](xref:RDCore.Web.Hosting.RDWebStartupException)|A startup error: what `Program.Run` recorded, or the services there are, cannot serve the program.|
 |`RDWebLibraryFactory`|Makes the provider that runs the calls of the `RDWeb` library in a runtime session; the host gives it to every machine, and the environment host loads it from the extension's folder.|
+|`RDWebStaticFiles`|Reads `RDWeb:StaticFiles`: finds the page of an address, sets how long a file is kept, and answers an address that matches nothing.|
+|`RDWebResponseHeaders`|Reads and checks `RDWeb:ResponseHeaders`, and sets each header on every answer.|
 |`RDWebAuthentication`|Reads the schemes of `RDWeb:Authentication`, and registers them before the application is built.|
 
 ---
@@ -281,3 +394,12 @@ The host runs the request through these steps, in this order:
 |The controller's `'@Authorize` and the action's policy both apply|`RDWebAuthenticationTests.TheControllersAuthorize_AndTheActionsPolicy_BothApply`|
 |An annotation the host reads whose arguments do not match its declaration stops the host, naming where and how|`RDWebAuthenticationTests.AnAnnotationWhoseArgumentsDoNotMatchItsDeclaration_IsAStartupError_NamingWhereAndHow`|
 |`'@Authorize Admins` and `'@Authorize("Admins", "Editors")` each require the Admins policy alone|`RDWebAuthenticationTests.AnAuthorizeWrittenAsAName_OrWithMoreArguments_RequiresItsOnePolicy`|
+|An address finds its page, with no redirect|`RDWebStaticPagesTests.AnAddress_FindsItsPage_WithNoRedirect`, `RDWebStaticPagesTests.APageAndAFolder_OfOneName`, `RDWebStaticPagesTests.TheExactFile_WinsOverItsPage`|
+|A page wins over a `GET` route, and a `POST` reaches its action|`RDWebStaticPagesTests.APage_HidesAGetRoute_AndLeavesThePostToItsAction`|
+|An address that matches nothing is a `404`, with the page or problem details|`RDWebStaticPagesTests.AnUnmatchedAddress_Is404_WithThePageOrProblemDetails`, `RDWebStaticPagesTests.ASiteWithNo404Page_AnswersABrowserAnEmpty404`|
+|What a route answers is not replaced|`RDWebStaticPagesTests.WhatARouteAnswers_IsNotReplaced`|
+|A file of the immutable folder is kept for a year, and any other is asked for again|`RDWebStaticPagesTests.AFileOfTheImmutableFolder_IsKeptForAYear_AndAnyOther_IsAskedAgain`|
+|Without the keys, files are served as ASP.NET Core serves them|`RDWebStaticPagesTests.WithNoKey_NothingChanges`|
+|Every answer has the site's headers, and a header the host sets wins|`RDWebResponseHeadersTests.EveryAnswer_HasTheHeaders`, `RDWebResponseHeadersTests.WhatTheCodeSets_Wins`|
+|A later source replaces a header, and an empty value removes it|`RDWebResponseHeadersTests.ALaterSource_ReplacesAHeader_InAnyCase_AndAnEmptyValueRemovesIt`|
+|A header that cannot be sent, or an immutable folder that is the web root, stops the host|`RDWebResponseHeadersTests.EachWrongHeader_IsAStartupError_ThatDoesNotShowItsValue`, `RDWebStaticPagesTests.AnImmutableFolderThatIsTheRoot_IsAStartupError`|

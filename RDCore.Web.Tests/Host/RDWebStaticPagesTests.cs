@@ -188,7 +188,7 @@ public sealed class RDWebStaticPagesTests
     [DataRow("HEAD", "*/*", false)]
     public async Task AnUnmatchedAddress_Is404_WithThePageOrProblemDetails(string method, string? accept, bool page)
     {
-        await using var host = await StartAsync(["404.html"], Pages, SiteProgram());
+        await using var host = await StartAsync(["404.html"], [.. Pages, .. Scheme("Site")], SiteProgram());
 
         using var response = await SendAsync(host, method, "/nowhere", accept, ifNoneMatch: "*");
 
