@@ -154,7 +154,7 @@ public sealed class RDWebAuthorizeParityTests
 
         if (expected == 401)
         {
-            StringAssert.Contains(rdweb.Headers, "WWW-Authenticate: Bearer");
+            Assert.Contains("WWW-Authenticate: Bearer", rdweb.Headers);
         }
     }
 
@@ -252,7 +252,7 @@ public sealed class RDWebAuthorizeParityTests
 
         if (expected == 401)
         {
-            StringAssert.Contains(headers, "WWW-Authenticate: Bearer | Bearer", "each of the two schemes challenges");
+            Assert.Contains("WWW-Authenticate: Bearer | Bearer", headers, "each of the two schemes challenges");
         }
     }
 
@@ -333,8 +333,8 @@ public sealed class RDWebAuthorizeParityTests
         var rdweb = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
             () => app.GetTestClient().GetAsync("api/mapped/7", TestContext.CancellationToken));
 
-        StringAssert.Contains(aspNet.Message, "UseAuthorization");
-        StringAssert.Contains(rdweb.Message, "UseAuthorization");
+        Assert.Contains("UseAuthorization", aspNet.Message);
+        Assert.Contains("UseAuthorization", rdweb.Message);
         Assert.IsEmpty(machine.Invocations);
     }
 
