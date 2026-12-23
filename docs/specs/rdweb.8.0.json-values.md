@@ -55,7 +55,7 @@ A parameter of another declared type receives the following.
 |`Collection`|An array is a `New Collection` of its elements, each its natural value, and `null` is `Nothing`. Anything else is error 13.|
 |Another class|`null` is `Nothing`. Anything else is error 13.|
 |A dynamic array|An array is an array of exactly the element type, with lower bound 0, each element converted as a parameter of that type is. A `Variant()` holds natural values. An element that does not convert is the array's error. Anything else is error 13.|
-|`Date`|A string is read as ISO 8601 to the second, with no offset. Any other string is error 13: one with a zone or an offset, or a date alone.|
+|`Date`|A string is read as ISO 8601 to the second, with no offset. Any other string is error 13: one with a zone or an offset, or a date alone. A date before the year 100 is error 6 (Overflow).|
 |`Currency`, `Decimal`|A number is read from its digits, so none is lost to a `Double`, then let-coerced.|
 |Another numeric type, `Boolean`, `String`|The natural value, let-coerced ([**RD-VBAL §5.5.1.2** Runtime semantics](https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.5.5.1.2.runtime-semantics.html)): error 13 for text that is not a number, error 6 (Overflow) past the type's range.|
 |An `Enum`|As a `Long`, since an `Enum` member is a `Long` ([**MS-VBAL §5.2.3.4** Enum Declarations](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/da1d4885-946f-4937-9487-488143b97f08)).|
@@ -66,6 +66,10 @@ A parameter of another declared type receives the following.
 error 13 for an array or a UDT, and error 94 (Invalid use of Null) for any other type.
 
 A nested JSON array is not read as a multi-dimensional array: its rows may differ in length, and `Array(Array(...))` is how VBA nests lists.
+
+A key given twice in one object has the value it is given last. A string or a key that is not valid Unicode text is error 5 (Invalid procedure call or
+argument) from [`JsonValue.Deserialize`](#85-the-rdjson-library) and error 13 in any other conversion from JSON; a
+[request body](rdweb.4.0.binding.md#43-request-body) with either is answered `400` instead, before the procedure runs.
 
 ---
 ## 8.3 Arguments
