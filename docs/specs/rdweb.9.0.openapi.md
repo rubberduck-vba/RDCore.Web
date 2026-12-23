@@ -36,7 +36,8 @@ in the Development environment, in which `dotnet run` starts it, and `RDWeb:Open
 |`503`|Every endpoint: no machine can run the request now.|
 
 Each error response is problem details, `application/problem+json`, of the `RDWeb.Problem` schema: `type`, `title`, `status`, `detail`, and the
-`errorNumber` and `errorCode` of a run-time error. A `500` of RDCore.Web's own has the `detail`, the `errorNumber` and the `errorCode` in the Development environment only
+`errorNumber` and `errorCode` of a run-time error.
+A `500` of RDCore.Web's own has the `detail`, the `errorNumber` and the `errorCode` in the Development environment only
 ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
 
 ---
