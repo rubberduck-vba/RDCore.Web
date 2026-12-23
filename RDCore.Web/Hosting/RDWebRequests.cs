@@ -98,9 +98,9 @@ internal static class RDWebRequests
             : ResponseOf(endpoint, result)).ExecuteAsync(context);
     }
 
-    // the JSON the body holds, read whole: every key and string of it is decoded here, before the program runs. A body that cannot be read is not, whatever
-    // the parser throws for it: only the body's own bytes are read under the catch. They arrive before it, so that a request that is cancelled, too long or
-    // cut short ends as ASP.NET Core ends it.
+    // the JSON the body holds, read whole: every key and string of it is decoded here, before the program runs. IsRead is false for a body that cannot be
+    // read, whatever the parser throws for it. The bytes are received before the try, so the catch covers only their parsing and decoding, and a request
+    // that is cancelled, too long or cut short ends as ASP.NET Core ends it.
     private static async Task<(bool IsRead, JsonNode? Json)> ReadBodyAsync(Stream body, CancellationToken cancellationToken)
     {
         using var received = new MemoryStream();
