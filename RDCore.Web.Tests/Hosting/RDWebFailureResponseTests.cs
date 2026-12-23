@@ -1,11 +1,15 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using RDCore.Runtime.Hosting;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.Web.Endpoints;
+using RDCore.Web.Host;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
+using RDCore.Web.Tests.Host;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -15,7 +19,8 @@ namespace RDCore.Web.Tests.Hosting;
 
 /// <summary>
 /// What a <c>500</c> of RDWeb's own tells the visitor and the log. An error's description can hold the program's data, so it reaches a visitor in the
-/// Development environment only, and no log line. The application is served in memory (TestServer), and the machine's answers are the test's.
+/// Development environment only, and no log line. The application is served in memory (TestServer). The machine's answers are the test's, except where the
+/// host serves a composed program.
 /// </summary>
 [TestClass]
 public sealed class RDWebFailureResponseTests
@@ -24,6 +29,9 @@ public sealed class RDWebFailureResponseTests
 
     // in everything a program's error, or a visitor's request, can hold.
     private const string Mark = "7f3a-mark";
+
+    // what rdc compose wrote from Samples/RDWebHosted: Fixtures/Compose-Fixtures.ps1 rewrites it.
+    private static readonly string Composition = Path.Combine(AppContext.BaseDirectory, "Fixtures", "RDWebHosted.rdcomposition");
 
     private static readonly RDWebEndpoint Endpoint
         = RDWebEndpoint.FromAnnotation("SecretController", "api/secrets", "LookUp", ["id"], RDWebAnnotations.HttpGet, "{id}")!;
@@ -150,6 +158,47 @@ public sealed class RDWebFailureResponseTests
         Assert.HasCount(logged, app.Log.OfRDWeb);
     }
 
+    // a composed program's own unhandled error, served by the host, with every line of every category kept. The Development row says what the description
+    // is, so that the other row looks for the right words.
+    [TestMethod]
+    [DataRow("Production")]
+    [DataRow("Development")]
+    public async Task ARealProgramsUnhandledError_IsDescribedInDevelopmentOnly_AndByNoLogLine(string environment)
+    {
+        const string description = "Division by zero";
+        var log = new Recorder();
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions
+            {
+                Args = ["--RDWeb:Composition", Composition], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = environment,
+            },
+            ComposedProgramFile.LoadAsync, TestContext.CancellationToken, new InMemoryFileProvider(), builder =>
+            {
+                builder.WebHost.UseTestServer();
+                builder.Logging.ClearProviders();
+                builder.Logging.AddProvider(log);
+                builder.Logging.AddFilter<Recorder>(null, LogLevel.Trace);
+            });
+        await host.Application.StartAsync(TestContext.CancellationToken);
+        using var client = host.Application.GetTestClient();
+
+        using var response = await client.GetAsync("api/orders/ratio/0", TestContext.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+
+        if (environment == "Development")
+        {
+            Assert.AreEqual(description, (string?)JsonNode.Parse(body)!["detail"], body);
+        }
+        else
+        {
+            AssertPlain(response.StatusCode, body);
+        }
+
+        Assert.AreEqual(11, Assert.ContainsSingle(log.OfRDWeb).Values["Number"]);
+        Assert.IsEmpty(log.All.Where(line => $"{line.Message} {string.Join(' ', line.Values.Values)} {line.Exception}"
+            .Contains(description, StringComparison.Ordinal)));
+    }
+
     // ASP.NET Core's own members of a 500, and no other: no detail, number, code or name.
     private static void AssertPlain(HttpStatusCode status, string body)
     {
@@ -188,11 +237,13 @@ public sealed class RDWebFailureResponseTests
             var pool = await RDWebMachinePool.StartAsync(new ScriptedProgram(() => new ScriptedMachine(answer)),
                 new() { MinMachines = 1, MaxMachines = 1 }, token);
             var log = new Recorder();
-            var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = environment });
+            // an empty builder reads no appsettings.json and no environment variable.
+            var builder = WebApplication.CreateEmptyBuilder(new() { EnvironmentName = environment });
             builder.WebHost.UseTestServer();
-            builder.Logging.ClearProviders();
+            builder.Services.AddRouting();
             builder.Logging.AddProvider(log);
             var app = builder.Build();
+            app.UseRouting();
             app.MapRDWebEndpoints([Endpoint], pool);
             await app.StartAsync(token);
             return new Served(app, pool, log);
@@ -222,6 +273,8 @@ public sealed class RDWebFailureResponseTests
     {
         private readonly ConcurrentQueue<Line> _lines = new();
 
+        public Line[] All => [.. _lines];
+
         public Line[] OfRDWeb => [.. _lines.Where(line => line.Category == Category)];
 
         public ILogger CreateLogger(string categoryName) => new Named(categoryName, _lines);
@@ -240,7 +293,13 @@ public sealed class RDWebFailureResponseTests
 
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
             {
-                var values = (state as IEnumerable<KeyValuePair<string, object?>> ?? []).ToDictionary(value => value.Key, value => value.Value);
+                // a line of the framework's may name one value twice.
+                var values = new Dictionary<string, object?>();
+                foreach (var (name, value) in state as IEnumerable<KeyValuePair<string, object?>> ?? [])
+                {
+                    values[name] = value;
+                }
+
                 lines.Enqueue(new Line(category, logLevel, formatter(state, exception), values, exception));
             }
         }

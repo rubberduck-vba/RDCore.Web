@@ -42,9 +42,12 @@ members, and ASP.NET Core adds its own, such as `type`.
 |`errorNumber`|The error's number, as `Err.Number` gives it.|
 |`errorCode`|The error's diagnostic code, such as `VBR00011`: `VBR` for one the runtime raised, `VBA` for one the program raised ([**RD-VBAL §2.6.3** Runtime Errors](https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.2.6.3.runtime-errors.html)).|
 
-In any other environment, an error's description stays on the server, since it can hold data: the body has only the `type`, `title` and `status` that
-ASP.NET Core gives a `500`. It has no `detail`, `errorNumber`, `errorCode`, module or procedure name, so a client of a live site must not count on
-`errorNumber`. To read an error's description, make the request again with the application in the Development environment.
+In any other environment, an error's description is neither sent nor logged, since it can hold data: the body has only the `type`, `title` and `status`
+that ASP.NET Core gives a `500`. It has no `detail`, `errorNumber`, `errorCode`, module or procedure name, so a client of a live site must not count on
+`errorNumber`. To read an error's description, make the request again on your own machine, with the application in the Development environment.
+
+An error in `Program.Run` is not a request's: it stops the host's start ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), and the startup error
+gives its description in every environment. The site's owner reads it, and no visitor gets it.
 
 ### The log
 
@@ -137,7 +140,7 @@ End Function
 |A value of `null` is the body `null`|`RDWebEndpointsHostingTests.AProcedureThatReturnsNull_AnswersJsonNull`|
 |No value answers `204`|`RDWebEndpointsHostingTests.AProcedureThatReturnsNoValue_AnswersNoContent`|
 |In Development, a run-time error answers `500` with its number, code and description|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
-|In any other environment, a `500` has no detail, number, code or name|`RDWebFailureResponseTests.OutsideDevelopment_ARunTimeError_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_ARunThatDoesNotComplete_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatCannotBeRead_AnswersAPlainInternalServerError_AndIsLogged`|
+|In any other environment, a `500` has no detail, number, code or name|`RDWebFailureResponseTests.OutsideDevelopment_ARunTimeError_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_ARunThatDoesNotComplete_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatCannotBeRead_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.ARealProgramsUnhandledError_IsDescribedInDevelopmentOnly_AndByNoLogLine`|
 |A `500` of RDCore.Web's own is logged once, with its number and place only|`RDWebFailureResponseTests.ARunTimeError_IsLoggedOnce_WithItsNumberAndPlace_AndNothingElseOfIt`|
 |A `503`, a status the program chose and a run a visitor interrupted are not logged|`RDWebFailureResponseTests.OutsideDevelopment_ARefusedRequest_SaysWhy_AndIsNotLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AStatusTheProgramChose_AnswersWithItsDetail_AndIsNotLogged`, `RDWebFailureResponseTests.ARunOfAVisitorWhoLeft_IsLogged_UnlessTheirLeavingInterruptedIt`|
 |A refused request answers `503`, with when to retry|`RDWebEndpointsHostingTests.ARefusedRequest_AnswersServiceUnavailable_WithWhenToRetry`|

@@ -154,7 +154,7 @@
     <value>The status and body of the RDWeb.Result the procedure returns.</value>
   </data>
   <data name="OpenApi_RuntimeError" xml:space="preserve">
-    <value>A run-time error, or a run that did not complete. errorNumber and errorCode are sent in the Development environment only.</value>
+    <value>A run-time error, or a run that did not complete. A 500 has the detail, the errorNumber and the errorCode in the Development environment only.</value>
   </data>
   <data name="OpenApi_Unavailable" xml:space="preserve">
     <value>No machine can run the request now.</value>
