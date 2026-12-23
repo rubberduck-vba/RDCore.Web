@@ -10,6 +10,7 @@ using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.Web.Runtime.Data;
 using RDCore.Web.Runtime.Http;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime;
 
@@ -100,8 +101,21 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         return databases.Find(String(call, 0), out var wrong) is { } database ? Object(database) : call.InvalidArgument(wrong);
     }
 
-    // the rows; a failed command's DataError, with its description; a column or a value that isn't read, as its own error; and for the run's cancellation, a
-    // break.
+    // the parameters are read before anything connects, as RDJson reads an object: that can run the program's own Property Gets, and an error is given as it
+    // is. None given, or Nothing, is no value for any name.
+    private RuntimeSemanticsEvaluationResult Execute(ExtensionCall call, RDWebDatabase database)
+    {
+        JsonNode? parameters = null;
+        if (call.Value(2) is { } given && runtime.Json.ToJson(given, typedLeaves: true, call.Request.CallSite, out parameters) is { } error)
+        {
+            return RuntimeSemanticsEvaluationResult.Error(error);
+        }
+
+        return Executed(call, database, database.Execute(String(call, 1), parameters, call.Request.Cancellation));
+    }
+
+    // the rows; a failed command's DataError, with its description; a call that isn't sent, or a column or a value that isn't read, as its own error; and for
+    // the run's cancellation, a break.
     private RuntimeSemanticsEvaluationResult Executed(ExtensionCall call, RDWebDatabase database, RDWebDataOutcome outcome)
     {
         if (outcome.Rows is { } rows)
@@ -279,7 +293,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         return (handle, member) switch
         {
             (RDWebDatabase database, "PROVIDER") => Success(new VBStringValue(database.Provider)),
-            (RDWebDatabase database, "EXECUTE") => Executed(call, database, database.Execute(String(call, 1), call.Request.Cancellation)),
+            (RDWebDatabase database, "EXECUTE") => Execute(call, database),
 
             (RDWebRows rows, "COUNT") => Success(new VBLongValue(rows.Count)),
             (RDWebRows rows, "AFFECTED") => Success(new VBLongValue(rows.Affected)),

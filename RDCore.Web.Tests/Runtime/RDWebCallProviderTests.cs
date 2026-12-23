@@ -6,6 +6,7 @@ using Npgsql;
 using NSubstitute;
 using RDCore.SDK.Extensibility.Libraries;
 using RDCore.SDK.Model.Errors;
+using RDCore.SDK.Model.Errors.Abstract;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
@@ -62,7 +63,7 @@ public sealed class RDWebCallProviderTests
 
     // the library's runtime, as a session gives it: one object of a class of the library for each handle, by reference, and what each object holds. Its
     // let-coercion is never needed: the calls here pass each argument as its parameter's type.
-    private sealed class LibraryRuntime : IExtensionRuntime
+    private sealed class LibraryRuntime : IExtensionRuntime, IExtensionJson
     {
         private readonly Dictionary<object, VBRuntimeObjectId> _objects = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<VBRuntimeObjectId, (object Handle, string ClassName)> _handles = [];
@@ -127,18 +128,28 @@ public sealed class RDWebCallProviderTests
             return RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(number, location, description ?? $"error {number}", verbose));
         }
 
-        // a column's value, converted as the platform converts JSON: here, the JSON's text as a String, and <null> for no value.
-        public IExtensionJson Json { get; } = JsonText();
+        public IExtensionJson Json => this;
 
-        private static IExtensionJson JsonText()
+        // a column's value, converted as the platform converts JSON: here, the JSON's text as a String, and <null> for no value.
+        public RuntimeSemanticsEvaluationResult FromJson(JsonNode? json, VBType declared, SourceLocation site)
         {
-            var json = Substitute.For<IExtensionJson>();
-            json.FromJson(Arg.Any<JsonNode?>(), Arg.Any<VBType>(), Arg.Any<SourceLocation>()).Returns(call =>
-            {
-                Assert.AreEqual(VBVariantType.TypeInfo, call.ArgAt<VBType>(1), "a column is read as a Variant");
-                return RuntimeSemanticsEvaluationResult.Success(new VBStringValue(call.ArgAt<JsonNode?>(0)?.ToJsonString() ?? "<null>"));
-            });
-            return json;
+            Assert.AreEqual(VBVariantType.TypeInfo, declared, "a column is read as a Variant");
+            return RuntimeSemanticsEvaluationResult.Success(new VBStringValue(json?.ToJsonString() ?? "<null>"));
+        }
+
+        public RuntimeSemanticsEvaluationResult FromJson(JsonNode? json, VBObjectValue into, VBTypedValue? options, SourceLocation site)
+            => throw new AssertFailedException("the library fills no object");
+
+        // the program's objects: the JSON the platform reads of each, or the error that reading it raises.
+        public Dictionary<VBRuntimeObjectId, (JsonNode? Json, IVBRaisableError? Error)> Given { get; } = [];
+
+        public IVBRaisableError? ToJson(VBTypedValue value, bool typedLeaves, SourceLocation site, out JsonNode? json)
+        {
+            Assert.IsTrue(typedLeaves, "each value keeps its type");
+            Assert.AreEqual(CallSite, site, "an error is raised at the call");
+            var (read, error) = value is VBObjectValue given && !given.IsNothing() ? Given[given.Value] : (null, null);
+            json = read;
+            return error;
         }
 
         public IExtensionComparison Compare => throw new AssertFailedException("the library compares nothing");
@@ -748,6 +759,70 @@ public sealed class RDWebCallProviderTests
         IsError5("RDWeb.Row.Item/method", O(row), S("absent"));
     }
 
+    // an object of the program's, which the platform reads as that JSON, or fails to read with that error.
+    private IRuntimeValue Given(JsonNode? json, IVBRaisableError? error = null)
+    {
+        var identity = new VBRuntimeObjectId();
+        _runtime.Given[identity] = (json, error);
+        return O(identity);
+    }
+
+    [TestMethod]
+    public void TheParameters_GiveEachNameOfTheSqlItsValue()
+    {
+        _data = new FakeDataSource { RecordsAffected = 1 };
+        var parameters = Given(new JsonObject { ["Id"] = 7, ["Notes"] = "fixed", ["OwnerId"] = 9 });
+
+        var rows = ObjectOf("RDWeb.Database.Execute/method", O(Database()), S("UPDATE release SET notes = @Notes WHERE id = @id"), parameters);
+
+        Assert.AreEqual(1, LongOf("RDWeb.Rows.Affected/get", O(rows)));
+        Assert.AreEqual("UPDATE release SET notes =  $1 WHERE id =  $2", _data.CommandText);
+        CollectionAssert.AreEqual(new object[] { "fixed", 7 }, _data.Parameters.Select(parameter => parameter.Value).ToArray());
+    }
+
+    [TestMethod]
+    public void ParametersLeftOut_OrNothing_AreNoValues_SoTheSqlRunsOnlyWhenItUsesNoName()
+    {
+        var database = O(Database());
+        foreach (var leftOut in new IRuntimeValue[][] { [], [VBObjectValue.Nothing.RuntimeValue] })
+        {
+            _data.CommandText = null;
+
+            var refused = ErrorOf("RDWeb.Database.Execute/method", [database, S("DELETE FROM release WHERE id = @id"), .. leftOut]);
+            Assert.AreEqual((449, (string?)null), (refused.ErrorId, _data.CommandText));
+
+            ObjectOf("RDWeb.Database.Execute/method", [database, S("SELECT 1"), .. leftOut]);
+            Assert.AreEqual("SELECT 1", _data.CommandText);
+        }
+    }
+
+    // RDJson's refusal of a value, or what a Property Get of the program's raised, wherever it raised it.
+    [TestMethod]
+    public void TheErrorOfReadingTheParameters_IsTheCallsError_Unchanged_AndNothingConnects()
+    {
+        var elsewhere = new SourceLocation(new Uri("file:///c:/workspace/Release.cls"), new SourceRange(3, 4, 3, 20));
+        IVBRaisableError raised = new VBRuntimeErrorInfo(1234, elsewhere, "the property's own", "its verbose");
+
+        var result = Call("RDWeb.Database.Execute/method", O(Database()), S("SELECT @Id"), Given(null, raised));
+
+        Assert.AreSame(raised, result.ErrorInfo);
+        Assert.AreEqual(0, _data.Opened);
+    }
+
+    [TestMethod]
+    [DataRow("DELETE FROM release WHERE id = @id", "ids", 449, "'@id'", DisplayName = "a name with no value: 449")]
+    [DataRow("SELECT version FROM release WHERE id <@id", "id", 5, "the SQL", DisplayName = "a text that isn't read for certain: 5")]
+    public void ACallThatIsNotSent_IsItsError_SayingWhatIsWrong_WithoutAValue(string sql, string key, int number, string said)
+    {
+        var error = ErrorOf("RDWeb.Database.Execute/method", O(Database()), S(sql), Given(new JsonObject { [key] = "value_Secret" }));
+
+        Assert.AreEqual((number, 0), (error.ErrorId, _data.Opened));
+        StringAssert.StartsWith(error.Verbose, "site: ");
+        Assert.Contains(said, error.Verbose);
+        Assert.DoesNotContain("_Secret", $"{error.Description} {error.Verbose}");
+        Assert.IsEmpty(_log.Lines);
+    }
+
     [TestMethod]
     [DataRow("23505", DataError.dataUniqueViolation, "A row with this key already exists.", DisplayName = "a refused command")]
     [DataRow(null, DataError.dataUnavailable, "The database can't be reached.", DisplayName = "a database that cannot be opened")]
@@ -838,19 +913,21 @@ public sealed class RDWebCallProviderTests
         else
         {
             _data.Running = _ => Task.FromException(
-                new PostgresException(said, "ERROR", "ERROR", "23505", detail: "detail_Secret", constraintName: "constraint_Secret"));
+                new PostgresException(said, "ERROR", "ERROR", "22P02", detail: "detail_Secret", constraintName: "constraint_Secret"));
         }
 
-        var failed = ErrorOf("RDWeb.Database.Execute/method", O(Database()), S("SELECT sql_Secret"));
+        var failed = ErrorOf("RDWeb.Database.Execute/method", O(Database()), S("SELECT sql_Secret(@Id)"),
+            Given(new JsonObject { ["Id"] = "value_Secret" }));
         if (!opening)
         {
-            Assert.Contains(said, failed.Verbose, "the error's verbose text, which the editor shows, has the server's message");
+            Assert.Contains("constraint_Secret", failed.Verbose, "the error's verbose text, which the editor shows, says more than a visitor gets");
         }
 
         foreach (var text in _log.Lines.Select(line => line.Text).Append(failed.Description).Append(failed.Verbose))
         {
             Assert.DoesNotContain("pw_Secret", text);
             Assert.DoesNotContain("db_Secret", text);
+            Assert.DoesNotContain("value_Secret", text);
         }
 
         var program = new ScriptedProgram(
@@ -894,6 +971,19 @@ public sealed class RDWebCallProviderTests
             Assert.IsFalse(string.IsNullOrEmpty(english), $"{error} has an English description");
             Assert.AreNotEqual(english, french, $"{error} has a French description");
         }
+    }
+
+    // the platform matches a named argument, and one left out, to the parameters as they are declared here.
+    [TestMethod]
+    public void TheParameters_AreAnOptionalObjectByValue_AfterTheSql_AndNeedNotBeConstant()
+    {
+        var parameters = MemberParameters.WithoutMe(MemberParameters.Of(Members["RDWeb.Database.Execute/method"]));
+
+        CollectionAssert.AreEqual(new[] { "Sql", "Parameters" }, parameters.Select(parameter => parameter.Name).ToArray());
+        Assert.AreEqual((false, true), (parameters[0].IsOptional, parameters[1].IsOptional));
+        Assert.AreEqual(VBObjectType.TypeInfo, parameters[1].ResolvedType);
+        Assert.AreEqual(RDCore.SDK.Model.ParameterKind.ExplicitByVal, parameters[1].ParameterKind);
+        Assert.IsFalse(parameters[1].GetProperty(SymbolProperties.ConstantOnly));
     }
 
     // the SQL is meant to be constant text, which the diagnostics read from the symbol; and rows and a row are read by found(i) and found(i)("name").

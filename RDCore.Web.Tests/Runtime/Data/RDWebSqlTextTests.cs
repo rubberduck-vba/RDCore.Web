@@ -134,6 +134,7 @@ public sealed class RDWebSqlTextTests
         foreach (var character in new[] { '\0', '\ud800', '\udc00' })
         {
             AssertRefused($"SELECT '{character}', @A", "character");
+            AssertRefused($"SELECT '{character}'", "character");
         }
     }
 }

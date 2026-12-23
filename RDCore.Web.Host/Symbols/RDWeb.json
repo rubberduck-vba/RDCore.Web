@@ -87,6 +87,11 @@
           "name": "dataConflict",
           "value": -2147217496,
           "description": "The command conflicted with another; run it again."
+        },
+        {
+          "name": "dataInvalidValue",
+          "value": -2147217495,
+          "description": "A value doesn't fit where the command uses it."
         }
       ]
     }
@@ -628,13 +633,19 @@
         {
           "name": "Execute",
           "type": "Rows",
-          "description": "Runs the SQL, constant text, and returns the rows. A DataError when the command fails; 6 or 13 for a value or a column that isn't read.",
+          "description": "Runs the SQL, constant text, and returns the rows. Each @Name in it takes the value of that member or key of Parameters, an object. A DataError when the command fails, or an error that says what can't be sent or read.",
           "parameters": [
             {
               "name": "Sql",
               "type": "String",
               "isByVal": true,
               "isConstant": true
+            },
+            {
+              "name": "Parameters",
+              "type": "Object",
+              "isByVal": true,
+              "isOptional": true
             }
           ]
         }
