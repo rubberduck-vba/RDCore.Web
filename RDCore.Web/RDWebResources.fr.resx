@@ -87,9 +87,6 @@
   <data name="Startup_RecordedUnreadable" xml:space="preserve">
     <value>Ce que Program.Run a enregistré ne peut être lu : RDWeb.Startup.Recorded n&apos;a pas retourné la configuration d&apos;un WebApplicationBuilder.</value>
   </data>
-  <data name="Startup_AuthenticationNotServed" xml:space="preserve">
-    <value>{0} porte &apos;@Authorize ou &apos;@AllowAnonymous, que seul l&apos;hôte de RDCore.Web sert : mappés sans lui, ses points de terminaison ne servent rien, pour que rien de ce qu&apos;ils protègent ne soit servi à quiconque.</value>
-  </data>
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement ou un filtre nomme une Function publique d&apos;un module standard.</value>
   </data>
@@ -194,9 +191,6 @@
   </data>
   <data name="Startup_PolicySchemeNotNamed" xml:space="preserve">
     <value>La stratégie {0} nomme le schéma d&apos;authentification {1}, que Program.Run ne nomme pas.</value>
-  </data>
-  <data name="Startup_KeptMachineAuthorized" xml:space="preserve">
-    <value>{0} porte &apos;@Authorize, et son contrôleur garde une machine pour chaque clé (&apos;@KeptMachine) : quiconque connaît une clé atteint sa machine, alors une machine gardée n&apos;est jamais derrière &apos;@Authorize.</value>
   </data>
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} contient &apos;{1}&apos;, qui n&apos;est pas une adresse IP.</value>

@@ -347,16 +347,28 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 
 ### Static Semantics
 
-`'@Authorize` lets only a signed-in user reach the controller or the action: a user of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)),
-or one who meets the policy it names. An action needs each `'@Authorize` of its controller and its own. `'@AllowAnonymous` lets any request reach the
-controller or the action, even when the controller has `'@Authorize`. Mapped without the host, by `MapRDWebEndpoints`, an endpoint with either is
-refused with an `RDWebStartupException`. A controller with `'@KeptMachine` ([§2.5](#25-keptmachine)) never has `'@Authorize`: anyone who knows a key
-reaches its machine.
+`'@Authorize` is ASP.NET Core's [`[Authorize]`](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/simple), with the policy it names,
+and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answers for both.
+
+|Case|Effect|
+|---|---|
+|`'@Authorize` with no policy|A signed-in user: of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)), or of the schemes the endpoint's other policies name.|
+|`'@Authorize` on the controller and on the action|The request meets each.|
+|Policies of two schemes on one endpoint|The schemes add up: a token of either is tried against every policy, as in ASP.NET Core.|
+|`'@AllowAnonymous` on the controller or the action|Any request reaches the action, even when the controller has `'@Authorize`.|
+|An endpoint mapped without the host, by `MapRDWebEndpoints`|The schemes and the policies are those of the application it is mapped into. In an application without `UseAuthorization`, a request to an endpoint with `'@Authorize` fails and runs nothing.|
+
+On a controller with `'@KeptMachine` ([§2.5](#25-keptmachine)), authorization decides who may call the controller. It does not decide whose kept
+program a caller reaches: any signed-in user who meets the policies and knows or guesses another visitor's key reaches that program.
 
 ### Runtime Semantics
 
-A request with no valid token for the scheme its endpoint requires answers `401 Unauthorized`, and one whose user does not meet a policy answers
-`403 Forbidden`, both with problem details ([§5.3](rdweb.5.0.responses.md#53-other-outcomes)). Nothing runs for either.
+Where an endpoint requires a user, a request with no valid token answers `401 Unauthorized`, with the scheme's `WWW-Authenticate` header, and one whose
+user does not meet a policy answers `403 Forbidden`. Neither response has a body, and nothing runs for either.
+
+On a controller with `'@KeptMachine`, as on any other, `Context.User` (`Context` being the action's `RequestContext` parameter) is the user of the
+request being run, with or without `'@Authorize` ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). The context is that request's and goes when it
+ends. What the program's code stores of a user stays for the next caller of that key.
 
 ### Implementation
 

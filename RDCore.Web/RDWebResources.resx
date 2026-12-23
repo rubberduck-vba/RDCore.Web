@@ -87,9 +87,6 @@
   <data name="Startup_RecordedUnreadable" xml:space="preserve">
     <value>What Program.Run recorded cannot be read: RDWeb.Startup.Recorded did not return the configuration of a WebApplicationBuilder.</value>
   </data>
-  <data name="Startup_AuthenticationNotServed" xml:space="preserve">
-    <value>{0} has &apos;@Authorize or &apos;@AllowAnonymous, which only the RDCore.Web host serves: mapped without it, its endpoints serve nothing, so that nothing they protect is served to anyone.</value>
-  </data>
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration or a filter names a public Function of a standard module.</value>
   </data>
@@ -194,9 +191,6 @@
   </data>
   <data name="Startup_PolicySchemeNotNamed" xml:space="preserve">
     <value>The policy {0} names the authentication scheme {1}, which Program.Run does not name.</value>
-  </data>
-  <data name="Startup_KeptMachineAuthorized" xml:space="preserve">
-    <value>{0} has &apos;@Authorize, and its controller keeps a machine for each key (&apos;@KeptMachine): anyone who knows a key reaches its machine, so a kept machine is never behind &apos;@Authorize.</value>
   </data>
   <data name="Hosting_KnownProxyInvalid" xml:space="preserve">
     <value>{0} holds &apos;{1}&apos;, which is not an IP address.</value>
