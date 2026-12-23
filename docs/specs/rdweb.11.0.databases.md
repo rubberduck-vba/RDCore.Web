@@ -40,6 +40,9 @@ warning, for any other argument. A late-bound call is not reported, and nothing 
 > [!WARNING]
 > Text put together from a value of the program or of a request can change what the statement does. Keep the SQL constant.
 
+Each `Execute` takes a connection from the database's pool, so a command cannot count on what an earlier one set on its own: a `SET`, an open `BEGIN`
+or a temporary table.
+
 The text is sent as it is, with no `BEGIN`: PostgreSQL's own rule decides what one command of several statements keeps. A text of several statements may
 return one result set at most: a second one is `dataCommandFailed`. The error of a later statement is the command's error.
 
@@ -53,8 +56,8 @@ A column's value is read by its type.
 |`boolean`|`Boolean`|
 |`smallint`, `integer`, `bigint`|`Integer`, `Long`, `LongLong`|
 |`real`, `double precision`|`Single`, `Double`|
-|`numeric`|`Decimal`. `NaN`, or more than 28 digits, is error 6.|
-|`text`, `character varying`, `character`, `uuid`|`String`|
+|`numeric`, `money`|`Decimal`. A `numeric` of `NaN`, or of more than 28 digits, is error 6.|
+|`text`, `character varying`, `character`, `uuid`, `name`, `xml`, `citext`|`String`|
 |`bytea`|`Byte()`|
 |`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999.|
 |`time`|`Date` on day 0.|
@@ -79,9 +82,11 @@ A `json` or `jsonb` column reads as `JsonValue.Deserialize` reads the same text 
 ## 11.5 Errors
 
 A command that fails raises an error of RDWeb's enumeration `DataError`: code compares `Err.Number` with its member. `Err.Source` is `RDWeb`, and
-`Err.Description` is the member's description, in English or in French. The error's verbose text, which the editor and logs show, names the database and,
-for a command the server refused, its SQLSTATE, constraint and primary message, which can quote a value. A visitor of the host's endpoints sees
-`Err.Description` and the number, never the server's message.
+`Err.Description` is the member's description, in English or in French. The error's verbose text names the database and, for a command the server
+refused, its SQLSTATE, constraint and primary message, which can quote a value. The editor shows it for an error the program does not handle.
+RDWeb's host does not log it: it logs a
+warning only when a database cannot be reached, with the database's name and the SQLSTATE or the type of the failure. For an error the program does not
+handle, a visitor of the host's endpoints gets `Err.Description` and the number, never the server's message.
 
 |Member|`Err.Number`|Raised when|
 |---|---|---|
@@ -102,7 +107,8 @@ If Err.Number = DataError.dataUniqueViolation Then
 End If
 ```
 
-A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 or `dataTooManyRows`.
+A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 or `dataTooManyRows`, or `dataCommandFailed` for a
+second result set.
 
 ---
 ## 11.6 Host Options
@@ -113,26 +119,33 @@ Each database is a section of the host's configuration, `RDWeb:Data:<Name>`.
 |---|---|---|---|
 |`Provider`|None.|`PostgreSQL`|The server.|
 |`ConnectionString`|None.|A connection string of [Npgsql](https://www.npgsql.org/doc/connection-string-parameters.html) with a `Host`.|How the server is reached.|
-|`MaxRows`|`10000`|`1` or more.|The most rows a command may return.|
+|`MaxRows`|`10000`|`1` or more.|The most rows a command may return. It does not limit their size in bytes.|
 
 ```
 RDWeb__Data__site__Provider=PostgreSQL
 RDWeb__Data__site__ConnectionString=Host=/var/run/postgresql;Database=site;Username=site
 ```
 
-The host does not start when a database has a wrong key. The message names the database and the key, never its value. The host starts when a server is down:
-nothing connects until `Execute`.
+Without a `Password` in the connection string, Npgsql takes one from the `PGPASSWORD` environment variable or from a password file (the `Passfile` key,
+the `PGPASSFILE` variable, or the user's default file).
+
+The host does not start when a database's `Provider` or `ConnectionString` is missing, or a value is not valid. The message names the database and the key,
+never its value. The host starts when a server is down: nothing connects until `Execute`.
 
 The library sets `Timezone=UTC`, `Include Error Detail=false`, `Log Parameters=false`, `Persist Security Info=false` and `Enlist=false`, whatever the
 connection string says, and `Application Name=RDWeb` unless the string gives one. The command's time limit is the string's `Command Timeout`, 30 seconds
 unless given. TLS is required only when the string asks for it (`SSL Mode`).
 
+> [!NOTE]
+> **Not implemented.** A program built as an executable has no databases: `Databases.Item` raises error 5.
+
 For F5 in the editor, set the keys as environment variables before the editor starts: the environment host does not read the project's
 `appsettings.json`.
 
 > [!IMPORTANT]
-> RD-VBA code can read the connection string, with `Configuration.Item` or `Environ`, since it is the site owner's own code. Prefer peer authentication
-> over a local socket, which has no password. Give the site's database role only the verbs it needs, table by table, and never let it own the tables:
+> RD-VBA code can read the connection string, with `Configuration.Item` or `Environ`, and `PGPASSWORD` with `Environ`, since it is the site owner's own
+> code. Prefer peer authentication over a local socket, which has no
+> password. Give the site's database role only the verbs it needs, table by table, and never let it own the tables:
 > the role is what stops a statement such as `COPY ... TO PROGRAM`.
 
 A machine waits while its command runs: with `MaxMachines` machines, that many slow commands make every other request wait. A short `Command Timeout`
