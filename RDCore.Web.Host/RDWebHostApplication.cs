@@ -8,6 +8,7 @@ using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
 using RDCore.Web.Runtime;
+using RDCore.Web.Runtime.Data;
 using RDCore.Web.Runtime.Http;
 using RDCore.Web.Services;
 using System.Collections.Immutable;
@@ -63,6 +64,11 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// </summary>
     public const string HttpSection = "RDWeb:Http";
 
+    /// <summary>
+    /// The configuration section of the databases (<see cref="RDWebDataOptions"/>), each under <c>RDWeb:Data:&lt;Name&gt;</c>.
+    /// </summary>
+    public const string DataSection = RDWebDataOptions.SectionName;
+
     // the RDWeb library a composition's projects reference by name, as the host's assembly provides it.
     private static readonly ExtensionLibrary Library
         = ProvidedLibraries.Reflect(typeof(RDWebHostApplication).Assembly).Single(library => library.Name == RDWebLibrary.Name);
@@ -107,6 +113,9 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// <returns>The application, with what it serves; disposing it disposes the program and its machines.</returns>
     /// <exception cref="RDWebEndpointException">A controller module declares an endpoint that cannot be served.</exception>
     /// <exception cref="RDWebServiceException">A class's <c>'@Service</c> cannot be served, or two classes declare one service name.</exception>
+    /// <exception cref="ArgumentException">
+    /// An option of the HTTP client or of a database is wrong: the message names it, never a secret or a connection string.
+    /// </exception>
     /// <exception cref="RDWebStartupException">
     /// <c>Program.Run</c> did not complete, or a factory, a filter or a service cannot be made with the services there are; an authentication scheme of
     /// the configuration, or the schemes and policies <c>Program.Run</c> names, cannot be served; or a known proxy is not an IP address.
@@ -143,13 +152,14 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             return new RDWebHostApplication(app, null, null, null, null, []);
         }
 
-        // the RDWeb library's provider, the application's own: its HTTP client has the options of the application's configuration.
+        // the RDWeb library's provider, the application's own: its HTTP client and its databases have the options of the application's configuration.
         RDWebLibraryFactory? libraries = null;
         IComposedProgram? program = null;
         RDWebMachinePool? pool = null;
         try
         {
-            libraries = new RDWebLibraryFactory(app.Configuration.GetSection(HttpSection).Get<RDWebHttpOptions>() ?? new());
+            libraries = new RDWebLibraryFactory(app.Configuration.GetSection(HttpSection).Get<RDWebHttpOptions>() ?? new(),
+                RDWebDataOptions.Read(app.Configuration.GetSection(DataSection)), app.Services.GetService<ILoggerFactory>());
             program = await load(Path.GetFullPath(composition),
                 new ComposedProgramOptions
                 {
@@ -279,7 +289,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     }
 
     /// <summary>
-    /// Disposes the application, then the kept machines and the pool, then the program, then the RDWeb library's HTTP client.
+    /// Disposes the application, then the kept machines and the pool, then the program, then the RDWeb library's HTTP client and databases.
     /// </summary>
     /// <returns>A task that completes once everything is disposed.</returns>
     public async ValueTask DisposeAsync()
