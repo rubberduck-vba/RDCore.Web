@@ -146,6 +146,34 @@ public sealed class RDWebHostApplicationTests
             document["paths"]!["/api/hello"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!["schema"]));
     }
 
+    // the first reading of the program's symbols fails or is canceled: the next request makes the document again, and it is kept from then on.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task TheOpenApiDocument_IsMadeAgain_AfterItFailed(bool canceled)
+    {
+        var calls = 0;
+        var program = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()),
+            [ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello"))])
+        {
+            Schemas = prefix => ++calls > 1
+                ? new ProgramJsonSchemas((_, _) => null, _ => null, prefix)
+                : throw (canceled ? new OperationCanceledException() : new InvalidOperationException()),
+        };
+        await using var host = await CreateAsync(Returns(program), "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", "true");
+        await using var app = await StartAsync(host);
+        var path = RDWebOpenApi.DocumentPath.TrimStart('/');
+
+        using var first = await app.Client.GetAsync(path, TestContext.CancellationToken);
+        using var second = await app.Client.GetAsync(path, TestContext.CancellationToken);
+        using var third = await app.Client.GetAsync(path, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.InternalServerError, first.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, second.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, third.StatusCode);
+        Assert.AreEqual(2, calls, "a document that was made is kept");
+    }
+
     // the page reads the document by a path relative to its own, and is titled with the composition's name.
     [TestMethod]
     public async Task TheSwaggerPage_IsServed_WithTheDocument()
