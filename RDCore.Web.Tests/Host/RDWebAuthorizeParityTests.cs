@@ -201,7 +201,7 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("POST", "api/bare/7", "none", 405)]
     [DataRow("HEAD", "api/bare/7", "none", 405)]
     [DataRow("OPTIONS", "api/bare/7", "none", 405)]
-    // AllowAnonymous, on the action, and on the controller over an action's '@Authorize; an invalid token is no reason to ask for another.
+    // AllowAnonymous, on the action, and on the controller over an action's '@Authorize; an invalid token there does not get a 401.
     [DataRow("GET", "api/bare/open/7", "none", 200)]
     [DataRow("GET", "api/bare/open/7", "expired", 200)]
     [DataRow("GET", "api/anon/7", "none", 200)]
@@ -216,7 +216,7 @@ public sealed class RDWebAuthorizeParityTests
         await AssertParityAsync(program, OneScheme, method, path, credential, expected);
     }
 
-    // a policy name of spaces only is no policy name, as for [Authorize]: the default policy.
+    // a policy name of spaces only names no policy, as for [Authorize]: the default policy applies.
     [TestMethod]
     [DataRow("none", 401)]
     [DataRow("Reader", 200)]
@@ -305,12 +305,12 @@ public sealed class RDWebAuthorizeParityTests
         var (machine, pool, endpoints) = await MappedAsync(Controller("Mapped", "api/mapped", [], ("admins/{id}", [Authorize("Admins")]),
             ("made/{id}", [Authorize("Role:Admin")]), ("open/{id}", [Anonymous()])));
         await using var machines = pool;
-        await using var app = await StockAsync(services: services => services.AddSingleton<IAuthorizationPolicyProvider, RolePolicyProvider>(),
+        await using var stock = await StockAsync(services: services => services.AddSingleton<IAuthorizationPolicyProvider, RolePolicyProvider>(),
             map: app => app.MapRDWebEndpoints(endpoints, pool));
         var authorization = CredentialOf(credential);
 
-        var aspNet = await SendAsync(app, "GET", csharp, authorization);
-        var served = await SendAsync(app, "GET", mapped, authorization);
+        var aspNet = await SendAsync(stock, "GET", csharp, authorization);
+        var served = await SendAsync(stock, "GET", mapped, authorization);
 
         AssertSameAnswer(expected, aspNet, served);
         Assert.HasCount(expected == 200 ? 1 : 0, machine.Invocations);
