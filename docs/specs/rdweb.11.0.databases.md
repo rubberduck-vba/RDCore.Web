@@ -165,7 +165,8 @@ SQL that uses a parameter is one statement: the server refuses a second one. To 
 
 ### Calls that are not sent
 
-Each of these is raised before a connection is opened. The error's verbose text names the parameter as the SQL does, and never gives a value.
+Each of these is raised before a connection is opened. The verbose text of the library's own errors says which parameter it is, or what is wrong with the
+SQL, and never gives a value.
 
 |Error|Raised when|
 |---|---|
