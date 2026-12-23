@@ -16,6 +16,26 @@ Ce fichier accompagne le code source de RDCore.Web.
   ```
 
 - ⚖️ **Authentification par jeton porteur** — ce qu'une compilation produit contient aussi `Microsoft.AspNetCore.Authentication.JwtBearer.dll`, du paquet NuGet du même nom publié sous licence **MIT** à partir de [dotnet/aspnetcore](https://github.com/dotnet/aspnetcore), les _assemblies_ `Microsoft.IdentityModel.*.dll` et `System.IdentityModel.Tokens.Jwt.dll` qu'il apporte, publiées sous licence **MIT** à partir de [AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), et `Microsoft.Bcl.Cryptography.dll`, publiée sous licence **MIT** à partir de [dotnet/runtime](https://github.com/dotnet/runtime).
+- ⚖️ **Npgsql** — ce qu'une compilation produit contient aussi `Npgsql.dll`, du paquet NuGet **Npgsql**, publié sous la licence **PostgreSQL** à partir de [npgsql/npgsql](https://github.com/npgsql/npgsql). Voici son avis de droit d'auteur et le texte de sa licence, en anglais :
+  ```text
+  Copyright (c) 2002-2026, Npgsql
+
+  Permission to use, copy, modify, and distribute this software and its
+  documentation for any purpose, without fee, and without a written agreement
+  is hereby granted, provided that the above copyright notice and this
+  paragraph and the following two paragraphs appear in all copies.
+
+  IN NO EVENT SHALL NPGSQL BE LIABLE TO ANY PARTY FOR DIRECT, INDIRECT,
+  SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOST PROFITS,
+  ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS DOCUMENTATION, EVEN IF
+  Npgsql HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  NPGSQL SPECIFICALLY DISCLAIMS ANY WARRANTIES, INCLUDING, BUT NOT LIMITED
+  TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+  PURPOSE. THE SOFTWARE PROVIDED HEREUNDER IS ON AN "AS IS" BASIS, AND Npgsql
+  HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS,
+  OR MODIFICATIONS.
+  ```
 
 Le fichier de licence reproduit le texte officiel de la licence, en anglais. Une version française de cette licence est disponible sur demande.
 
@@ -52,6 +72,26 @@ This file accompanies the RDCore.Web source code.
   ```
 
 - ⚖️ **Bearer token authentication** — what a build produces also contains `Microsoft.AspNetCore.Authentication.JwtBearer.dll`, from the NuGet package of that name published under the **MIT** licence from [dotnet/aspnetcore](https://github.com/dotnet/aspnetcore), the `Microsoft.IdentityModel.*.dll` and `System.IdentityModel.Tokens.Jwt.dll` assemblies it brings, published under the **MIT** licence from [AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), and `Microsoft.Bcl.Cryptography.dll`, published under the **MIT** licence from [dotnet/runtime](https://github.com/dotnet/runtime).
+- ⚖️ **Npgsql** — what a build produces also contains `Npgsql.dll`, from the **Npgsql** NuGet package, published under the **PostgreSQL** licence from [npgsql/npgsql](https://github.com/npgsql/npgsql). Its copyright notice and the text of its licence:
+  ```text
+  Copyright (c) 2002-2026, Npgsql
+
+  Permission to use, copy, modify, and distribute this software and its
+  documentation for any purpose, without fee, and without a written agreement
+  is hereby granted, provided that the above copyright notice and this
+  paragraph and the following two paragraphs appear in all copies.
+
+  IN NO EVENT SHALL NPGSQL BE LIABLE TO ANY PARTY FOR DIRECT, INDIRECT,
+  SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOST PROFITS,
+  ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS DOCUMENTATION, EVEN IF
+  Npgsql HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  NPGSQL SPECIFICALLY DISCLAIMS ANY WARRANTIES, INCLUDING, BUT NOT LIMITED
+  TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+  PURPOSE. THE SOFTWARE PROVIDED HEREUNDER IS ON AN "AS IS" BASIS, AND Npgsql
+  HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS,
+  OR MODIFICATIONS.
+  ```
 
 The licence file reproduces the official text of the licence, in English. A French version of this licence is available on request.
 

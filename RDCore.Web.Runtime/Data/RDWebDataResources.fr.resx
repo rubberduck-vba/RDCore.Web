@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DataError_dataUnavailable" xml:space="preserve">
+    <value>La base de données est injoignable.</value>
+  </data>
+  <data name="DataError_dataTimeout" xml:space="preserve">
+    <value>La commande a dépassé son délai.</value>
+  </data>
+  <data name="DataError_dataCommandFailed" xml:space="preserve">
+    <value>La base de données a refusé la commande.</value>
+  </data>
+  <data name="DataError_dataTooManyRows" xml:space="preserve">
+    <value>La commande a renvoyé plus de lignes que l'hôte n'en permet.</value>
+  </data>
+  <data name="DataError_dataUniqueViolation" xml:space="preserve">
+    <value>Une ligne avec cette clé existe déjà.</value>
+  </data>
+  <data name="DataError_dataForeignKeyViolation" xml:space="preserve">
+    <value>La commande fait référence à une ligne inexistante, ou en retire une à laquelle d'autres font référence.</value>
+  </data>
+  <data name="DataError_dataConstraintViolation" xml:space="preserve">
+    <value>Une valeur enfreint une règle de la table.</value>
+  </data>
+  <data name="DataError_dataConflict" xml:space="preserve">
+    <value>La commande est entrée en conflit avec une autre; reprenez-la.</value>
+  </data>
+  <data name="Database_NoProvider" xml:space="preserve">
+    <value>La base de données '{0}' exige que RDWeb:Data:{0}:Provider soit PostgreSQL.</value>
+  </data>
+  <data name="Database_NoConnectionString" xml:space="preserve">
+    <value>La base de données '{0}' n'a pas de RDWeb:Data:{0}:ConnectionString.</value>
+  </data>
+  <data name="Database_InvalidConnectionString" xml:space="preserve">
+    <value>RDWeb:Data:{0}:ConnectionString n'est pas une chaîne de connexion PostgreSQL valide.</value>
+  </data>
+  <data name="Database_InvalidMaxRows" xml:space="preserve">
+    <value>RDWeb:Data:{0}:MaxRows est un nombre entier, 1 ou plus.</value>
+  </data>
+</root>
