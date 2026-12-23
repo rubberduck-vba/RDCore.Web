@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
@@ -144,6 +145,41 @@ public sealed class RDWebHostApplicationTests
         Assert.AreEqual(RDWebOpenApi.SchemaPrefix, asked);
         Assert.IsTrue(JsonNode.DeepEquals(new JsonSchemaSet(_ => null).SchemaOf(VBStringType.TypeInfo),
             document["paths"]!["/api/hello"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!["schema"]));
+    }
+
+    // the first reading of the program's symbols fails or is canceled: the next request makes the document again, and it is kept from then on.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task TheOpenApiDocument_IsMadeAgain_AfterItFailed(bool canceled)
+    {
+        var calls = 0;
+        var program = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()),
+            [ControllerDocument.Of(Greetings, "api", null, new ControllerDocument.Action("Hello", RDWebAnnotations.HttpGet, "hello"))])
+        {
+            Schemas = prefix => ++calls > 1
+                ? new ProgramJsonSchemas((_, _) => null, _ => null, prefix)
+                : throw (canceled ? new OperationCanceledException() : new InvalidOperationException()),
+        };
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions
+            {
+                Args = ["--RDWeb:Composition", "app.rdcomposition", "--RDWeb:OpenApi", "true"], ContentRootPath = AppContext.BaseDirectory,
+                EnvironmentName = "Production",
+            },
+            Returns(program), TestContext.CancellationToken, new InMemoryFileProvider(), builder => builder.WebHost.UseTestServer());
+        await host.Application.StartAsync(TestContext.CancellationToken);
+        using var client = host.Application.GetTestClient();
+
+        // the test server gives its client the failure that a visitor sees as a 500.
+        await Assert.ThrowsAsync<Exception>(() => client.GetAsync(RDWebOpenApi.DocumentPath, TestContext.CancellationToken));
+        Assert.AreEqual(1, calls, "the first request read the symbols");
+        using var second = await client.GetAsync(RDWebOpenApi.DocumentPath, TestContext.CancellationToken);
+        using var third = await client.GetAsync(RDWebOpenApi.DocumentPath, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.OK, second.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, third.StatusCode);
+        Assert.AreEqual(2, calls, "a document that was made is kept");
     }
 
     // the page reads the document by a path relative to its own, and is titled with the composition's name.

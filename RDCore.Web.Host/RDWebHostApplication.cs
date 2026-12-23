@@ -250,8 +250,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         return values;
     }
 
-    // the document is made at its first request, which reads the program's symbols once (IComposedProgram.JsonSchemasAsync), and served from then on. The
-    // Swagger UI page reads it by a path relative to its own, which holds under a path base.
+    // the document is made at its first request, which reads the program's symbols once (IComposedProgram.JsonSchemasAsync), and served from then on: one
+    // that failed is made again at the next request. The Swagger UI page reads it by a path relative to its own, which holds under a path base.
     private static void MapOpenApi(WebApplication app, IComposedProgram program, string title, ImmutableArray<RDWebEndpoint> endpoints, bool dispatched)
     {
         app.UseSwaggerUI(page =>
@@ -268,7 +268,12 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             Task<string> made;
             lock (gate)
             {
-                made = document ??= MakeAsync();
+                if (document is null or { IsFaulted: true } or { IsCanceled: true })
+                {
+                    document = MakeAsync();
+                }
+
+                made = document;
             }
 
             return Results.Text(await made, "application/json; charset=utf-8");
