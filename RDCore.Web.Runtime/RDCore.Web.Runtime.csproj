@@ -6,8 +6,9 @@
   </PropertyGroup>
 
   <!-- the environment host loads this assembly, and only it, in a load context of the extension's own, which resolves RDCore.SDK to the host's copy: it
-       references nothing but the SDK, so nothing of the extension's server is loaded into the host. -->
+       references the SDK and Npgsql, so nothing of the extension's server is loaded into the host. -->
   <ItemGroup>
+    <PackageReference Include="Npgsql" Version="11.0.0" />
     <PackageReference Include="RDCore.SDK" Version="$(RDCoreSdkVersion)" />
     <InternalsVisibleTo Include="RDCore.Web.Tests" />
   </ItemGroup>

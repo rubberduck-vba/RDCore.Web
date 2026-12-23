@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DataError_dataUnavailable" xml:space="preserve">
+    <value>The database can't be reached.</value>
+  </data>
+  <data name="DataError_dataTimeout" xml:space="preserve">
+    <value>The command took longer than its time limit.</value>
+  </data>
+  <data name="DataError_dataCommandFailed" xml:space="preserve">
+    <value>The database refused the command.</value>
+  </data>
+  <data name="DataError_dataTooManyRows" xml:space="preserve">
+    <value>The command returned more rows than the host allows.</value>
+  </data>
+  <data name="DataError_dataUniqueViolation" xml:space="preserve">
+    <value>A row with this key already exists.</value>
+  </data>
+  <data name="DataError_dataForeignKeyViolation" xml:space="preserve">
+    <value>The command refers to a row that doesn't exist, or removes one that others refer to.</value>
+  </data>
+  <data name="DataError_dataConstraintViolation" xml:space="preserve">
+    <value>A value breaks a rule of the table.</value>
+  </data>
+  <data name="DataError_dataConflict" xml:space="preserve">
+    <value>The command conflicted with another; run it again.</value>
+  </data>
+  <data name="Database_NoProvider" xml:space="preserve">
+    <value>The database '{0}' needs RDWeb:Data:{0}:Provider set to PostgreSQL.</value>
+  </data>
+  <data name="Database_NoConnectionString" xml:space="preserve">
+    <value>The database '{0}' has no RDWeb:Data:{0}:ConnectionString.</value>
+  </data>
+  <data name="Database_InvalidConnectionString" xml:space="preserve">
+    <value>RDWeb:Data:{0}:ConnectionString isn't a valid PostgreSQL connection string.</value>
+  </data>
+  <data name="Database_InvalidMaxRows" xml:space="preserve">
+    <value>RDWeb:Data:{0}:MaxRows is a whole number, 1 or more.</value>
+  </data>
+</root>
