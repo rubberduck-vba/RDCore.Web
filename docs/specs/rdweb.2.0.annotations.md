@@ -19,9 +19,11 @@ last parameter is ignored: `'@HttpGet("orders", "more")` is `'@HttpGet("orders")
 `'@AllowAnonymous : temporary`. The host refuses to start on an annotation whose required argument is left out, or is written as a number or an
 expression, and on one that other text follows without the colon ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
-Nothing reads an annotation written in such text. On a controller or a procedure that serves an endpoint, the host refuses to start when the text names
-one of the annotations below, whichever annotation it follows: `'@Description "The orders" needs @Authorize "Admins"` would otherwise leave the
-endpoint open. Write `'@Authorize "Admins"` on a comment line of its own.
+Nothing reads an annotation written in such text: `'@Description "The orders" needs @Authorize "Admins"` would leave an endpoint open. In a module that
+serves an endpoint, the host refuses to start when the text names one of the annotations below, on any line of the module and after any annotation,
+another extension's included. In a file of blocks, each block is a module of its own. In a class that serves none, only the text after its `'@Service` is
+checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section or directly above the procedure. A colon is for
+a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
@@ -415,6 +417,7 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |A controller serves its endpoints with a default instance or without; a predeclared class that is not a controller declares none|`RDWebEndpointReaderTests.AController_ServesItsEndpoints_WhetherOrNotItHasADefaultInstance`, `RDWebEndpointReaderTests.AClassWithADefaultInstanceThatIsNoController_DeclaresNoEndpoint_AndIsNoError`|
 |`'@Controller` only in the declarations section, or above a block's header|`RDWebEndpointReaderTests.AControllerAnnotationAfterTheFirstProcedure_DoesNotMakeTheModuleAController`, `RDWebEndpointReaderTests.InAFileOfBlocks_AControllerAnnotationAboveABlocksHeader_MakesThatBlocksModuleAController`|
 |What follows an annotation on its line is read, or stops the host|`RDWebEndpointReaderTests.WhatFollowsAnAnnotation_IsRead_OrIsAStartupError_NeverDropped`, `RDWebServiceReaderTests.TextLeftOverAfterAServiceAnnotation_IsAStartupError_ThatNamesTheAnnotationInIt`|
+|Text that names one of RDWeb's annotations stops the host on any line of a module that serves an endpoint, and in no other block of the file|`RDWebEndpointReaderTests.TextThatNamesAnAnnotation_IsAStartupError_WhereverItIsWritten_InAModuleThatServesAnEndpoint`, `RDWebEndpointReaderTests.InAFileOfBlocks_TextThatNamesAnAnnotation_IsAStartupError_OnlyInTheBlockThatServesAnEndpoint`|
 |Text after another extension's annotation stops the host only where it names one of RDWeb's|`RDWebEndpointReaderTests.TextAfterAnAnnotationThatIsNotRDWebs_IsAStartupError_OnlyWhereItNamesOneOfRDWebs`|
 |Only a public `Sub` or `Function` serves an endpoint|`RDWebEndpointReaderTests.AProcedureThatIsNotPublic_ServesNoEndpoint`, `RDWebEndpointReaderTests.AProcedureWithAnImplicitAccessModifier_IsPublic_AndASubServesAnEndpointToo`|
 |One endpoint per HTTP method annotation, in the order written|`RDWebEndpointReaderTests.EachHttpMethodAnnotationOfAProcedure_IsAnEndpoint_InTheOrderWritten_AndOtherAnnotationsAreNone`|
