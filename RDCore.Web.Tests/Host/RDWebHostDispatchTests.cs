@@ -214,8 +214,8 @@ public sealed class RDWebHostDispatchTests
                 .ToArray());
     }
 
-    // AddScoped IClock, SystemClock. A class with a Create is made by it, given the services its parameters name; one with none, or with no default instance
-    // to run it on, by New. Two registrations of one name: the last one wins, whichever way each is written.
+    // AddScoped IClock, SystemClock. A class with a Create is made by it, given the services its parameters name; one with none, by New. Two
+    // registrations of one name: the last one wins, whichever way each is written.
     [TestMethod]
     public async Task AClassProgramRunRegisters_IsMadeByItsCreate_GivenItsServices_OrByNew_AndTheLastRegistrationOfANameWins()
     {
@@ -223,14 +223,12 @@ public sealed class RDWebHostDispatchTests
             Recorded([("IClock", "Scoped", "Services.MakeClock")], classes:
             [
                 ("IClock", "Scoped", "FrozenClock"), ("IClock", "Singleton", "SystemClock"), ("IOrders", "Scoped", "SqlOrders"),
-                ("Audit", "Transient", "Audit"),
             ]), EntryPoint(),
             ModuleDocument.Standard("Services").Function("MakeClock"),
             ModuleDocument.Class("FrozenClock").Predeclared().Implements("IClock"),
             ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock"),
             ModuleDocument.Class("SqlOrders").Predeclared().Implements("IOrders").Function("Create", P("clock", "IClock")),
-            ModuleDocument.Class("Audit").Function("Create"),
-            OrdersController(P("orders", "IOrders"), P("audit", "Audit")));
+            OrdersController(P("orders", "IOrders")));
         await using var host = await CreateAsync(program);
         await using var app = await StartAsync(host);
 
@@ -238,7 +236,7 @@ public sealed class RDWebHostDispatchTests
 
         var calls = RequestRun(program).Calls;
         CollectionAssert.AreEqual(
-            new[] { "singleton:IClock SystemClock.(New) held", "scoped:IOrders SqlOrders.Create", "transient:Audit:0 Audit.(New)" },
+            new[] { "singleton:IClock SystemClock.(New) held", "scoped:IOrders SqlOrders.Create" },
             calls.Skip(1).Select(call => $"{call.Name} {call.Module}.{call.Procedure ?? "(New)"}{(call.MachineHeld ? " held" : "")}").ToArray());
         Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
     }

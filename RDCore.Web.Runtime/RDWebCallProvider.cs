@@ -5,6 +5,7 @@ using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Values;
 using RDCore.SDK.Model.Values.Abstract;
 using RDCore.SDK.Model.Values.Intrinsic;
+using RDCore.SDK.Model.Values.Runtime;
 using RDCore.SDK.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
@@ -297,7 +298,18 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
         if (made is not null)
         {
-            factory = made.GetProperty(SymbolProperties.Library) is { Length: > 0 } project ? $"{project}.{made.Name}" : made.Name;
+            if (made.GetProperty(SymbolProperties.Library) is { Length: > 0 } project)
+            {
+                factory = $"{project}.{made.Name}";
+            }
+            else if (IsDefaultInstance(call.Value(2), made))
+            {
+                factory = made.Name;
+            }
+            else
+            {
+                return call.InvalidArgument($"the factory is an object of {made.Name}, and a service is made of the class: name the class itself");
+            }
         }
 
         if (name.Length == 0 || factory.Length == 0)
@@ -307,6 +319,16 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
         services.Registrations.Add((name, lifetime, factory, made is not null));
         return Success(VBVoidValue.Void);
+    }
+
+    // whether an object is the default instance of its class, a class of the program: the one the class's name holds. Any other one was made for its state,
+    // which is lost with the machine that runs Program.Run.
+    private bool IsDefaultInstance(VBTypedValue? value, VBClassModuleSymbol of)
+    {
+        var resolver = session.Symbols.Resolver;
+        return value is VBObjectValue given && resolver.TryGetAddress(new VBPredeclaredInstanceSymbol(of), out var address)
+            && resolver.TryRead(address, out var holder) && holder.Value is VBRuntimeValue<VBRuntimeObjectId> { StoredValue: var held }
+            && held.Equals(given.Value);
     }
 
     // an argument that names a class or is a text: the class of the object it is, whose default member is not read, or the text any other value is

@@ -180,7 +180,7 @@ Une inscription peut aussi nommer l'interface et la classe, sans fonction entre 
 
 RDWeb appelle alors le `Create` de la classe, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`.
 L'interface et la classe ont toutes deux `VB_PredeclaredId = True`, qui fait de leurs noms des valeurs. Sous `Option Explicit`, un nom mal tapé est une
-erreur de compilation.
+erreur de compilation. RDWeb ne prend que la classe, et aucun objet créé dans `Run` : ce dont un service a besoin va donc dans son `Create`.
 
 Un contrôleur les déclare comme paramètres de son `Create`, qui fait le contrôleur de chaque requête :
 

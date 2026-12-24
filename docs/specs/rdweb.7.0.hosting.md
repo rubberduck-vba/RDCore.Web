@@ -141,11 +141,12 @@ whatever the other one is.
 
 The name of a class is a value when the class has a default instance (`VB_PredeclaredId = True`,
 [**MS-VBAL §5.2.4.1.2** Default Instance Variables Static Semantics](https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/189fb41b-cc3a-4999-a6d2-ba89f72d2870)),
-so an interface registered by its name has one too. Without it, the name does not compile under `Option Explicit`. RDWeb takes only the class of the
-object it is given: it reads neither its state nor its default member.
+so an interface registered by its name has one too. Without it, the name does not compile under `Option Explicit`. RDWeb takes the class only: it
+reads neither the state of the default instance nor its default member, so what a service needs goes in its `Create`. Any other object of a class of the
+program, such as `New Cache`, is refused as `Factory` with error 5.
 
 A registered class is made by its public `Create` function, on its default instance, which is given its services as any factory is. A class with no
-`Create`, or with no default instance, is made with `New`.
+`Create` is made with `New`.
 
 Naming a class in `Program.Run` makes its default instance, and an interface's, on the machine that runs `Program.Run`: `Class_Initialize` runs the first
 time `Run` names the class. The host lets go of these objects with that machine, before it serves a request. A registration makes no other object.
@@ -300,6 +301,7 @@ The host runs the request through these steps, in this order:
 |The context has the request's method, path, headers by name in any case, and user, which is one object|`RDWebCallProviderTests.TheContext_HasTheRequestsMethodPath_AndHeadersByNameInAnyCase`, `RDWebCallProviderTests.TheUser_HasTheClaimsTheHostGave_AndIsOneObject`, `RDWebCallProviderTests.ARequestWithNoUser_IsNotAuthenticated_AndHasNoClaim`|
 |The builder records services, schemes, policies and filters in order, and reads the configuration by key in any case|`RDWebCallProviderTests.ServicesSchemesPoliciesAndFilters_AreRecorded_EachInTheOrderItWasAdded`, `RDWebCallProviderTests.TheConfiguration_ReadsAKeyInAnyCase_AndIsEmptyForAKeyItHasNot`|
 |A registration takes two arguments, each a class or a string, and nothing is asked of a class's default instance|`RDWebCallProviderTests.ARegistration_RequiresItsTwoArguments_EachAVariantByValue`, `RDWebCallProviderTests.AServiceNamedByItsClasses_IsRecordedByThem_WithNothingAskedOfTheirObjects`|
+|A service given an object that is not its class's default instance raises error 5 and is not recorded|`RDWebCallProviderTests.AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded`|
 |A service's argument that is neither raises the error of its coercion to a `String`|`RDWebCallProviderTests.AServiceArgumentThatIsNoClassAndNoText_IsItsCoercionsError`|
 |A service, a policy, a filter or a scheme the builder cannot record raises error 5|`RDWebCallProviderTests.AServiceWithNoNameOrNoFactory_IsError5`, `RDWebCallProviderTests.APolicyItCannotMeet_IsError5`, `RDWebCallProviderTests.AFilterOrASchemeWithNoName_IsError5`|
 |A member an object of the library does not have raises error 438|`RDWebCallProviderTests.AMemberAnObjectDoesNotHave_IsError438`|

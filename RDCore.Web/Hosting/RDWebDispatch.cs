@@ -43,8 +43,7 @@ internal sealed class RDWebDispatchPlanner
 {
     // how a service is made: a function (Procedure), on its class's default instance when it is a class's, or New when there is none; its parameters are
     // services too.
-    private sealed record class Maker(string Name, RDWebServiceLifetime Lifetime, string Module, string? Procedure,
-        ImmutableArray<ParameterDeclarationNode> Parameters);
+    private sealed record class Maker(string Name, RDWebServiceLifetime Lifetime, string Module, string? Procedure);
 
     private readonly Dictionary<string, Maker> _makers;
     private readonly IReadOnlyList<RDWebProgramModule> _modules;
@@ -121,10 +120,8 @@ internal sealed class RDWebDispatchPlanner
         foreach (var service in services)
         {
             var module = ModuleOf(modules, service.ClassName)!;
-            makers[service.Name] = service.IsPredeclared
-                ? new Maker(service.Name, service.Lifetime, module.Name, RDWebServiceReader.DefaultFactory,
-                    FunctionOf(module, RDWebServiceReader.DefaultFactory, service.ClassName).Children.OfType<ParameterDeclarationNode>().ToImmutableArray())
-                : new Maker(service.Name, service.Lifetime, module.Name, Procedure: null, []);
+            makers[service.Name] = new Maker(service.Name, service.Lifetime, module.Name,
+                service.IsPredeclared ? FunctionOf(module, RDWebServiceReader.DefaultFactory, service.ClassName).Name : null);
         }
 
         foreach (var registration in configuration.Services)
@@ -136,14 +133,14 @@ internal sealed class RDWebDispatchPlanner
             schemes.ToFrozenDictionary(scheme => scheme.Name, scheme => scheme.Claims, StringComparer.Ordinal));
     }
 
-    // how a service Program.Run registers is made: by the function it names, or, for a class, by the class's Create, on its default instance. A class that
-    // has no Create, or no default instance to run it on, is made with New.
+    // how a service Program.Run registers is made: by the function it names, or, for a class, by the class's Create, on its default instance, or with New when
+    // the class has no Create.
     private static Maker MakerOf(IReadOnlyList<RDWebProgramModule> modules, RDWebRegistration registration)
     {
         if (!registration.IsClass)
         {
             var (standard, named) = StandardFunctionOf(modules, registration.Factory);
-            return new Maker(registration.Name, registration.Lifetime, standard.Name, named.Name, [.. named.Children.OfType<ParameterDeclarationNode>()]);
+            return new Maker(registration.Name, registration.Lifetime, standard.Name, named.Name);
         }
 
         const string Run = $"{RDWebStartup.ProgramModule}.{RDWebStartup.RunProcedure}";
@@ -157,13 +154,8 @@ internal sealed class RDWebDispatchPlanner
             throw Refused(RDWebResources.Service_NotItsType, module.Name, registration.Name);
         }
 
-        if (!module.SyntaxTree!.IsPredeclared() || !module.HasProcedure(RDWebServiceReader.DefaultFactory))
-        {
-            return new Maker(registration.Name, registration.Lifetime, module.Name, Procedure: null, []);
-        }
-
-        var function = FunctionOf(module, RDWebServiceReader.DefaultFactory, Run);
-        return new Maker(registration.Name, registration.Lifetime, module.Name, function.Name, [.. function.Children.OfType<ParameterDeclarationNode>()]);
+        return new Maker(registration.Name, registration.Lifetime, module.Name,
+            module.HasProcedure(RDWebServiceReader.DefaultFactory) ? FunctionOf(module, RDWebServiceReader.DefaultFactory, Run).Name : null);
     }
 
     private static RDWebScheme? SchemeOf(ImmutableArray<RDWebScheme> schemes, string name)

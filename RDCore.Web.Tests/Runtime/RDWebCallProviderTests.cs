@@ -130,6 +130,8 @@ public sealed class RDWebCallProviderTests
     private readonly LibraryRuntime _runtime = new();
     private readonly IRuntimeSession _session = Substitute.For<IRuntimeSession>();
     private readonly Dictionary<VBRuntimeObjectId, IObjectInstance> _instances = [];
+    // the object each class of the program holds in its default instance variable, by the class's name; its address is its place in this list.
+    private readonly List<(string Name, VBRuntimeObjectId Held)> _defaultInstances = [];
     private IExternalCallProvider _provider = null!;
     private RDWebLibraryFactory _factory = null!;
 
@@ -162,6 +164,17 @@ public sealed class RDWebCallProviderTests
             call[1] = instance;
             return true;
         });
+        _session.Symbols.Resolver.TryGetAddress(default!, out _).ReturnsForAnyArgs(call =>
+        {
+            var place = call.ArgAt<Symbol>(0) is VBPredeclaredInstanceSymbol { Name: var name } ? _defaultInstances.FindIndex(each => each.Name == name) : -1;
+            call[1] = new MemoryAddress(place);
+            return place >= 0;
+        });
+        _session.Symbols.Resolver.TryRead(default(MemoryAddress), out _).ReturnsForAnyArgs(call =>
+        {
+            call[1] = new VBObjectValue(_defaultInstances[(int)call.ArgAt<MemoryAddress>(0).Value].Held).Handle;
+            return true;
+        });
     }
 
     [TestCleanup]
@@ -180,8 +193,20 @@ public sealed class RDWebCallProviderTests
     private static IRuntimeValue Text(string value) => V(new VBStringValue(value));
 
     // a class's name given to a Variant parameter, which is its default instance: an object of the session, of a class of the program or of a project it
-    // references.
+    // references. The default instance of a referenced project's class is not where the program's own are.
     private IRuntimeValue ClassNamed(string name, string? project = null)
+    {
+        var (identity, value) = ObjectOfClass(name, project);
+        if (project is null)
+        {
+            _defaultInstances.Add((name, identity));
+        }
+
+        return value;
+    }
+
+    // an object of a class, given to a Variant parameter.
+    private (VBRuntimeObjectId Identity, IRuntimeValue Value) ObjectOfClass(string name, string? project = null)
     {
         var root = new Uri("file:///c:/workspace/");
         var declared = new VBClassModuleSymbol(root, root, name);
@@ -189,7 +214,7 @@ public sealed class RDWebCallProviderTests
         instance.ClassModule.Returns(project is null ? declared : (VBClassModuleSymbol)declared.With(SymbolProperties.Library, project));
         var identity = new VBRuntimeObjectId();
         _instances[identity] = instance;
-        return V(new VBObjectValue(identity));
+        return (identity, V(new VBObjectValue(identity)));
     }
 
     // RD-VBA's call of the member that key names, with the arguments in the order of its parameters (a class member's receiver first).
@@ -496,6 +521,25 @@ public sealed class RDWebCallProviderTests
             + """{"name":"IAudit","lifetime":"Transient","class":"FileAudit"},"""
             + """{"name":"IOrders","lifetime":"Singleton","factory":"Services.MakeOrders"},"""
             + """{"name":"IPrices","lifetime":"Scoped","class":"Shop.ListPrices"}]""", RecordedBy(builder)["services"]!.ToJsonString());
+    }
+
+    // Set cache = New Cache: cache.Size = 10: services.AddSingleton ICache, cache. A machine that serves makes the service itself, so the object is refused
+    // rather than its state lost; the class's own default instance is another object, and is accepted.
+    [TestMethod]
+    [DataRow("AddTransient")]
+    [DataRow("AddScoped")]
+    [DataRow("AddSingleton")]
+    public void AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded(string method)
+    {
+        var builder = Builder();
+        var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)));
+        var named = ClassNamed("Cache");
+
+        IsError5($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("ICache"), ObjectOfClass("Cache").Value);
+
+        Assert.IsEmpty(RecordedBy(builder)["services"]!.AsArray());
+        Value($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("ICache"), named);
+        Assert.HasCount(1, RecordedBy(builder)["services"]!.AsArray());
     }
 
     // Nothing is an object of no class: it is let-coerced to a String, as an argument of a String parameter is, and the error is the coercion's own.

@@ -175,6 +175,7 @@ A registration can also name the interface and the class, with no function betwe
 
 RDWeb then calls the class's own `Create`, and gives it the services its parameters name; a class with no `Create` is made with `New`. The interface and
 the class both have `VB_PredeclaredId = True`, which makes their names values. Under `Option Explicit`, a mistyped name is a compile error.
+RDWeb takes the class only, and no object made in `Run`, so what a service needs goes in its `Create`.
 
 A controller declares them as the parameters of its `Create`, which makes the controller of each request:
 
