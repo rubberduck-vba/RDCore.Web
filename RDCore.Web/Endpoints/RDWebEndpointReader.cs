@@ -82,8 +82,8 @@ public static class RDWebEndpointReader
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
     /// An annotation's arguments do not match its declaration, the text left over after one names one of RDWeb's, or an <c>'@Authorize</c> is illegal
-    /// (<see cref="Read(ModuleParseResult, string)"/>). In a file that has a block that serves an endpoint, an <c>'@Authorize</c>
-    /// of the file's own module is illegal too, or named in such text, when that module serves none, and always on that block's header line.
+    /// (<see cref="Read(ModuleParseResult, string)"/>). In a file that has a block that serves an endpoint, an <c>'@Authorize</c> of the
+    /// file's own module, written or named in such text, is illegal too when that module serves none, and always on that block's header line.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {

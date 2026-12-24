@@ -148,13 +148,13 @@
     <value>This &apos;@{0} has an argument after a policy left out or blank: the argument is ignored, and any signed-in user would be let in. Write the policy first: &apos;@Authorize &quot;Admins&quot;.</value>
   </data>
   <data name="IllegalAuthorize_MalformedName" xml:space="preserve">
-    <value>&apos;@{0} is not read as &apos;@Authorize, because of the type character or the brackets in its name, and protects nothing. Write &apos;@Authorize.</value>
+    <value>&apos;@{0} is not read as &apos;@Authorize, because of the type character or the brackets in its name, and protects nothing. Write the name as &apos;@Authorize, and keep its arguments.</value>
   </data>
   <data name="IllegalAuthorize_ProtectsNothing" xml:space="preserve">
     <value>This &apos;@{0} protects no endpoint. Write it above the action or above the header of the controller&apos;s block, with no blank line under it. For a controller that is a whole file, write it in the declarations section, with a blank line under it.</value>
   </data>
   <data name="IllegalAuthorize_Named" xml:space="preserve">
-    <value>The text after &apos;@{0} names &apos;@Authorize, which nothing reads there, so it protects nothing. Write &apos;@Authorize on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above the procedure.</value>
+    <value>The text after &apos;@{0} names &apos;@Authorize, which nothing reads there, so it protects nothing. Write &apos;@Authorize, with its policy if it has one, on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above the procedure.</value>
   </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>

@@ -148,13 +148,13 @@
     <value>Ce &apos;@{0} a un argument après une stratégie omise ou vide : l&apos;argument est ignoré, et tout utilisateur connecté serait admis. Écrivez d&apos;abord la stratégie : &apos;@Authorize &quot;Admins&quot;.</value>
   </data>
   <data name="IllegalAuthorize_MalformedName" xml:space="preserve">
-    <value>&apos;@{0} n&apos;est pas lu comme &apos;@Authorize, à cause du caractère de type ou des crochets dans son nom, et ne protège rien. Écrivez &apos;@Authorize.</value>
+    <value>&apos;@{0} n&apos;est pas lu comme &apos;@Authorize, à cause du caractère de type ou des crochets dans son nom, et ne protège rien. Écrivez le nom sous la forme &apos;@Authorize, et gardez ses arguments.</value>
   </data>
   <data name="IllegalAuthorize_ProtectsNothing" xml:space="preserve">
     <value>Ce &apos;@{0} ne protège aucun point de terminaison. Écrivez-le au-dessus de l&apos;action ou de l&apos;en-tête du bloc du contrôleur, sans ligne vide en dessous. Pour un contrôleur qui est un fichier entier, écrivez-le dans la section des déclarations, avec une ligne vide en dessous.</value>
   </data>
   <data name="IllegalAuthorize_Named" xml:space="preserve">
-    <value>Le texte qui suit &apos;@{0} nomme &apos;@Authorize, que rien ne lit à cet endroit : il ne protège donc rien. Écrivez &apos;@Authorize sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de la procédure.</value>
+    <value>Le texte qui suit &apos;@{0} nomme &apos;@Authorize, que rien ne lit à cet endroit : il ne protège donc rien. Écrivez &apos;@Authorize, avec sa stratégie s&apos;il en a une, sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de la procédure.</value>
   </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
