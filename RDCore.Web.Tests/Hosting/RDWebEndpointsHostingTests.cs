@@ -371,15 +371,15 @@ public sealed class RDWebEndpointsHostingTests
     // the start of a body, whose visitor leaves before the rest of it: the next read fails as the test says.
     private sealed class FailingBody(Exception failure, CancellationTokenSource visitor) : MemoryStream("{\"a\":"u8.ToArray())
     {
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             if (Position < Length)
             {
-                return base.ReadAsync(buffer, cancellationToken);
+                return await base.ReadAsync(buffer, cancellationToken);
             }
 
-            visitor.Cancel();
-            return ValueTask.FromException<int>(failure);
+            await visitor.CancelAsync();
+            throw failure;
         }
 
         public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
