@@ -221,10 +221,10 @@ A command that fails raises an error of RDWeb's enumeration `DataError`: code co
 refused, its SQLSTATE, the name of the most common ones, and the constraint and the column the server gives. The server's own message is added only for a
 mistake the server finds by reading the SQL, such as an unknown column, with the parameters by their names: any other message can quote a value.
 
-The editor shows the verbose text of an error the program does not handle. RDWeb's host never logs it. When a database cannot be reached, the host logs a
-warning with the database's name and the SQLSTATE or the type of the failure. An error the program does not handle is a `500`, logged with its number. The
-response has `Err.Description` and the number in the Development environment only ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)), and never the
-server's message.
+The editor shows the verbose text of an error the program does not handle. RDWeb's host logs that text in one case only, whether or not the program handles
+the error: when a database cannot be reached, it logs a warning with the database's name and the SQLSTATE or the type of the failure. An error the program
+does not handle is a `500`, logged with its number. The response has `Err.Description` and the number in the Development environment only
+([§5.2](rdweb.5.0.responses.md#52-run-time-errors)), and never the server's message.
 
 |Member|`Err.Number`|Raised when|
 |---|---|---|
