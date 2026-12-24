@@ -106,12 +106,8 @@ RDWeb__Http__Credentials__Stripe__Hosts__0=api.stripe.com
 
 Only the host's own configuration sets a credential: its `appsettings.json` files, its environment variables and its command line
 ([§7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)). The secret is never in the text of a client's error, a log line of the client or a printed
-credential, which shows its name, kind and hosts.
-
-> [!IMPORTANT]
-> The site's own code can read the secret: `Program.Run` is given the whole configuration, and `Environ` reads the environment variable that holds one. The
-> policy's `Environment` category, set to `Block` or `Halt` ([§7.2](rdweb.7.0.hosting.md#execution-policy)), stops `Environ` only. Run no code on the host
-> that you would not trust with its secrets.
+credential, which shows its name, kind and hosts. The site's own code can read it, as it reads any other setting: `Program.Run` is given the whole
+configuration, and `Environ` reads the host's environment variables.
 
 ---
 ## 10.5 Errors
