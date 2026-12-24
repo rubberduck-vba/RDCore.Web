@@ -479,7 +479,8 @@ public sealed partial class RDWebDatabaseEndToEndTests
         var handled = await SendAsync(down, HttpMethod.Get, "releases");
 
         var isTold = environment == "Development";
-        Assert.AreEqual((HttpStatusCode.InternalServerError, isTold ? (int?)-2147217495 : null), (invalid.Status, ErrorNumberOf(invalid.Body)), "dataInvalidValue");
+        Assert.AreEqual((HttpStatusCode.InternalServerError, isTold ? (int?)-2147217495 : null), (invalid.Status, ErrorNumberOf(invalid.Body)),
+            "dataInvalidValue");
         Assert.AreEqual((HttpStatusCode.InternalServerError, isTold ? (int?)-2147217503 : null), (unavailable.Status, ErrorNumberOf(unavailable.Body)),
             "dataUnavailable");
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, handled.Status, handled.Body);
