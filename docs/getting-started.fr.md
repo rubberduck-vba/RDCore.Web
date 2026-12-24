@@ -210,8 +210,8 @@ curl.exe http://localhost:5000/api/quotes/duck/12
 {"Item":"duck","Quantity":12,"Total":27,"Notes":["10% off for a dozen or more."]}
 ```
 
-F5 et `rdc run` ne démarrent pas un projet web. Ils démarrent un programme à une procédure qui ne prend aucun argument, et `Program.Run` prend le
-`builder` de l'hôte : `rdc run` répond [RDC30001](https://rubberduck-vba.github.io/RDCore/diagnostics/rdc30001.html), aucun point d'entrée. C'est l'hôte
+F5 et `rdc run` ne démarrent pas un projet web. Ils démarrent un programme à une procédure qui ne prend aucun argument, ou seulement un `ParamArray`, et
+`Program.Run` prend le `builder` de l'hôte : `rdc run` répond [RDC30001](https://rubberduck-vba.github.io/RDCore/diagnostics/rdc30001.html), aucun point d'entrée. C'est l'hôte
 qui le démarre, comme ci-dessus.
 
 ### Combien de temps dure un service
@@ -226,8 +226,9 @@ Un singleton d'ASP.NET Core est un seul objet pour toute l'application. Dans RDC
 la requête suivante du bassin. Gardez ce qui doit durer hors du programme, ou sur une machine gardée.
 [§7.3 The Request Dispatch](specs/rdweb.7.0.hosting.md#73-the-request-dispatch), en anglais, en donne les règles.
 
-`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds` et
-`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine` fixent les services et leur durée.
+`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds`,
+`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine` et
+`RDWebHostDispatchTests.AServiceTwoParametersTake_IsMadeOnce_WhenScoped_AndOnceForEach_WhenTransient` fixent les services et leur durée.
 
 ---
 ## Pour la suite

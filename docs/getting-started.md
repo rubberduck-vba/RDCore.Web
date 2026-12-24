@@ -205,8 +205,8 @@ curl.exe http://localhost:5000/api/quotes/duck/12
 {"Item":"duck","Quantity":12,"Total":27,"Notes":["10% off for a dozen or more."]}
 ```
 
-F5 and `rdc run` do not start a web project. They start a program at a procedure that takes no argument, and `Program.Run` takes the host's builder:
-`rdc run` answers [RDC30001](https://rubberduck-vba.github.io/RDCore/diagnostics/rdc30001.html), no entry point. The host starts it, as above.
+F5 and `rdc run` do not start a web project. They start a program at a procedure that takes no argument, or only a `ParamArray`, and `Program.Run`
+takes the host's builder: `rdc run` answers [RDC30001](https://rubberduck-vba.github.io/RDCore/diagnostics/rdc30001.html), no entry point. The host starts it, as above.
 
 ### How long a service lasts
 
@@ -220,8 +220,9 @@ An ASP.NET Core singleton is one object for the whole application. In RDCore.Web
 request. Keep what must last outside the program, or on a kept machine.
 [§7.3 The Request Dispatch](specs/rdweb.7.0.hosting.md#73-the-request-dispatch) has the rules.
 
-`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds` and
-`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine` pin the services and how long they last.
+`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds`,
+`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine` and
+`RDWebHostDispatchTests.AServiceTwoParametersTake_IsMadeOnce_WhenScoped_AndOnceForEach_WhenTransient` pin the services and how long they last.
 
 ---
 ## Next
