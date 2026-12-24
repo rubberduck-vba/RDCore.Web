@@ -602,7 +602,7 @@ Apache-2.0
 @swaggerexpert/json-pointer 2.10.2
     Its copyright lines are in its NOTICE file, below.
 dompurify 3.4.17
-    Offered under MPL-2.0 or Apache-2.0: taken here under Apache-2.0. No copyright line in the package; the comment in the bundle, at the end of this file, names Cure53 and other contributors.
+    Offered under MPL-2.0 or Apache-2.0: taken here under Apache-2.0. Its copyright line is in the comment that the bundle keeps, at the end of this file.
 openapi-path-templating 2.2.1
     Its copyright lines are in its NOTICE file, below.
 openapi-server-url-templating 1.3.0
