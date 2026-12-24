@@ -15,7 +15,8 @@ extension's folder has to be stopped first.
 The platform's rdc describes the extension, through the dotnet host (`dotnet runtime/rdc.dll`, the root's rdc being one file), so a tree published for
 another system is described the same way.
 It describes it as an unsigned local build (`--unsafe-dev-mode`), as PlatformPublish.ps1 does for the extensions it publishes.
-The platform is built on an RDCore.SDK at least as recent as the one RDCore.Web is built on.
+Before 1.0, the platform's RDCore.SDK must have the same major and minor version as the one RDCore.Web is built on: a platform does not load an extension
+built on another minor version. The script does not check it.
 
 .PARAMETER PlatformRoot
 The folder of the platform: the one that holds rdc, runtime/ and Extensions/.
