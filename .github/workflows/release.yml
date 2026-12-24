@@ -94,7 +94,7 @@ jobs:
        $listed = @{}
        $platform = Get-Content -LiteralPath "$env:RUNNER_TEMP/platform/THIRD-PARTY-NOTICES.json" -Raw | ConvertFrom-Json
        foreach ($package in $platform.packages) { $listed["$($package.package)/$($package.version)"] = $true }
-       $expected = 'extension.manifest.json', 'LICENSE-GPLv3.md', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'Symbols/RDWeb.json', 'wwwroot/index.html', 'RDCore.Web.Host.deps.json'
+       $expected = 'extension.manifest.json', 'LICENSE-GPLv3.md', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'Symbols/RDWeb.json', 'wwwroot/index.html', 'RDCore.Web.Host.deps.json', 'THIRD-PARTY-NOTICES.swagger-ui-dist.txt'
        $cache = $env:NUGET_PACKAGES ? $env:NUGET_PACKAGES : "$HOME/.nuget/packages"
        $zips = @(Get-ChildItem -Path "$env:RUNNER_TEMP/packages" -Filter *.zip -File)
        $problems = @(
@@ -108,7 +108,10 @@ jobs:
              foreach ($name in $names) { if ($name -match '(^|/)lib(Skia|HarfBuzz)Sharp\.pdb$') { "$($zip.Name) has $name." } }
              $notice = Read-Entry $archive 'NOTICE.md'
              $deps = Read-Entry $archive 'RDCore.Web.Host.deps.json' | ConvertFrom-Json -AsHashtable
+             # Swagger UI's scripts are inside Swashbuckle's assembly: the notices of what they bundle are of one version of it, which they name.
+             $swaggerNotices = Read-Entry $archive 'THIRD-PARTY-NOTICES.swagger-ui-dist.txt'
              foreach ($key in $deps.libraries.Keys) {
+               if ($key -like 'Swashbuckle.AspNetCore.SwaggerUI/*' -and -not (Test-Named $swaggerNotices $key)) { "$($zip.Name): THIRD-PARTY-NOTICES.swagger-ui-dist.txt doesn't name $key." }
                $id = $key.Split('/')[0]
                if ($deps.libraries[$key].type -ne 'package') { continue }
                $folder = "$cache/$($deps.libraries[$key].path)"
