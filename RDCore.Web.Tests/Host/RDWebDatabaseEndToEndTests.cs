@@ -146,9 +146,10 @@ public sealed partial class RDWebDatabaseEndToEndTests
             change?.Invoke(settings);
         });
 
-    // the host serving the composition, its database at the connection string, and its machines under a policy whose Network rule is the mode given.
+    // the host serving the composition, its database at the connection string, and its machines under a policy whose Network rule is the mode given. In
+    // Development, unless a test says otherwise: only there does a 500 say what happened.
     private async Task<(RDWebHostApplication Host, RunningApplication App)> ServeAsync(string? connectionString = null,
-        VBExecutionEngine engine = VBExecutionEngine.Compiled, ExecutionPolicyMode network = ExecutionPolicyMode.Allow, string environment = "Production",
+        VBExecutionEngine engine = VBExecutionEngine.Compiled, ExecutionPolicyMode network = ExecutionPolicyMode.Allow, string environment = "Development",
         params string[] args)
     {
         var policy = new ExecutionPolicy { Network = new ExecutionRule(network) };
@@ -459,7 +460,7 @@ public sealed partial class RDWebDatabaseEndToEndTests
     [TestMethod]
     [DataRow("Production")]
     [DataRow("Development")]
-    public async Task AnErrorTheProgramDoesNotHandle_TellsAVisitorItsNumber_AndNeitherTheValueNorTheServer(string environment)
+    public async Task AnErrorTheProgramDoesNotHandle_TellsItsNumberInDevelopmentOnly_AndNeverTheValueNorTheServer(string environment)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -477,8 +478,10 @@ public sealed partial class RDWebDatabaseEndToEndTests
         var unavailable = await SendAsync(down, HttpMethod.Get, "releases/1.0");
         var handled = await SendAsync(down, HttpMethod.Get, "releases");
 
-        Assert.AreEqual((HttpStatusCode.InternalServerError, -2147217495), (invalid.Status, ErrorNumberOf(invalid.Body)), "dataInvalidValue");
-        Assert.AreEqual((HttpStatusCode.InternalServerError, -2147217503), (unavailable.Status, ErrorNumberOf(unavailable.Body)), "dataUnavailable");
+        var isTold = environment == "Development";
+        Assert.AreEqual((HttpStatusCode.InternalServerError, isTold ? (int?)-2147217495 : null), (invalid.Status, ErrorNumberOf(invalid.Body)), "dataInvalidValue");
+        Assert.AreEqual((HttpStatusCode.InternalServerError, isTold ? (int?)-2147217503 : null), (unavailable.Status, ErrorNumberOf(unavailable.Body)),
+            "dataUnavailable");
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, handled.Status, handled.Body);
         foreach (var body in new[] { invalid.Body, unavailable.Body, handled.Body })
         {

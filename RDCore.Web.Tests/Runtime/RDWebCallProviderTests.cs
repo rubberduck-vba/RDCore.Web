@@ -1086,7 +1086,8 @@ public sealed class RDWebCallProviderTests
 
         var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.AreEqual(failed.Description, JsonNode.Parse(body)!["detail"]!.GetValue<string>(), "the program's error reached the response");
+        Assert.AreEqual(environment == "Development" ? failed.Description : null, (string?)JsonNode.Parse(body)!["detail"],
+            "the program's error reaches the response in Development only");
         Assert.DoesNotContain("_Secret", $"{response.Headers}{response.Content.Headers}{body}");
     }
 

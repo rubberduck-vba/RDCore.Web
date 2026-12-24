@@ -155,7 +155,7 @@ The proxy is the one `HTTPS_PROXY` and `HTTP_PROXY` name, when they are set.
 ---
 ## 10.7 Execution Policy and the Run's End
 
-`HttpClient.Send` is in the execution policy's `Network` category: what reaches a server over the network. Every other member of the library is in the
+`HttpClient.Send` is in the execution policy's `Network` category: what reaches a server over the network. Every other member of the module is in the
 `Workspace` category, which the policy never refuses. The policy decides each `Send` before the request is made ([§7.2](rdweb.7.0.hosting.md#execution-policy)).
 
 |`Network` rule|`HttpClient.Send`|
@@ -204,7 +204,7 @@ A `Send` that waits for its server ends when the run does: at the request's dead
 |Over a loopback socket, a redirect is followed and a closed port is `httpCannotConnect`|`RDWebHttpClientIntegrationTests.OverALoopbackSocket_TheClientSendsReadsAndFollowsARedirect_AndAClosedPortIsHttpCannotConnect`|
 |`Err.Source` is `RDWeb`, and `Err.Description` the member's own|`RDWebCallProviderTests.AFailedExchange_IsItsHttpErrorsNumber_AtTheCall_AndNoBreak`|
 |The run's cancellation ends a `Send` as a break; after an acknowledged break the next `Send` is answered|`RDWebCallProviderTests.TheRunsCancellation_EndsASend_AsABreakAtTheCall_AndOnceTheBreakIsAcknowledgedTheNextSendIsAnswered`|
-|`HttpClient.Send` is `Network`, every other member `Workspace`|`RDWebCallProviderTests.HttpClientSend_IsInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace`|
+|`HttpClient.Send` is `Network`, every other member of the module `Workspace`|`RDWebCallProviderTests.HttpClientSendAndDatabaseExecute_AreInTheNetworkCategory_AndEveryOtherMemberInTheWorkspace`|
 |A failed call's text gives the URL without its user name, password or query|`RDWebHttpClientTests.AFailedExchangesText_GivesTheUrlWithoutItsUserInfoOrQuery`|
 |In a composed program: a request is sent, and a failed exchange is an `HttpError` whose source is `RDWeb`|`RDWebHttpClientEndToEndTests.UnderAllow_AProgramSendsARequest_AndAFailedExchangeIsAnHttpErrorFromRDWeb`|
 |Under `Network: Block`, `Send` is error 70, which the program handles, and nothing is sent|`RDWebHttpClientEndToEndTests.UnderBlock_Send_IsError70_WhichTheProgramHandles_AndNothingIsSent`|

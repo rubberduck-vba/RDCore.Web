@@ -221,9 +221,10 @@ A command that fails raises an error of RDWeb's enumeration `DataError`: code co
 refused, its SQLSTATE, the name of the most common ones, and the constraint and the column the server gives. The server's own message is added only for a
 mistake the server finds by reading the SQL, such as an unknown column, with the parameters by their names: any other message can quote a value.
 
-The editor shows the verbose text of an error the program does not handle. RDWeb's host does not log it: it logs a warning only when a database cannot be
-reached, with the database's name and the SQLSTATE or the type of the failure. For an error the program does not handle, a visitor of the host's endpoints
-gets `Err.Description` and the number, never the server's message.
+The editor shows the verbose text of an error the program does not handle. RDWeb's host never logs it. When a database cannot be reached, the host logs a
+warning with the database's name and the SQLSTATE or the type of the failure. An error the program does not handle is a `500`, logged with its number. The
+response has `Err.Description` and the number in the Development environment only ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)), and never the
+server's message.
 
 |Member|`Err.Number`|Raised when|
 |---|---|---|
@@ -366,4 +367,4 @@ These tests run on a PostgreSQL server, which the environment variable `RDWEB_TE
 |A call that is not sent changes nothing, and arguments can be named|`RDWebDatabaseEndToEndTests.ACallThatIsNotSent_IsItsError_AndNoRowChanges`|
 |The policy decides each way to call `Execute`|`RDWebDatabaseEndToEndTests.ThePolicysNetworkRule_DecidesEachWayToCallExecute`|
 |The run's end ends the command on the server|`RDWebDatabaseIntegrationTests.TheRunsCancellation_EndsTheCommandOnTheServer`, `RDWebDatabaseEndToEndTests.TheRunsEnd_EndsItsCommandOnTheServer_AsABreak_AndTheMachineServesTheNextRequest`|
-|A visitor gets the error's number, and neither the value nor the server|`RDWebDatabaseEndToEndTests.AnErrorTheProgramDoesNotHandle_TellsAVisitorItsNumber_AndNeitherTheValueNorTheServer`|
+|An unhandled error's response has its number in Development only, and never the value or the server|`RDWebDatabaseEndToEndTests.AnErrorTheProgramDoesNotHandle_TellsItsNumberInDevelopmentOnly_AndNeverTheValueNorTheServer`|
