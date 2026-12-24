@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <!-- the licence and the notices go with every published copy. RDCorePlatformNotices is the platform's THIRD-PARTY-NOTICES.txt, which release.yml passes:
-       it covers the packages RDCore.Runtime.Hosting brings. -->
+       it covers the packages RDCore.Runtime.Hosting brings on Linux, and NOTICE.md names those it adds on Windows and macOS. -->
   <ItemGroup>
     <None Include="..\LICENSE-GPLv3.md;..\NOTICE.md" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(RDCorePlatformNotices)" Condition="'$(RDCorePlatformNotices)' != ''" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
