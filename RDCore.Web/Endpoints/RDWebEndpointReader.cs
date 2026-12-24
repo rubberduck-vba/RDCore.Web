@@ -36,16 +36,16 @@ public static class RDWebEndpointReader
     /// (<see cref="RDWebAnnotations"/>): one missing, one not written as its parameter takes it, such as a number where a name is, or text left over
     /// after it. Or any annotation written in a module that serves an endpoint, attached or not, whichever extension declares it, when the text left over
     /// after it names one of RDWeb's, which nothing reads there. Or an <c>'@Authorize</c> in such a module whose name is written with a type character or in
-    /// brackets, that has an argument after a policy left out or blank, or that is attached to neither the module nor a declaration.
+    /// brackets, that has an argument after a policy left out or blank, or that is attached to neither the module nor a procedure that serves an endpoint.
     /// </exception>
-    public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null, file: null);
+    public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null, blocks: []);
 
     // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext is the library's when the program has no
-    // module of that name. file is the document of a file's own module, which has the annotations that belong to no block of it (RDWebIllegalAuthorize).
+    // module of that name. blocks are the parses of the blocks of the file, for a file's own module (RDWebIllegalAuthorize).
     // An annotation the host reads is refused, before any endpoint is read, when its arguments do not match its declaration. An annotation that text names is
     // looked for first, in all the module's trivia: the annotation the text follows may be attached to a variable, or to nothing.
     private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule,
-        RDCoreDocument? file)
+        IEnumerable<ModuleParseResult> blocks)
     {
         var actions = Actions(parse, moduleName, isProgramModule).ToArray();
         if (actions.Length > 0
@@ -55,7 +55,7 @@ public static class RDWebEndpointReader
             throw refused;
         }
 
-        if (RDWebIllegalAuthorize.Of(parse, moduleName, file).FirstOrDefault() is { } illegal)
+        if (RDWebIllegalAuthorize.Of(parse, moduleName, blocks).FirstOrDefault() is { } illegal)
         {
             throw illegal.Refusal;
         }
@@ -82,8 +82,8 @@ public static class RDWebEndpointReader
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
     /// An annotation's arguments do not match its declaration, the text left over after one names one of RDWeb's, or an <c>'@Authorize</c> is illegal
-    /// (<see cref="Read(ModuleParseResult, string)"/>). In a file of blocks, an <c>'@Authorize</c> is illegal too, or named in such text, on the header line of
-    /// a block that serves an endpoint, or above that header with a blank line between: it is not the block's.
+    /// (<see cref="Read(ModuleParseResult, string)"/>). In a file that has a block that serves an endpoint, an <c>'@Authorize</c>
+    /// of the file's own module is illegal too, or named in such text, when that module serves none, and always on that block's header line.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
@@ -92,8 +92,11 @@ public static class RDWebEndpointReader
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return [.. program.Documents.SelectMany(document => document.ModuleUris.SelectMany(module
             => document.ParseOf(module) is { } parse && document.NameOf(module) is { } name
-                ? Read(parse, name, names.Contains, module == document.File ? document : null) : []))];
+                ? Read(parse, name, names.Contains, module == document.File ? BlocksOf(document) : []) : []))];
     }
+
+    private static IEnumerable<ModuleParseResult> BlocksOf(RDCoreDocument document)
+        => document.Parse.BlockModules.Select(block => document.ParseOf(block.Uri)).OfType<ModuleParseResult>();
 
     // each public procedure of a controller module that an HTTP method annotation serves, in the order they are written; none for a module that is not a
     // controller. What the host serves and what the diagnostics say of an action are both read here.

@@ -56,7 +56,7 @@ internal static class RDWebResources
     public static string MalformedKeptMachineKey_NamesAnnotation => Get(nameof(MalformedKeptMachineKey_NamesAnnotation));
     public static string IllegalAuthorize_PolicyLeftOut => Get(nameof(IllegalAuthorize_PolicyLeftOut));
     public static string IllegalAuthorize_MalformedName => Get(nameof(IllegalAuthorize_MalformedName));
-    public static string IllegalAuthorize_Unattached => Get(nameof(IllegalAuthorize_Unattached));
+    public static string IllegalAuthorize_ProtectsNothing => Get(nameof(IllegalAuthorize_ProtectsNothing));
     public static string IllegalAuthorize_Named => Get(nameof(IllegalAuthorize_Named));
     public static string OpenApi_Value => Get(nameof(OpenApi_Value));
     public static string OpenApi_Completed => Get(nameof(OpenApi_Completed));
