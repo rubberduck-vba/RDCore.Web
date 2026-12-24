@@ -1,7 +1,5 @@
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Extensibility.Libraries;
-using RDCore.SDK.Runtime.Hosting;
-using RDCore.SDK.Workspace;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Host;
 using RDCore.Web.Hosting;
@@ -23,24 +21,6 @@ public sealed class RDWebHostedBodyIntegrationTests
 {
     // Fixtures/Compose-Fixtures.ps1 rewrites it from the project's source.
     private static readonly string Composition = Path.Combine(AppContext.BaseDirectory, "Fixtures", "RDWebHosted.rdcomposition");
-
-    // the program, and how many machines it made.
-    private sealed class CountedProgram(IComposedProgram program) : IComposedProgram
-    {
-        private int _made;
-
-        public int Made => Volatile.Read(ref _made);
-
-        public IReadOnlyList<RDCoreDocument> Documents => program.Documents;
-
-        public ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _made);
-            return program.CreateMachineAsync(cancellationToken);
-        }
-
-        public ValueTask DisposeAsync() => program.DisposeAsync();
-    }
 
     public TestContext TestContext { get; set; } = null!;
 
