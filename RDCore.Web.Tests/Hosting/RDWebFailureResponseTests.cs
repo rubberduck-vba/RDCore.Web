@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Host;
 using RDCore.Web.Hosting;
