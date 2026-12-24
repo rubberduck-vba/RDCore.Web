@@ -109,7 +109,7 @@ builders) are objects of the session, which RD-VBA code holds and compares as it
 
 The host serves a program with the RDWeb library's dispatch when the program has `Program.Run`, a `'@Service` class
 ([§2.7](rdweb.2.0.annotations.md#27-service)), a controller class with a default instance or that implements `IRequestHook` or `IErrorHook`, an
-action with a `RequestContext` parameter, or an action declared `As RDWeb.Result` ([§5.4](rdweb.5.0.responses.md#54-results)). It serves any other
+action with a `RequestContext` or an `RDWeb.Configuration` parameter, or an action declared `As RDWeb.Result` ([§5.4](rdweb.5.0.responses.md#54-results)). It serves any other
 program as each endpoint's procedure alone ([§7.1](#71-mapping-endpoints)).
 
 `Program.Run` is the program's entry point: a public `Sub Run` of the standard module `Program`. The host runs it once at startup, on a machine of its
@@ -130,12 +130,20 @@ A service's lifetime says when another object of it is made:
 |---|---|
 |`Scoped`|One per request: each parameter that needs it in the request's run is given the same object.|
 |`Transient`|One for each parameter that needs it.|
-|`Singleton`|One per machine, kept between requests. A pool machine's reset after each request lets go of it ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), so a singleton outlives a request only on a kept machine ([§6.2](rdweb.6.0.machines.md#62-kept-machines)). A singleton is given only singletons.|
+|`Singleton`|One per machine, kept between requests. A pool machine's reset after each request lets go of it ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), so a singleton outlives a request only on a kept machine ([§6.2](rdweb.6.0.machines.md#62-kept-machines)). A singleton is given only singletons and the host's configuration.|
 
 An ASP.NET Core singleton is one object for the whole application. A counter or a cache in an RDWeb singleton is empty again at the pool's next request.
 
-Each parameter of a factory, a filter or a service's function is given the service its declared type names, made first. A parameter declared as
-`RequestContext` is given the request's context.
+Each parameter of a factory, a filter or a service's function is given the service its declared type names, made first. Two types of the
+library need no registration, and an action's parameter is given them too, where neither the route, the query string nor the body binds it:
+
+|Declared as|Given|
+|---|---|
+|`RDWeb.RequestContext`|The request's context. A singleton cannot take it.|
+|`RDWeb.Configuration`|The host's configuration, as `Program.Run` reads it with `builder.Configuration`: `settings.Item("Mail:Host")` is the setting's value, a string, or `Empty` for a key with no value.|
+
+Without `RDWeb.`, each name is the library's class unless the program has a module of that name. The host reads its configuration once, when it starts:
+a setting that changes later is read at the next start.
 
 ### Runtime Semantics
 
@@ -262,6 +270,11 @@ The host runs the request through these steps, in this order:
 |A `Sub` that returns no result answers `204`|`RDWebHostDispatchTests.ASubsValueThatIsNoResult_IsAnswered204`|
 |A program with no entry point, service or factory is served as each procedure's run alone|`RDWebHostDispatchTests.AProgramWithNoEntryPointServiceOrFactory_IsServedAsEachProceduresRunAlone`|
 |A `Program.Run` that does not complete is a startup error, and the pool makes no machine|`RDWebHostDispatchTests.AProgramRunThatDoesNotComplete_IsAStartupError_AndThePoolMakesNoMachine`|
+|A parameter declared `As RDWeb.Configuration` is given the host's configuration: a service's, a singleton's too, a filter's, a factory's and an action's|`RDWebHostConfigurationTests.EachParameterRDWebGivesByItsType_IsGivenTheConfiguration_FromOneCallOfTheRun`, `RDWebHostConfigurationTests.EachRequestOfAMachine_IsGivenTheConfiguration`|
+|Neither the query string nor the body binds an action's `Configuration` parameter|`RDWebHostConfigurationTests.AnActionsConfiguration_IsBoundFromNeitherTheQueryNorTheBody`|
+|`Configuration` alone is the library's class unless the program has a module of that name|`RDWebHostConfigurationTests.AParameterAsConfiguration_IsTheLibrarys_UnlessItNamesAModuleOfTheProgram`|
+|The configuration holds what `Program.Run`'s builder is given, as the host started; a key with no value is `Empty`|`RDWebHostConfigurationTests.TheConfiguration_HasWhatProgramRunsBuilderHas_AsTheHostStarted`, `RDWebCallProviderTests.TheHostsConfiguration_IsTheFactorys_OneObjectOfTheSession_AndIsEmptyForAKeyItHasNot`|
+|RDWeb itself writes no setting's value to an answer, a log line, the OpenAPI document or a startup error|`RDWebHostConfigurationTests.RDWeb_WritesNoSettingsValue_InAnAnswer_ALogLine_OrTheOpenApiDocument`, `RDWebHostConfigurationTests.AProgramRunThatFails_IsAStartupErrorWithNoSettingsValue_ThoughTheErrorsVerboseTextHasIt`|
 |A program the dispatch cannot serve is a startup error that names why|`RDWebHostDispatchTests.AProgramTheDispatchCannotServe_IsAStartupError_NamingWhy`|
 |A request hook's result is the response, and its `Nothing` lets the action run; an error hook's result answers the action's run-time error|`RDWebHooksControllerTests.ARequestHookThatGivesAResult_IsTheResponse`, `RDWebHooksControllerTests.ARequestHookThatGivesNothing_LetsTheActionAnswer`, `RDWebHooksControllerTests.AnErrorHook_AnswersTheActionsRunTimeError`, `RDWebHostedControllerTests.ARequestHookThatGivesAResult_IsTheResponse_AndTheActionDoesNotRun`, `RDWebHostedControllerTests.AnErrorHook_AnswersTheActionsRunTimeError_WithItsNumberAndTheRequestsPath`|
 |The context has the request's method, path, headers by name in any case, and user, which is one object|`RDWebCallProviderTests.TheContext_HasTheRequestsMethodPath_AndHeadersByNameInAnyCase`, `RDWebCallProviderTests.TheUser_HasTheClaimsTheHostGave_AndIsOneObject`, `RDWebCallProviderTests.ARequestWithNoUser_IsNotAuthenticated_AndHasNoClaim`|

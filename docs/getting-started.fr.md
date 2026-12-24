@@ -195,6 +195,21 @@ classe : la classe a donc `VB_PredeclaredId = True`.
 Il n'y a pas de `app.Run()` à appeler. L'hôte exécute `Program.Run` une fois, à son démarrage, et sert les requêtes une fois que `Run` se termine. Si
 `Run` finit par une erreur, ou si un type que déclare un paramètre n'est pas inscrit, l'hôte s'arrête et dit pourquoi.
 
+### Lire un paramètre de configuration
+
+La fonction d'un service, le `Create` d'un contrôleur, un filtre ou une action qui déclare un paramètre `As RDWeb.Configuration` reçoit la configuration de
+l'hôte, comme ASP.NET Core donne un `IConfiguration`. Rien ne l'inscrit :
+
+```vb
+Public Function Mailer(ByVal settings As RDWeb.Configuration) As IMailer
+    Set Mailer = SmtpMailer.Create(settings.Item("Mail:Host"))
+End Function
+```
+
+`Mail:Host` est `Host` dans la section `Mail` de `appsettings.json`, ou la variable d'environnement `Mail__Host`. `Program.Run` lit la même configuration
+avec `builder.Configuration`. Une clé qui n'a pas de valeur donne `Empty`. L'hôte lit sa configuration à son démarrage : redémarrez-le pour en changer une
+valeur.
+
 ### Le démarrer
 
 Le projet référence la bibliothèque `RDWeb` par son nom, dans les `References` de son `.rdproj`. Le `rdc` qui le compose est celui d'une plateforme qui a

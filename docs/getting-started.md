@@ -190,6 +190,20 @@ the class has `VB_PredeclaredId = True`.
 There is no `app.Run()` to call. The host runs `Program.Run` once, when it starts, and serves requests once `Run` returns. If `Run` ends in an error, or
 a type that a parameter declares is not registered, the host stops and says why.
 
+### Read a setting
+
+A service's function, a controller's `Create`, a filter or an action that declares a parameter `As RDWeb.Configuration` is given the host's settings, as
+ASP.NET Core gives an `IConfiguration`. Nothing registers it:
+
+```vb
+Public Function Mailer(ByVal settings As RDWeb.Configuration) As IMailer
+    Set Mailer = SmtpMailer.Create(settings.Item("Mail:Host"))
+End Function
+```
+
+`Mail:Host` is `Host` in the `Mail` section of `appsettings.json`, or the environment variable `Mail__Host`. `Program.Run` reads the same settings with
+`builder.Configuration`. A setting that has no value is `Empty`. The host reads its settings when it starts, so restart it to change one.
+
 ### Start it
 
 The project references the `RDWeb` library by name, in the `References` of its `.rdproj`. The `rdc` that composes it is that of a platform that has the

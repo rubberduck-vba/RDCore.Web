@@ -147,7 +147,7 @@ public sealed class RDWebCallProviderTests
         _factory = new RDWebLibraryFactory(new RDWebHttpClient(new RDWebHttpOptions
         {
             Credentials = new() { ["Stripe"] = new RDWebHttpCredential { Secret = StripeSecret, Hosts = ["api.stripe.com"] } },
-        }, _server, TimeProvider.System));
+        }, _server, TimeProvider.System), new JsonObject { ["Shop:Name"] = "Duck shop" });
         _provider = _factory.Create(_session, _runtime);
     }
 
@@ -471,6 +471,18 @@ public sealed class RDWebCallProviderTests
 
         Assert.AreEqual("Orders", ((VBStringValue)Value("RDWeb.Configuration.Item/get", O(configuration), S("rdweb:app:name"))).Value);
         Assert.IsInstanceOfType<VBEmptyValue>(Value("RDWeb.Configuration.Item/get", O(configuration), S("RDWeb:App:Port")));
+    }
+
+    // what a parameter As RDWeb.Configuration is given: the factory's, whatever the session.
+    [TestMethod]
+    public void TheHostsConfiguration_IsTheFactorys_OneObjectOfTheSession_AndIsEmptyForAKeyItHasNot()
+    {
+        var configuration = ObjectOf("RDWeb.Requests.HostConfiguration/method");
+
+        Assert.AreSame(_factory.Configuration, _runtime.HandleOf(configuration));
+        Assert.AreEqual(configuration, ObjectOf("RDWeb.Requests.HostConfiguration/method"), "the same object each time (Is)");
+        Assert.AreEqual("Duck shop", StringOf("RDWeb.Configuration.Item/get", O(configuration), S("shop:NAME")));
+        Assert.IsInstanceOfType<VBEmptyValue>(Value("RDWeb.Configuration.Item/get", O(configuration), S("Shop:Port")));
     }
 
     [TestMethod]
