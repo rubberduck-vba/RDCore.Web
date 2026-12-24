@@ -224,6 +224,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |An `'@Authorize` is malformed or protects no endpoint ([RDW00009](../diagnostics/rdw00009.md)). The message names the module, the line and the annotation as it is written, and says why it is illegal.|Write `'@Authorize "Admins"` with `'@Controller`, with a blank line under them, directly above the header of the controller's block, or directly above the action.|
 |A policy names a scheme that `Program.Run` does not name.|Name the scheme.|
 |A scheme's section is not valid ([§7.4](#74-authentication)), or `RDWeb:ForwardedHeaders:KnownProxies` holds a value that is not an IP address.|Fix the key the message names.|
+|A database of `RDWeb:Data` has no `Provider` or `ConnectionString`, or a value of one of its keys is not valid ([§11.7](rdweb.11.0.databases.md#117-host-options)).|Fix the key the message names. The message names the database and the key, never the value.|
 |A header of `RDWeb:ResponseHeaders` has a name or a value that cannot be sent, or is one the server writes itself ([§7.6](#76-response-headers)).|Fix or remove the header the message names. The message does not show its value.|
 |`RDWeb:StaticFiles:ImmutableFolder` is `/`, the whole web root ([§7.5](#75-static-files)).|Name a folder of the web root.|
 
@@ -371,7 +372,7 @@ Every answer has them, except these:
 
 - a request the server refuses, such as a `400` or a `413`, or a body cut short while an action reads it;
 - the `400` of a host name that `AllowedHosts` does not list;
-- the empty `500` of a .NET exception that nothing handles, and the page that shows that exception in the Development environment.
+- the `500` of a .NET exception, and the page that shows that exception in the Development environment.
 
 > [!WARNING]
 > A `Cache-Control` in this section reaches the answers of every action, private ones included. One that lets caches keep them can show a user's data to

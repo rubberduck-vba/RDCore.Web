@@ -45,6 +45,7 @@ End Function
 |Le [document OpenAPI](specs/rdweb.9.0.openapi.md) à `/openapi/v1.json`, et sa page Swagger UI à `/swagger`|Fonctionne, par défaut dans l'environnement Development.|
 |Les [diagnostics](diagnostics/rdw00001.md) `RDW00001` à `RDW00009`, chacun avec sa page|Fonctionne dans une plateforme RDCore qui charge l'extension RDWeb.|
 |L'hôte : le programme d'une composition (`--RDWeb:Composition`), ses points de terminaison, les fichiers de sa racine web, et l'hôte externe de ses propres machines|Fonctionne.|
+|Un site public : des pages HTML à des adresses propres, votre propre page `404`, la mise en cache longue d'un dossier de la racine web ([fichiers statiques](specs/rdweb.7.0.hosting.md#75-static-files)) et vos [en-têtes de réponse](specs/rdweb.7.0.hosting.md#76-response-headers)|Fonctionne, quand la configuration de l'hôte les demande.|
 
 ---
 ## Pour la suite
