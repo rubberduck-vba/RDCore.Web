@@ -166,6 +166,16 @@ Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNote
 End Function
 ```
 
+A registration can also name the interface and the class, with no function between them:
+
+```vb
+    builder.Services.AddScoped IPriceList, ShopPrices
+    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
+```
+
+RDWeb then calls the class's own `Create`, and gives it the services its parameters name; a class with no `Create` is made with `New`. The interface and
+the class both have `VB_PredeclaredId = True`, which makes their names values. Under `Option Explicit`, a mistyped name is a compile error.
+
 A controller declares them as the parameters of its `Create`, which makes the controller of each request:
 
 ```vb
@@ -184,6 +194,7 @@ the class has `VB_PredeclaredId = True`.
 |---|---|
 |`Program.Run`, given the `builder`|`Program.cs`, after `WebApplication.CreateBuilder(args)`|
 |`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
+|`AddScoped IPriceList, ShopPrices`|`AddScoped<IPriceList, ShopPrices>()`|
 |A controller's `Create`|A controller's constructor|
 |`Run` returns|`app.Run()`|
 

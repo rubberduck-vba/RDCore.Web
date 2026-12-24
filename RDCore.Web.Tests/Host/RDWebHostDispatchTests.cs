@@ -26,8 +26,8 @@ public sealed class RDWebHostDispatchTests
     // a parameter declared As type.
     private static ModuleDocument.Parameter P(string name, string type) => new(name, type);
 
-    // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, those of a
-    // function first and then those of a class, and the filters.
+    // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, those of a function
+    // first and then those of a class, and the filters.
     private static JsonNode Recorded(IEnumerable<(string Name, string Lifetime, string Factory)>? services = null, string[]? filters = null,
         string[]? authentication = null, IEnumerable<(string Name, string Lifetime, string Class)>? classes = null)
         => JsonValue.Create(new JsonObject

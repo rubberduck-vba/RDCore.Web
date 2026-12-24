@@ -523,8 +523,8 @@ public sealed class RDWebCallProviderTests
         CollectionAssert.AreEquivalent(new[] { "AddScoped", "AddSingleton", "AddTransient" }, members.Select(member => member.Name).ToArray());
         foreach (var member in members)
         {
-            Assert.AreEqual("Name Variant, Factory Variant", string.Join(", ", member.Parameters.Where(parameter => parameter is { IsByVal: true, IsOptional: false })
-                .Select(parameter => $"{parameter.Name} {parameter.Type}")), member.Name);
+            Assert.AreEqual("Name Variant, Factory Variant", string.Join(", ", member.Parameters
+                .Where(parameter => parameter is { IsByVal: true, IsOptional: false }).Select(parameter => $"{parameter.Name} {parameter.Type}")), member.Name);
         }
     }
 

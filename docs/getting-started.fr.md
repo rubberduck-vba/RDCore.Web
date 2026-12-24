@@ -171,6 +171,17 @@ Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNote
 End Function
 ```
 
+Une inscription peut aussi nommer l'interface et la classe, sans fonction entre les deux :
+
+```vb
+    builder.Services.AddScoped IPriceList, ShopPrices
+    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
+```
+
+RDWeb appelle alors le `Create` de la classe, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`.
+L'interface et la classe ont toutes deux `VB_PredeclaredId = True`, qui fait de leurs noms des valeurs. Sous `Option Explicit`, un nom mal tapé est une
+erreur de compilation.
+
 Un contrôleur les déclare comme paramètres de son `Create`, qui fait le contrôleur de chaque requête :
 
 ```vb
@@ -189,6 +200,7 @@ classe : la classe a donc `VB_PredeclaredId = True`.
 |---|---|
 |`Program.Run`, qui reçoit le `builder`|`Program.cs`, après `WebApplication.CreateBuilder(args)`|
 |`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
+|`AddScoped IPriceList, ShopPrices`|`AddScoped<IPriceList, ShopPrices>()`|
 |Le `Create` d'un contrôleur|Le constructeur d'un contrôleur|
 |`Run` se termine|`app.Run()`|
 
