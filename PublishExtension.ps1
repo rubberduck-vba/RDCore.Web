@@ -7,9 +7,9 @@ The host is published to <PlatformRoot>/Extensions/RDCore.Web/, and `rdc describ
 discovers the extension by that manifest, and loads it when "RDCore.Web" is in its Allowed list. The manifest records the SHA-512 of the executable, so
 nothing may change the executable after this script runs.
 
-The host is published and described in <PlatformRoot>/.publish/RDCore.Web/, which then takes the place of the extension's folder, so that no file of an
-earlier publish stays in it. A publish that fails leaves the extension that was there as it was. <PlatformRoot>/.publish is deleted at the end. When the
-previous extension cannot be put back, it stays in <PlatformRoot>/.publish/previous and the script says so. A program that runs RDWeb from the
+The host is published and described in <PlatformRoot>/.publish/Extensions/RDCore.Web/, which then takes the place of the extension's folder, so that no
+file of an earlier publish stays in it. A publish that fails leaves the extension that was there as it was. <PlatformRoot>/.publish is deleted at the end.
+When the previous extension cannot be put back, it stays in <PlatformRoot>/.publish/previous and the script says so. A program that runs RDWeb from the
 extension's folder has to be stopped first.
 
 The platform's rdc describes the extension, through the dotnet host (`dotnet runtime/rdc.dll`, the root's rdc being one file), so a tree published for
@@ -58,10 +58,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $root "runtime/rdc.dll")))
 
 $extensions = Join-Path $root "Extensions"
 $extensionFolder = Join-Path $extensions "RDCore.Web"
-# the publish is made and described here: two levels under the root, as the extension's folder is, and outside Extensions/, where the language server
-# would read its manifest. Only this folder and the extension's own are ever deleted or moved.
+# the publish is made and described here, outside Extensions/, where the language server would read its manifest. describe-ext describes only an extension
+# in a folder of the Extensions/ of the root it is given, so .publish has one and is that root. Only .publish and the extension's folder are deleted or moved.
 $work = Join-Path $root ".publish"
-$staging = Join-Path $work "RDCore.Web"
+$staging = Join-Path $work "Extensions/RDCore.Web"
 $previous = Join-Path $work "previous"
 
 # Puts the previous extension back when its place is empty (a swap that failed or was cut off), then deletes .publish. It throws before the delete when
@@ -127,12 +127,12 @@ try
     $forWindows = $RuntimeIdentifier.StartsWith("win", [StringComparison]::OrdinalIgnoreCase)
     $executable = if ($forWindows) { "RDCore.Web.Host.exe" } else { "RDCore.Web.Host" }
 
-    # relative to the folder it runs in, so that no folder name of the platform root is in the path; runtime/'s folder holds no rdcore.json, so the root
-    # is named, two folders up.
+    # relative to the folder it runs in, so that no folder name of the platform root is in the path. The root describe-ext is given is .publish, two folders
+    # up; the platform's rdc is one folder above that.
     Push-Location -LiteralPath $staging
     try
     {
-        & dotnet "../../runtime/rdc.dll" describe-ext $executable --description "RDCore.Web: the diagnostics of the endpoints of RD-VBA controllers." `
+        & dotnet "../../../runtime/rdc.dll" describe-ext $executable --description "RDCore.Web: the diagnostics of the endpoints of RD-VBA controllers." `
             --overwrite --unsafe-dev-mode --platform-root "../.." | Out-Host
         if ($LASTEXITCODE -ne 0)
         {
