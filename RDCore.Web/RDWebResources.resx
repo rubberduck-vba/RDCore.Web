@@ -141,6 +141,9 @@
   <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
     <value>&apos;@KeptMachine needs its key, the route parameter whose value keys the controller&apos;s machines, written as a name or a string, with a colon before any comment: &apos;@KeptMachine game : one per game.</value>
   </data>
+  <data name="MalformedKeptMachineKey_NamesAnnotation" xml:space="preserve">
+    <value>The text after this &apos;@KeptMachine names another annotation, which nothing reads there. Write that annotation on a comment line of its own.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>

@@ -79,6 +79,22 @@ public sealed class MalformedKeptMachineKeyTests
         Assert.AreEqual(Text(text), Text(finding.Range));
     }
 
+    // a colon would make a comment of the annotation that the text names: the message of that text says to write the annotation on its own line, and
+    // the message of a key left out is the same as without any text.
+    [TestMethod]
+    [DataRow("", nameof(RDWebResources.MalformedKeptMachineKey_Message))]
+    [DataRow("Authorize", nameof(RDWebResources.MalformedKeptMachineKey_NamesAnnotation))]
+    [DataRow("Folder", nameof(RDWebResources.MalformedKeptMachineKey_NamesAnnotation))]
+    public void TheMessage_SaysToWriteAColon_ExceptAtTextThatNamesAnAnnotation(string named, string atTheText)
+    {
+        var leftover = new AnnotationLeftover(new SourceRange(1, 19, 1, 31)) { Names = [.. named.Split(',', StringSplitOptions.RemoveEmptyEntries)] };
+
+        var messages = Findings(Games(key: null, leftover: leftover)).ToDictionary(finding => finding.Range.Start.Character, finding => finding.Message);
+
+        Assert.AreEqual((string)typeof(RDWebResources).GetProperty(atTheText)!.GetValue(null)!, messages[19]);
+        Assert.AreEqual(RDWebResources.MalformedKeptMachineKey_Message, messages[0], "at the annotation, whose key is left out");
+    }
+
     [TestMethod]
     [DataRow("a string")]
     [DataRow("a name")]
