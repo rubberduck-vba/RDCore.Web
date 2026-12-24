@@ -37,7 +37,7 @@ public static class RDWebServiceReader
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
     /// The <c>'@Service</c> annotation's arguments do not match its declaration: one not written as its parameter takes it, such as a number
-    /// where a name is, or text left over after them.
+    /// where a name is, or text left over after them, which may name another of RDWeb's annotations.
     /// </exception>
     public static RDWebService? Read(ModuleParseResult parse, string moduleName, ModuleType moduleType)
     {
@@ -52,7 +52,7 @@ public static class RDWebServiceReader
             throw Refused(RDWebResources.Service_NotAClass, moduleName);
         }
 
-        if (RDWebAnnotationArguments.Refusal([service], moduleName) is { } refused)
+        if ((RDWebAnnotationArguments.Unread([service], moduleName) ?? RDWebAnnotationArguments.Refusal([service], moduleName)) is { } refused)
         {
             throw refused;
         }

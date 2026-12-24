@@ -6,7 +6,9 @@ using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.Web.Endpoints;
+using RDCore.Web.Hosting;
 using RDCore.Web.Services;
+using System.Globalization;
 
 namespace RDCore.Web.Tests.Services;
 
@@ -95,6 +97,24 @@ public sealed class RDWebServiceReaderTests
         var exception = Assert.ThrowsExactly<RDWebServiceException>(() => Read(Parse([], Service()), "Orders", ModuleType.StdModule));
 
         StringAssert.Contains(exception.Message, "Orders");
+    }
+
+    // '@Service "SqlOrders" one per request, and '@Service "SqlOrders" needs @Authorize "Admins": the text left over, with the names after an @ in it.
+    [TestMethod]
+    [DataRow("", DisplayName = "a service's comment with no colon")]
+    [DataRow("Authorize", DisplayName = "an annotation named after a service")]
+    public void TextLeftOverAfterAServiceAnnotation_IsAStartupError_ThatNamesTheAnnotationInIt(string named)
+    {
+        var trivia = Service("SqlOrders");
+        trivia[1] = (AnnotationTriviaNode)trivia[1] with { Leftover = new(new SourceRange(1, 41, 1, 60)) { Names = named == "" ? [] : [named] } };
+
+        var exception = Assert.ThrowsExactly<RDWebStartupException>(() => Read(Parse([], trivia)));
+
+        var expected = named == ""
+            ? string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AnnotationArguments, "Service", "SqlOrders", 2,
+                RDWebResources.Annotation_LeftoverText)
+            : string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_AnnotationNotRead, "Service", "SqlOrders", 2, named);
+        Assert.AreEqual(expected, exception.Message);
     }
 
     [TestMethod]

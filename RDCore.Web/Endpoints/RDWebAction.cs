@@ -9,7 +9,7 @@ namespace RDCore.Web.Endpoints;
 // its controller's '@KeptMachine names, if any, and whether it has '@NewMachine. A parameter declared as the library's RequestContext is given the request,
 // and is bound from neither the route, the query nor the body; isProgramModule says which names the program's own modules have. The descriptions are
 // the procedure's and its module's. Authorize is each '@Authorize of the controller, then of the procedure, AllowAnonymous whether either has
-// '@AllowAnonymous, and Written every annotation of RDWeb's on the procedure.
+// '@AllowAnonymous, and Written every annotation attached to the procedure, whoever declares it.
 internal sealed record class RDWebAction(string ModuleName, string? ControllerRoute, MemberDeclarationNode Procedure,
     ImmutableArray<AnnotationTriviaNode> Annotations, string? ExplicitBody, string? KeptMachineKey = null, bool MakesMachine = false,
     Func<string, bool>? IsProgramModule = null, string? Description = null, string? ControllerDescription = null,
