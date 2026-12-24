@@ -79,8 +79,8 @@ lists ([§10.4](#104-credentials)). The execution policy decides the `Send`, not
 ---
 ## 10.4 Credentials
 
-A credential is a secret the client adds to a request that names it. It is the host's configuration, `RDWeb:Http:Credentials:<Name>`, and never a value of
-the program: the client adds it to the request it sends, after the execution policy has allowed the call.
+A credential is a secret the client adds to a request that names it. It is in the host's configuration, `RDWeb:Http:Credentials:<Name>`, so the program's
+code never has to handle it: the client adds it to the request it sends, after the execution policy has allowed the call.
 
 |Key|Meaning|
 |---|---|
@@ -105,12 +105,9 @@ RDWeb__Http__Credentials__Stripe__Hosts__0=api.stripe.com
 |A redirect to a host the credential does not list|That request is sent without it.|
 
 Only the host's own configuration sets a credential: its `appsettings.json` files, its environment variables and its command line
-([§7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)). The secret is never in a value of the program, an error's text, a log line or a printed credential,
-which shows its name, kind and hosts.
-
-> [!IMPORTANT]
-> The host's process holds the secret: `Environ` reads an environment variable that holds one. A deployment that keeps secrets in the environment sets the
-> policy's `Environment` category to `Block` or `Halt` ([§7.2](rdweb.7.0.hosting.md#execution-policy)).
+([§7.2](rdweb.7.0.hosting.md#72-the-rdcoreweb-host)). The secret is never in the text of a client's error, a log line of the client or a printed
+credential, which shows its name, kind and hosts. The site's own code can read it, as it reads any other setting: `Program.Run` is given the whole
+configuration, and `Environ` reads the host's environment variables.
 
 ---
 ## 10.5 Errors

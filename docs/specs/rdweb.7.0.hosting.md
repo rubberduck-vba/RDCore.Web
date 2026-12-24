@@ -97,6 +97,8 @@ composition, and the host adds none of its own. A changed policy applies once th
 > allows every category by default and the host adds no restriction: only a policy that sets the `Environment` category to `Block` or `Halt`, in the platform
 > that composed the program, stops it.
 
+`Program.Run` is given these variables too, in its configuration ([§10.4](rdweb.10.0.http-client.md#104-credentials)).
+
 ---
 ## 7.3 The Request Dispatch
 
