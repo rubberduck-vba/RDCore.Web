@@ -30,6 +30,16 @@
     <None Include="$(RDCorePlatformNotices)" Condition="'$(RDCorePlatformNotices)' != ''" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- a package that holds third-party notices of its own passes them on: every published copy has them, as THIRD-PARTY-NOTICES.<package>.txt, for each
+       package that a published file comes from. -->
+  <Target Name="PublishPackageNotices" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_PackageNotices Include="$(NuGetPackageRoot)$([System.String]::Copy('%(ResolvedFileToPublish.NuGetPackageId)/%(ResolvedFileToPublish.NuGetPackageVersion)').ToLowerInvariant())/THIRD-PARTY-NOTICES.*"
+                       Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != ''" PackageId="%(ResolvedFileToPublish.NuGetPackageId)" />
+      <ResolvedFileToPublish Include="@(_PackageNotices)" RelativePath="THIRD-PARTY-NOTICES.%(_PackageNotices.PackageId).txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <!-- SkiaSharp and HarfBuzzSharp bring the symbols of their Windows libraries, 105 MB that no program reads. Taken out before the deps.json is written,
        which must not name a file that isn't there. -->
   <Target Name="LeaveOutNativeSymbols" AfterTargets="ResolvePackageAssets">

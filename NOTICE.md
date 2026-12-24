@@ -99,7 +99,8 @@ Ce fichier accompagne le code source de RDCore.Web.
   // POSSIBILITY OF SUCH DAMAGE.
   ```
 
-- ⚖️ **THIRD-PARTY-NOTICES.txt** — un paquet d'extension de RDCore.Web contient aussi ce fichier, qui provient de la plateforme RDCore. Il contient le texte de la licence **Apache-2.0**, ainsi que les licences et les avis des autres paquets que **RDCore.Runtime.Hosting** apporte. Les avis de tiers qu'il donne pour les paquets Linux de SkiaSharp et de HarfBuzzSharp sont aussi ceux de leurs paquets Windows et macOS.
+- ⚖️ **THIRD-PARTY-NOTICES.txt** — un paquet d'extension de RDCore.Web contient aussi ce fichier, qui provient de la plateforme RDCore. Il contient le texte de la licence **Apache-2.0**, ainsi que les licences et les avis des autres paquets que **RDCore.Runtime.Hosting** apporte.
+- ⚖️ **THIRD-PARTY-NOTICES.&lt;paquet&gt;.txt** — une copie publiée de l'hôte contient aussi les avis de tiers de chaque paquet NuGet qui vient avec les siens, tels que le paquet les donne : `THIRD-PARTY-NOTICES.Microsoft.AspNetCore.Authentication.JwtBearer.txt`, `THIRD-PARTY-NOTICES.Microsoft.Bcl.AsyncInterfaces.txt`, `THIRD-PARTY-NOTICES.Microsoft.Bcl.Cryptography.txt`, `THIRD-PARTY-NOTICES.SkiaSharp.NativeAssets.<système>.txt` et `THIRD-PARTY-NOTICES.HarfBuzzSharp.NativeAssets.<système>.txt`, où le système est `Win32`, `Linux` ou `macOS`.
 
 Le fichier de licence reproduit le texte officiel de la licence, en anglais. Une version française de cette licence est disponible sur demande.
 
@@ -219,7 +220,8 @@ This file accompanies the RDCore.Web source code.
   // POSSIBILITY OF SUCH DAMAGE.
   ```
 
-- ⚖️ **THIRD-PARTY-NOTICES.txt** — an extension package of RDCore.Web also holds this file, from the RDCore platform. It has the text of the **Apache-2.0** licence, and the licences and notices of the other packages that **RDCore.Runtime.Hosting** brings. The third-party notices it gives for the Linux packages of SkiaSharp and HarfBuzzSharp are also those of their Windows and macOS packages.
+- ⚖️ **THIRD-PARTY-NOTICES.txt** — an extension package of RDCore.Web also holds this file, from the RDCore platform. It has the text of the **Apache-2.0** licence, and the licences and notices of the other packages that **RDCore.Runtime.Hosting** brings.
+- ⚖️ **THIRD-PARTY-NOTICES.&lt;package&gt;.txt** — a published copy of the host also holds the third-party notices of each NuGet package that comes with its own, as the package gives them: `THIRD-PARTY-NOTICES.Microsoft.AspNetCore.Authentication.JwtBearer.txt`, `THIRD-PARTY-NOTICES.Microsoft.Bcl.AsyncInterfaces.txt`, `THIRD-PARTY-NOTICES.Microsoft.Bcl.Cryptography.txt`, `THIRD-PARTY-NOTICES.SkiaSharp.NativeAssets.<system>.txt` and `THIRD-PARTY-NOTICES.HarfBuzzSharp.NativeAssets.<system>.txt`, where the system is `Win32`, `Linux` or `macOS`.
 
 The licence file reproduces the official text of the licence, in English. A French version of this licence is available on request.
 
