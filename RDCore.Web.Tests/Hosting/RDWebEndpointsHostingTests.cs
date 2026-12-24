@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
@@ -366,10 +369,19 @@ public sealed class RDWebEndpointsHostingTests
     }
 
     // a body whose first bytes arrive, and whose next read fails as the test says.
-    private sealed class FailingBody(Exception failure) : MemoryStream("{\"a\":"u8.ToArray())
+    // the start of a body, whose visitor leaves before the rest of it.
+    private sealed class FailingBody(Exception failure, CancellationTokenSource visitor) : MemoryStream("{\"a\":"u8.ToArray())
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => Position < Length ? base.ReadAsync(buffer, cancellationToken) : ValueTask.FromException<int>(failure);
+        {
+            if (Position < Length)
+            {
+                return base.ReadAsync(buffer, cancellationToken);
+            }
+
+            visitor.Cancel();
+            return ValueTask.FromException<int>(failure);
+        }
 
         public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
         {
@@ -394,10 +406,14 @@ public sealed class RDWebEndpointsHostingTests
         var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
         await using var pool = await PoolOfAsync(machine);
         Exception failure = cancelled ? new OperationCanceledException() : new IOException("the connection was reset");
-        var context = new DefaultHttpContext();
+        using var visitor = new CancellationTokenSource();
+        await using var services = new ServiceCollection()
+            .AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Production })
+            .BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services, RequestAborted = visitor.Token };
         context.Features.Set<IHttpRequestBodyDetectionFeature>(new HasBody());
         context.Request.ContentType = "application/json";
-        context.Request.Body = new FailingBody(failure);
+        context.Request.Body = new FailingBody(failure, visitor);
 
         Exception? ended = null;
         try
