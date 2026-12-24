@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace RDCore.Web.Hosting;
 
@@ -251,6 +252,10 @@ internal static class RDWebRequests
 
     private const string JsonContentType = "application/json; charset=utf-8";
 
+    // what a Location holds that is not ASCII, in runs, so that a surrogate pair is encoded together. A control character is not one of them: it reaches the
+    // server as written.
+    private static readonly Regex NotAscii = new(@"[^\x00-\x7F\p{Cc}]+");
+
     // a result's status, with its Location header when it has one, and its body's JSON when it has one.
     private sealed class Answered(int status, string? location, JsonNode? body) : IResult
     {
@@ -259,7 +264,8 @@ internal static class RDWebRequests
             context.Response.StatusCode = status;
             if (location is not null)
             {
-                context.Response.Headers.Location = location;
+                // a Location is ASCII (RFC 9110, 10.2.2): other characters are their UTF-8 bytes, percent-encoded (RFC 3987, 3.1).
+                context.Response.Headers.Location = NotAscii.Replace(location, run => Uri.EscapeDataString(run.Value));
             }
 
             if (body is not null)

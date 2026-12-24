@@ -129,6 +129,9 @@ an action has the program served with the RDWeb library's dispatch ([§7.3](rdwe
 [RDW00007](../diagnostics/rdw00007.md) reports a literal one. The problem details of a result have the `status` and the `detail`, and ASP.NET Core adds
 its own members, such as `title` and `type`.
 
+In the `Location` header, each character that is not ASCII, control characters apart, is written as its UTF-8 bytes, percent-encoded ([RFC 3987 §3.1](https://www.rfc-editor.org/rfc/rfc3987#section-3.1)):
+`/réservations` is sent as `/r%C3%A9servations`. The rest of the address is sent as written. A line break in it is refused with a `500`.
+
 ```vb
 '@HttpGet("{id}/state")
 Public Function State(ByVal id As Long) As RDWeb.Result
@@ -170,6 +173,8 @@ End Function
 |Any other status an action returns is its status, with its message as the body|`RDWebHostedControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
 |A result is answered with its status in a program with nothing else the dispatch needs|`RDWebPlainControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`, `RDWebPlainControllerTests.AnyOtherStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheBody`|
 |Each function of `RDWeb.Results` makes a result of its status, with its location, detail and body|`RDWebCallProviderTests.EachResult_HasItsStatus_AndNoLocationDetailOrBody_WhenGivenNone`, `RDWebCallProviderTests.ACreated_HasItsLocationAndBody_ARedirectItsLocation_AndABadRequestItsDetail`, `RDWebCallProviderTests.AStatus_HasItsCode_ItsMessageTheDetailOfAnErrorAndTheBodyOfAnyOther`|
+|A `Location` is sent in ASCII, its other characters percent-encoded as UTF-8|`RDWebHostDispatchTests.WhatResponseOfReturns_IsTheResponse`|
+|A line break or a C1 control character in a `Location` is refused|`RDWebHostDispatchTests.AControlCharacterInALocation_IsRefused_AndAddsNoHeader`|
 |`Status` raises error 5 for a code outside 100 to 599|`RDWebCallProviderTests.AStatusOutsideTheHttpCodes_IsError5`|
 |`Created` with no location, and `Redirect` with no URL, raise error 5|`RDWebCallProviderTests.ACreatedWithNoLocation_OrARedirectWithNoUrl_IsError5`|
 |A literal code outside 100 to 599 is `RDW00007`|`StatusCodeOutOfRangeTests.ACodeThatIsNotAnHttpStatusCode_IsReportedAsAnError_AtTheCode`|
