@@ -59,13 +59,15 @@ public sealed class RDWebHostConfigurationTests
     private static ProgramInvocation[] RequestsOf(ScriptedProgram program)
         => [.. program.Made.SelectMany(machine => machine.Invocations).Where(invocation => !IsStartup(invocation))];
 
+    private string _environment = "Production";
+
     private async Task<RDWebHostApplication> StartAsync(ScriptedProgram program, Action<ComposedProgramOptions>? loaded = null, RecordedLog? log = null,
         params string[] args)
     {
         var host = await RDWebHostApplication.CreateAsync(
             new WebApplicationOptions
             {
-                Args = ["--RDWeb:Composition", "app.rdcomposition", .. args], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
+                Args = ["--RDWeb:Composition", "app.rdcomposition", .. args], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = _environment,
             },
             (_, options, _) =>
             {
@@ -250,9 +252,13 @@ public sealed class RDWebHostConfigurationTests
     }
 
     // the machine's verbose text of an error quotes the arguments of the call that failed: here, one that has the setting.
+    // in Development, whose 500 has the error's description, and in Production, whose 500 has none.
     [TestMethod]
-    public async Task RDWeb_WritesNoSettingsValue_InAnAnswer_ALogLine_OrTheOpenApiDocument()
+    [DataRow("Development")]
+    [DataRow("Production")]
+    public async Task RDWeb_WritesNoSettingsValue_InAnAnswer_ALogLine_OrTheOpenApiDocument(string environment)
     {
+        _environment = environment;
         ComposedProgramOptions? options = null;
         var log = new RecordedLog();
         var program = Program(_ => { },
@@ -271,7 +277,7 @@ public sealed class RDWebHostConfigurationTests
         var document = await SendAsync(host, HttpMethod.Get, RDWebOpenApi.DocumentPath, HttpStatusCode.OK);
 
         Assert.DoesNotContain(Secret, answer);
-        Assert.Contains("Type mismatch", error);
+        Assert.AreEqual(environment is "Development", error.Contains("Type mismatch", StringComparison.Ordinal), error);
         Assert.DoesNotContain(Secret, error);
         Assert.Contains("OrdersController_GetOrder", document);
         Assert.DoesNotContain(Secret, document);
