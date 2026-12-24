@@ -67,6 +67,24 @@ OrdersController.Ratio answered 500: RuntimeError, error 11.
 The line has no description, path or argument. A run that a visitor interrupted by leaving is not logged, and neither is a `503` or a status the
 program chose ([§5.4](#54-results)).
 
+Outside the Development environment, an exception thrown while a request is run or answered is a plain `500` too, with its own line of level `Error` in
+the same category:
+
+```
+OrdersController.Ratio answered 500: System.InvalidOperationException.
+   at ...
+```
+
+|Value|Content|
+|---|---|
+|`Module`, `Procedure`|The endpoint's module and procedure.|
+|`Exception`|The exception's type.|
+|`Stack`|The exception's stack, then the type and stack of each exception inside it.|
+
+The line has no message of any exception, and the logger is not given the exception. The application's own exception handler does not see it. In the
+Development environment, the exception goes on to ASP.NET Core, which shows and logs it whole: make the request again there to read the message. A
+`BadHttpRequestException`, and what a visitor's leaving causes, stay ASP.NET Core's in every environment.
+
 ---
 ## 5.3 Other Outcomes
 
@@ -143,6 +161,9 @@ End Function
 |In any other environment, a `500` has no detail, number, code or name|`RDWebFailureResponseTests.OutsideDevelopment_ARunTimeError_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_ARunThatDoesNotComplete_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatCannotBeRead_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.ARealProgramsUnhandledError_IsDescribedInDevelopmentOnly_AndByNoLogLine`|
 |A `500` of RDCore.Web's own is logged once, with its number and place only|`RDWebFailureResponseTests.ARunTimeError_IsLoggedOnce_WithItsNumberAndPlace_AndNothingElseOfIt`|
 |A `503`, a status the program chose and a run a visitor interrupted are not logged|`RDWebFailureResponseTests.OutsideDevelopment_ARefusedRequest_SaysWhy_AndIsNotLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AStatusTheProgramChose_AnswersWithItsDetail_AndIsNotLogged`, `RDWebFailureResponseTests.ARunOfAVisitorWhoLeft_IsLogged_UnlessTheirLeavingInterruptedIt`|
+|Outside Development, an exception is a plain `500`|`RDWebFailureResponseTests.OutsideDevelopment_AnException_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatThrowsAsItIsWritten_AnswersAPlainInternalServerError_AndIsLogged`|
+|Its line has the types and stacks, and no line has a message|`RDWebFailureResponseTests.AnException_IsLoggedOnce_WithItsPlaceTypesAndStack_AndNoMessageByAnyLine`, `RDWebFailureResponseTests.AnAggregateException_IsLoggedWithTheTypeOfEachExceptionInIt_AndNoMessage`|
+|An exception that is ASP.NET Core's goes on to it|`RDWebFailureResponseTests.AnExceptionOfAspNetCores_GoesOn_AndIsNotLogged`, `RDWebFailureResponseTests.AnExceptionOfAVisitorWhoLeft_IsRDWebs_UnlessTheirLeavingCausesIt`|
 |A refused request answers `503`, with when to retry|`RDWebEndpointsHostingTests.ARefusedRequest_AnswersServiceUnavailable_WithWhenToRetry`|
 |A procedure not found, halted, or not implemented answers `500` with problem details|`RDWebEndpointsHostingTests.AProcedureThatDoesNotComplete_AnswersInternalServerError`|
 |A `4xx` or `5xx` status an action returns is its status, with its message as the problem details' `detail`|`RDWebHostedControllerTests.AnErrorStatusAnActionReturns_IsItsStatus_WithItsMessageAsTheProblemDetailsDetail`|
