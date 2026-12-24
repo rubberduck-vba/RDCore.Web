@@ -19,6 +19,10 @@ internal sealed record class RDWebProgramModule(string Name, ModuleType Kind, Mo
     // a public Sub of the module, by its name in any case.
     public MemberDeclarationNode? PublicSub(string name) => PublicMember(name, MemberKind.Procedure);
 
+    // whether the module has a procedure of the name, in any case, whatever its kind and its access.
+    public bool HasProcedure(string name)
+        => SyntaxTree!.Children.OfType<MemberDeclarationNode>().Any(member => string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase));
+
     private MemberDeclarationNode? PublicMember(string name, MemberKind kind)
         => SyntaxTree?.Children.OfType<MemberDeclarationNode>().FirstOrDefault(member => member.MemberKind == kind
             && member.AccessModifier is AccessModifier.Implicit or AccessModifier.Public or AccessModifier.Global

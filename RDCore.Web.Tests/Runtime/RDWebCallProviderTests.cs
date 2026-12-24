@@ -48,8 +48,8 @@ public sealed class RDWebCallProviderTests
 
     private static readonly SourceLocation CallSite = new(new Uri("file:///c:/workspace/OrdersController.cls"), new SourceRange(9, 4, 9, 40));
 
-    // the library's runtime, as a session gives it: one object of a class of the library for each handle, by reference, and what each object holds. Its
-    // let-coercion is never needed: the calls here pass each argument as its parameter's type.
+    // the library's runtime, as a session gives it: one object of a class of the library for each handle, by reference, and what each object holds. The
+    // calls here pass each argument as its parameter's type, so it let-coerces nothing, unless a test says what the coercion gives (Coerced).
     private sealed class LibraryRuntime : IExtensionRuntime
     {
         private readonly Dictionary<object, VBRuntimeObjectId> _objects = new(ReferenceEqualityComparer.Instance);
@@ -119,14 +119,19 @@ public sealed class RDWebCallProviderTests
 
         public IExtensionComparison Compare => throw new AssertFailedException("the library compares nothing");
 
+        public RuntimeSemanticsEvaluationResult? Coerced { get; set; }
+
         public RuntimeSemanticsEvaluationResult LetCoerce(VBTypedValue value, VBType type)
-            => throw new AssertFailedException($"the library let-coerced a {value.TypeInfo.Name} to {type.Name}");
+            => Coerced ?? throw new AssertFailedException($"the library let-coerced a {value.TypeInfo.Name} to {type.Name}");
 
         public void Report(string kind, string? message, SourceLocation callSite) => throw new AssertFailedException("the library reports nothing");
     }
 
     private readonly LibraryRuntime _runtime = new();
     private readonly IRuntimeSession _session = Substitute.For<IRuntimeSession>();
+    private readonly Dictionary<VBRuntimeObjectId, IObjectInstance> _instances = [];
+    // the object each class of the program holds in its default instance variable, by the class's name; its address is its place in this list.
+    private readonly List<(string Name, VBRuntimeObjectId Held)> _defaultInstances = [];
     private IExternalCallProvider _provider = null!;
     private RDWebLibraryFactory _factory = null!;
 
@@ -149,6 +154,27 @@ public sealed class RDWebCallProviderTests
             Credentials = new() { ["Stripe"] = new RDWebHttpCredential { Secret = StripeSecret, Hosts = ["api.stripe.com"] } },
         }, _server, TimeProvider.System), new JsonObject { ["Shop:Name"] = "Duck shop" });
         _provider = _factory.Create(_session, _runtime);
+        _session.Symbols.TryGetInstance(default, out _).ReturnsForAnyArgs(call =>
+        {
+            if (!_instances.TryGetValue(call.ArgAt<VBRuntimeObjectId>(0), out var instance))
+            {
+                return false;
+            }
+
+            call[1] = instance;
+            return true;
+        });
+        _session.Symbols.Resolver.TryGetAddress(default!, out _).ReturnsForAnyArgs(call =>
+        {
+            var place = call.ArgAt<Symbol>(0) is VBPredeclaredInstanceSymbol { Name: var name } ? _defaultInstances.FindIndex(each => each.Name == name) : -1;
+            call[1] = new MemoryAddress(place);
+            return place >= 0;
+        });
+        _session.Symbols.Resolver.TryRead(default(MemoryAddress), out _).ReturnsForAnyArgs(call =>
+        {
+            call[1] = new VBObjectValue(_defaultInstances[(int)call.ArgAt<MemoryAddress>(0).Value].Held).Handle;
+            return true;
+        });
     }
 
     [TestCleanup]
@@ -162,6 +188,34 @@ public sealed class RDWebCallProviderTests
 
     // a Variant parameter's argument, as the caller passes it: let-coerced ByVal to a Variant (MS-VBAL §5.3.1.11).
     private static IRuntimeValue V(VBTypedValue value) => new VBVariantValue(value).RuntimeValue;
+
+    // a string literal given to a Variant parameter.
+    private static IRuntimeValue Text(string value) => V(new VBStringValue(value));
+
+    // a class's name given to a Variant parameter, which is its default instance: an object of the session, of a class of the program or of a project it
+    // references. The default instance of a referenced project's class is not where the program's own are.
+    private IRuntimeValue ClassNamed(string name, string? project = null)
+    {
+        var (identity, value) = ObjectOfClass(name, project);
+        if (project is null)
+        {
+            _defaultInstances.Add((name, identity));
+        }
+
+        return value;
+    }
+
+    // an object of a class, given to a Variant parameter.
+    private (VBRuntimeObjectId Identity, IRuntimeValue Value) ObjectOfClass(string name, string? project = null)
+    {
+        var root = new Uri("file:///c:/workspace/");
+        var declared = new VBClassModuleSymbol(root, root, name);
+        var instance = Substitute.For<IObjectInstance>();
+        instance.ClassModule.Returns(project is null ? declared : (VBClassModuleSymbol)declared.With(SymbolProperties.Library, project));
+        var identity = new VBRuntimeObjectId();
+        _instances[identity] = instance;
+        return (identity, V(new VBObjectValue(identity)));
+    }
 
     // RD-VBA's call of the member that key names, with the arguments in the order of its parameters (a class member's receiver first).
     private RuntimeSemanticsEvaluationResult Call(string key, params IRuntimeValue[] arguments)
@@ -411,9 +465,9 @@ public sealed class RDWebCallProviderTests
         var authentication = ObjectOf("RDWeb.WebApplicationBuilder.Authentication/get", O(builder));
         var authorization = ObjectOf("RDWeb.WebApplicationBuilder.Authorization/get", O(builder));
 
-        Value("RDWeb.ServiceCollection.AddSingleton/method", O(services), S("IClock"), S("Services.MakeClock"));
-        Value("RDWeb.ServiceCollection.AddTransient/method", O(services), S("IAudit"), S("Services.MakeAudit"));
-        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), S("IOrders"), S("Services.MakeOrders"));
+        Value("RDWeb.ServiceCollection.AddSingleton/method", O(services), Text("IClock"), Text("Services.MakeClock"));
+        Value("RDWeb.ServiceCollection.AddTransient/method", O(services), Text("IAudit"), Text("Services.MakeAudit"));
+        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), Text("IOrders"), Text("Services.MakeOrders"));
         Value("RDWeb.AuthenticationBuilder.OpenIdConnect/method", O(authentication), S("Default"));
         Value("RDWeb.AuthenticationBuilder.JwtBearer/method", O(authentication), S("Partners"));
         Value("RDWeb.AuthorizationBuilder.AddPolicy/method", O(authorization), S("Admins"), S("Admin"), S(string.Empty), S(string.Empty), S(string.Empty));
@@ -446,7 +500,77 @@ public sealed class RDWebCallProviderTests
     [DataRow("", "Services.MakeClock", DisplayName = "no name")]
     [DataRow("IClock", "", DisplayName = "no factory")]
     public void AServiceWithNoNameOrNoFactory_IsError5(string name, string factory)
-        => IsError5("RDWeb.ServiceCollection.AddScoped/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(Builder()))), S(name), S(factory));
+        => IsError5("RDWeb.ServiceCollection.AddScoped/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(Builder()))), Text(name),
+            Text(factory));
+
+    // AddScoped IClock, SystemClock: each name is a class's default instance, an object, which stands for its class. Nothing is asked of the object: this
+    // runtime fails a test that let-coerces one, which is what reads a default member. Each argument is a class or a text, whatever the other one is.
+    [TestMethod]
+    public void AServiceNamedByItsClasses_IsRecordedByThem_WithNothingAskedOfTheirObjects()
+    {
+        var builder = Builder();
+        var services = ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder));
+
+        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), ClassNamed("IClock"), ClassNamed("SystemClock"));
+        Value("RDWeb.ServiceCollection.AddTransient/method", O(services), Text("IAudit"), ClassNamed("FileAudit"));
+        Value("RDWeb.ServiceCollection.AddSingleton/method", O(services), ClassNamed("IOrders"), Text("Services.MakeOrders"));
+        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), ClassNamed("IPrices", "Shop"), ClassNamed("ListPrices", "Shop"));
+
+        Assert.AreEqual(
+            """[{"name":"IClock","lifetime":"Scoped","class":"SystemClock"},"""
+            + """{"name":"IAudit","lifetime":"Transient","class":"FileAudit"},"""
+            + """{"name":"IOrders","lifetime":"Singleton","factory":"Services.MakeOrders"},"""
+            + """{"name":"IPrices","lifetime":"Scoped","class":"Shop.ListPrices"}]""", RecordedBy(builder)["services"]!.ToJsonString());
+    }
+
+    // Set cache = New Cache: cache.Size = 10: services.AddSingleton ICache, cache. A machine that serves makes the service itself, so the object is refused
+    // rather than its state lost; the class's own default instance is another object, and is accepted.
+    [TestMethod]
+    [DataRow("AddTransient")]
+    [DataRow("AddScoped")]
+    [DataRow("AddSingleton")]
+    public void AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded(string method)
+    {
+        var builder = Builder();
+        var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)));
+        var named = ClassNamed("Cache");
+
+        IsError5($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("ICache"), ObjectOfClass("Cache").Value);
+
+        Assert.IsEmpty(RecordedBy(builder)["services"]!.AsArray());
+        Value($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("ICache"), named);
+        Assert.HasCount(1, RecordedBy(builder)["services"]!.AsArray());
+    }
+
+    // Nothing is an object of no class: it is let-coerced to a String, as an argument of a String parameter is, and the error is the coercion's own.
+    [TestMethod]
+    [DataRow(true, DisplayName = "the name")]
+    [DataRow(false, DisplayName = "the factory")]
+    public void AServiceArgumentThatIsNoClassAndNoText_IsItsCoercionsError(bool isName)
+    {
+        var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(Builder())));
+        _runtime.Coerced = RuntimeSemanticsEvaluationResult.Error(new VBRuntimeErrorInfo(91, CallSite, "Object variable not set", string.Empty));
+        var nothing = V(VBObjectValue.Nothing);
+
+        var error = ErrorOf("RDWeb.ServiceCollection.AddScoped/method", services, isName ? nothing : Text("IClock"),
+            isName ? Text("Services.MakeClock") : nothing);
+
+        Assert.AreEqual(91, error.ErrorId);
+    }
+
+    // a name and a factory are both required, so a class alone does not compile, as a string alone does not; and a Variant takes the one and the other.
+    [TestMethod]
+    public void ARegistration_RequiresItsTwoArguments_EachAVariantByValue()
+    {
+        var members = Description.Classes.Single(declared => declared.Name == "ServiceCollection").Members;
+
+        CollectionAssert.AreEquivalent(new[] { "AddScoped", "AddSingleton", "AddTransient" }, members.Select(member => member.Name).ToArray());
+        foreach (var member in members)
+        {
+            Assert.AreEqual("Name Variant, Factory Variant", string.Join(", ", member.Parameters
+                .Where(parameter => parameter is { IsByVal: true, IsOptional: false }).Select(parameter => $"{parameter.Name} {parameter.Type}")), member.Name);
+        }
+    }
 
     [TestMethod]
     [DataRow("", "Admin", "", "", "", DisplayName = "no name")]

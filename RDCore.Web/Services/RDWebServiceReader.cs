@@ -67,7 +67,7 @@ public static class RDWebServiceReader
                 .FirstOrDefault() ?? throw Refused(RDWebResources.Service_UnknownLifetime, moduleName, writtenLifetime);
         }
 
-        if (!IsNamed(moduleName, name) && !module.GetImplementedInterfaceNames().Any(implemented => IsNamed(implemented, name)))
+        if (!IsOfType(module, moduleName, name))
         {
             throw Refused(RDWebResources.Service_NotItsType, moduleName, name);
         }
@@ -98,6 +98,10 @@ public static class RDWebServiceReader
 
         return read.ToImmutable();
     }
+
+    // whether a class is the type a service is named after: the class of that name, or one that names it in an Implements statement.
+    internal static bool IsOfType(ModuleNode module, string moduleName, string name)
+        => IsNamed(moduleName, name) || module.GetImplementedInterfaceNames().Any(implemented => IsNamed(implemented, name));
 
     // a name as an Implements statement writes it may be qualified with its project's name (RDWeb.IController): its last part is the type's own name.
     private static bool IsNamed(string written, string name)

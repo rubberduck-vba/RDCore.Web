@@ -91,7 +91,7 @@
     <value>Ce que Program.Run a enregistré ne peut être lu : RDWeb.Startup.Recorded n&apos;a pas retourné la configuration d&apos;un WebApplicationBuilder.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
-    <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement ou un filtre nomme une Function publique d&apos;un module standard.</value>
+    <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement nomme une classe du programme ou une Function publique d&apos;un module standard, et un filtre nomme une Function publique d&apos;un module standard.</value>
   </data>
   <data name="Startup_NonObjectParameter" xml:space="preserve">
     <value>Le paramètre « {0} » de {1} n&apos;est pas d&apos;un type objet : il reçoit un service, et un service est un objet. Déclarez-le comme la classe ou l&apos;interface du service.</value>

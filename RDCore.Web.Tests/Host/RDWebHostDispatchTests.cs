@@ -26,13 +26,16 @@ public sealed class RDWebHostDispatchTests
     // a parameter declared As type.
     private static ModuleDocument.Parameter P(string name, string type) => new(name, type);
 
-    // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, and the filters.
+    // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, those of a function
+    // first and then those of a class, and the filters.
     private static JsonNode Recorded(IEnumerable<(string Name, string Lifetime, string Factory)>? services = null, string[]? filters = null,
-        string[]? authentication = null)
+        string[]? authentication = null, IEnumerable<(string Name, string Lifetime, string Class)>? classes = null)
         => JsonValue.Create(new JsonObject
         {
             ["services"] = new JsonArray([.. (services ?? []).Select(service
-                => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["factory"] = service.Factory })]),
+                => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["factory"] = service.Factory }),
+                .. (classes ?? []).Select(service
+                => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["class"] = service.Class })]),
             ["filters"] = new JsonArray([.. (filters ?? []).Select(filter => (JsonNode)JsonValue.Create(filter))]),
             ["authentication"] = new JsonArray([.. (authentication ?? []).Select(name
                 => (JsonNode)new JsonObject { ["scheme"] = "OpenIdConnect", ["name"] = name })]),
@@ -211,6 +214,33 @@ public sealed class RDWebHostDispatchTests
                 .ToArray());
     }
 
+    // AddScoped IClock, SystemClock. A class with a Create is made by it, given the services its parameters name; one with none, by New. Two
+    // registrations of one name: the last one wins, whichever way each is written.
+    [TestMethod]
+    public async Task AClassProgramRunRegisters_IsMadeByItsCreate_GivenItsServices_OrByNew_AndTheLastRegistrationOfANameWins()
+    {
+        var program = Program(_ => Body(null),
+            Recorded([("IClock", "Scoped", "Services.MakeClock")], classes:
+            [
+                ("IClock", "Scoped", "FrozenClock"), ("IClock", "Singleton", "SystemClock"), ("IOrders", "Scoped", "SqlOrders"),
+            ]), EntryPoint(),
+            ModuleDocument.Standard("Services").Function("MakeClock"),
+            ModuleDocument.Class("FrozenClock").Predeclared().Implements("IClock"),
+            ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock"),
+            ModuleDocument.Class("SqlOrders").Predeclared().Implements("IOrders").Function("Create", P("clock", "IClock")),
+            OrdersController(P("orders", "IOrders")));
+        await using var host = await CreateAsync(program);
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync("api/orders/1", TestContext.CancellationToken);
+
+        var calls = RequestRun(program).Calls;
+        CollectionAssert.AreEqual(
+            new[] { "singleton:IClock SystemClock.(New) held", "scoped:IOrders SqlOrders.Create" },
+            calls.Skip(1).Select(call => $"{call.Name} {call.Module}.{call.Procedure ?? "(New)"}{(call.MachineHeld ? " held" : "")}").ToArray());
+        Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
+    }
+
     [TestMethod]
     [DataRow("""{ "IsResult": true, "StatusCode": 404, "Location": "", "Detail": "", "Body": null }""", 404, null, null, DisplayName = "NotFound")]
     [DataRow("""{ "IsResult": true, "StatusCode": 201, "Location": "/api/orders/8", "Detail": "", "Body": { "id": 8 } }""", 201, "/api/orders/8",
@@ -337,6 +367,10 @@ public sealed class RDWebHostDispatchTests
     [DataRow("not an object", "count")]
     [DataRow("no factory", "OrdersController.Create")]
     [DataRow("no filter", "Filters.Nope")]
+    [DataRow("class of another type", "Implements IClock")]
+    [DataRow("class whose Create is a Sub", "SystemClock.Create")]
+    [DataRow("class of a referenced project", "Shop.SystemClock.Create")]
+    [DataRow("module that is no class", "Clocks.Create")]
     [DataRow("authentication", "Default")]
     [DataRow("authorize", "OrdersController")]
     public async Task AProgramTheDispatchCannotServe_IsAStartupError_NamingWhy(string why, string named)
@@ -357,6 +391,14 @@ public sealed class RDWebHostDispatchTests
                 ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")
                     .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"))),
             "no filter" => Program(_ => Body(null), Recorded(filters: ["Filters.Nope"]), EntryPoint(), OrdersController()),
+            "class of another type" => Program(_ => Body(null), Recorded(classes: [("IClock", "Scoped", "SystemClock")]), EntryPoint(),
+                ModuleDocument.Class("SystemClock").Predeclared().Implements("IWatch").Function("Create"), OrdersController()),
+            "class whose Create is a Sub" => Program(_ => Body(null), Recorded(classes: [("IClock", "Scoped", "SystemClock")]), EntryPoint(),
+                ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Sub("Create"), OrdersController()),
+            "class of a referenced project" => Program(_ => Body(null), Recorded(classes: [("IClock", "Scoped", "Shop.SystemClock")]), EntryPoint(),
+                ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create"), OrdersController()),
+            "module that is no class" => Program(_ => Body(null), Recorded(classes: [("Clocks", "Scoped", "Clocks")]), EntryPoint(),
+                ModuleDocument.Standard("Clocks").Function("Create"), OrdersController()),
             "authentication" => Program(_ => Body(null), Recorded(authentication: ["Default"]), EntryPoint(), OrdersController()),
             _ => Program(_ => Body(null), Recorded(), EntryPoint(),
                 ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")
