@@ -132,6 +132,8 @@ A service's lifetime says when another object of it is made:
 |`Transient`|One for each parameter that needs it.|
 |`Singleton`|One per machine, kept between requests. A pool machine's reset after each request lets go of it ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), so a singleton outlives a request only on a kept machine ([§6.2](rdweb.6.0.machines.md#62-kept-machines)). A singleton is given only singletons.|
 
+An ASP.NET Core singleton is one object for the whole application. A counter or a cache in an RDWeb singleton is empty again at the pool's next request.
+
 Each parameter of a factory, a filter or a service's function is given the service its declared type names, made first. A parameter declared as
 `RequestContext` is given the request's context.
 
@@ -253,6 +255,8 @@ The host runs the request through these steps, in this order:
 |`ClaimsUser.IsInRole` answers what the request's user's `IsInRole` answers|`RDWebCallProviderTests.IsInRole_ReadsTheUsersRoles_AsTheHostsUserIsInRoleReadsThem`|
 |Each filter is a guard, in the order `Program.Run` added it|`RDWebHostDispatchTests.EachFilter_IsAGuard_InTheOrderProgramRunAddedIt_GivenTheServicesItTakes`|
 |A scoped service is made once per request, a transient one once for each parameter|`RDWebHostDispatchTests.AServiceTwoParametersTake_IsMadeOnce_WhenScoped_AndOnceForEach_WhenTransient`|
+|A program's `Program.Run` registers its services, which its controller's factory and its other services are given|`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds`|
+|The next request of a machine is given a new object of a scoped service; a singleton's object is the same only on a kept machine|`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine`|
 |A service class is made by its `Create` on its default instance, or by `New`; a registration of its name wins|`RDWebHostDispatchTests.AServiceClass_IsMadeByItsCreate_OnItsDefaultInstance_OrByNew_AndARegistrationOfItsNameWins`|
 |What `ResponseOf` returns is the response|`RDWebHostDispatchTests.WhatResponseOfReturns_IsTheResponse`|
 |A `Sub` that returns no result answers `204`|`RDWebHostDispatchTests.ASubsValueThatIsNoResult_IsAnswered204`|

@@ -1,9 +1,10 @@
 # Pour démarrer
 <sup>_This document is available in [English](getting-started.md)_</sup>
 
-Cette page construit et lance l'hôte de RDCore.Web, écrit un module contrôleur, le compose en un programme et l'appelle. Elle suppose une ligne de
-commande, [Git](https://git-scm.com/), le [SDK .NET 11](https://dotnet.microsoft.com/download/dotnet/11.0) et `rdc`, la ligne de commande de RDCore,
-compilée à partir du référentiel [RDCore](https://github.com/rubberduck-vba/RDCore). Elle ne suppose aucune connaissance d'ASP.NET Core :
+Cette page construit et lance l'hôte de RDCore.Web, écrit un module contrôleur, le compose en un programme, l'appelle et donne ses
+services à un contrôleur. Elle suppose une ligne de commande, [Git](https://git-scm.com/), le
+[SDK .NET 11](https://dotnet.microsoft.com/download/dotnet/11.0) et `rdc`, la ligne de commande de RDCore, compilée à partir du référentiel
+[RDCore](https://github.com/rubberduck-vba/RDCore). Elle ne suppose aucune connaissance d'ASP.NET Core :
 l'[aperçu](overview.fr.md) explique comment RDCore.Web s'en sert.
 
 ---
@@ -143,6 +144,90 @@ lit : [§9.3 A TypeScript Client](specs/rdweb.9.0.openapi.md#93-a-typescript-cli
 Ouvrez <http://localhost:5000/swagger> dans un navigateur : la page liste l'opération, et **Try it out** l'appelle avec le `name` qui y est tapé.
 L'hôte sert le document et la page dans l'environnement Development, que ses paramètres de lancement donnent à `dotnet run`; un hôte démarré autrement
 les sert avec `--RDWeb:OpenApi true`.
+
+---
+## 8. Donner ses services à un contrôleur
+
+`Greetings` n'a besoin que de son argument. Un contrôleur qui a besoin d'une liste de prix ou d'une horloge les reçoit comme services, comme le fait
+ASP.NET Core avec l'[injection de dépendances](https://learn.microsoft.com/fr-fr/aspnet/core/fundamentals/dependency-injection). L'exemple
+[`RDWebServices`](https://github.com/rubberduck-vba/RDCore.Web/tree/main/RDCore.Web.Tests/Samples/RDWebServices) répond ce que coûterait une
+commande. Son module standard `Program` inscrit ses services :
+
+```vb
+Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
+    ' the type a parameter asks for, then the function that makes one.
+    builder.Services.AddScoped "IPriceList", "Factories.PriceList"
+    builder.Services.AddScoped "IQuoteNotes", "Factories.RequestNotes"
+    builder.Services.AddScoped "IQuoteCalculator", "Factories.Calculator"
+End Sub
+```
+
+La première chaîne est un type, une interface ou une classe du projet. La seconde est une fonction publique d'un module standard qui en retourne un. Un
+service qui a besoin d'autres services les déclare comme paramètres de sa fonction :
+
+```vb
+Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
+    Set Calculator = QuoteCalculator.Create(prices, notes)
+End Function
+```
+
+Un contrôleur les déclare comme paramètres de son `Create`, qui fait le contrôleur de chaque requête :
+
+```vb
+Public Function Create(ByVal calculator As IQuoteCalculator, ByVal notes As IQuoteNotes) As QuotesController
+    Dim made As QuotesController
+    Set made = New QuotesController
+    made.Inject calculator, notes
+    Set Create = made
+End Function
+```
+
+Pour une requête, RDWeb fait la liste de prix et les notes, puis le calculateur, puis le contrôleur. `Create` s'exécute sur l'instance par défaut de la
+classe : la classe a donc `VB_PredeclaredId = True`.
+
+|RDCore.Web|ASP.NET Core|
+|---|---|
+|`Program.Run`, qui reçoit le `builder`|`Program.cs`, après `WebApplication.CreateBuilder(args)`|
+|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
+|Le `Create` d'un contrôleur|Le constructeur d'un contrôleur|
+|`Run` se termine|`app.Run()`|
+
+Il n'y a pas de `app.Run()` à appeler. L'hôte exécute `Program.Run` une fois, à son démarrage, et sert les requêtes une fois que `Run` se termine. Si
+`Run` finit par une erreur, ou si un type que déclare un paramètre n'est pas inscrit, l'hôte s'arrête et dit pourquoi.
+
+### Le démarrer
+
+Le projet référence la bibliothèque `RDWeb` par son nom, dans les `References` de son `.rdproj`. Le `rdc` qui le compose est celui d'une plateforme qui a
+l'extension RDWeb, que publie `PublishExtension.ps1`. À partir du dossier `RDCore.Web` :
+
+```powershell
+rdc compose RDCore.Web.Tests/Samples/RDWebServices
+dotnet run --project RDCore.Web.Host -- --RDWeb:Composition C:\chemin\vers\RDCore.Web\RDCore.Web.Tests\Samples\RDWebServices\bin\Debug\RDWebServices.rdcomposition
+curl.exe http://localhost:5000/api/quotes/duck/12
+```
+
+```
+{"Item":"duck","Quantity":12,"Total":27,"Notes":["10% off for a dozen or more."]}
+```
+
+F5 et `rdc run` ne démarrent pas un projet web. Ils démarrent un programme à une procédure qui ne prend aucun argument, et `Program.Run` prend le
+`builder` de l'hôte : `rdc run` répond [RDC30001](https://rubberduck-vba.github.io/RDCore/diagnostics/rdc30001.html), aucun point d'entrée. C'est l'hôte
+qui le démarre, comme ci-dessus.
+
+### Combien de temps dure un service
+
+|Inscrit avec|Un nouvel objet est fait|
+|---|---|
+|`AddScoped`|Pour chaque requête. Tout ce que fait la requête reçoit le même : le calculateur ajoute une note, et le contrôleur la lit.|
+|`AddTransient`|Pour chaque paramètre qui en a besoin.|
+|`AddSingleton`|Pour chaque machine. Une machine du bassin s'en défait après chaque requête : il y dure donc une requête, comme un service `Scoped`. Il ne survit à la requête que sur une [machine gardée](specs/rdweb.6.0.machines.md#62-kept-machines).|
+
+Un singleton d'ASP.NET Core est un seul objet pour toute l'application. Dans RDCore.Web, un compteur ou une cache dans un singleton est vide de nouveau à
+la requête suivante du bassin. Gardez ce qui doit durer hors du programme, ou sur une machine gardée.
+[§7.3 The Request Dispatch](specs/rdweb.7.0.hosting.md#73-the-request-dispatch), en anglais, en donne les règles.
+
+`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds` et
+`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine` fixent les services et leur durée.
 
 ---
 ## Pour la suite

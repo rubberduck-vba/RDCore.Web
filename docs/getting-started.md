@@ -1,9 +1,9 @@
 # Getting Started
 <sup>_Ce document est disponible en [français](getting-started.fr.md)_</sup>
 
-This page builds and runs the RDCore.Web host, writes a controller module, composes it into a program, and calls it. It assumes a command line,
-[Git](https://git-scm.com/), the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and `rdc`, the RDCore command line, built from the
-[RDCore](https://github.com/rubberduck-vba/RDCore) repository. It assumes no ASP.NET Core: the [Overview](overview.md) says how RDCore.Web uses it.
+This page builds and runs the RDCore.Web host, writes a controller module, composes it into a program, calls it, and gives a controller its services. It
+assumes a command line, [Git](https://git-scm.com/), the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and `rdc`, the RDCore command
+line, built from the [RDCore](https://github.com/rubberduck-vba/RDCore) repository. It assumes no ASP.NET Core: the [Overview](overview.md) says how RDCore.Web uses it.
 
 ---
 ## 1. Build and test
@@ -139,6 +139,89 @@ Its operation `Greetings_Hello` is `GET /api/hello/{name}`, with the JSON Schema
 Open <http://localhost:5000/swagger> in a browser: the page lists the operation, and **Try it out** calls it with the `name` typed there. The host
 serves the document and the page in the Development environment, which its launch settings give `dotnet run`; a host started otherwise serves them with
 `--RDWeb:OpenApi true`.
+
+---
+## 8. Give a controller its services
+
+`Greetings` needs only its argument. A controller that needs a price list or a clock is given it as a service, as ASP.NET Core does with
+[dependency injection](https://learn.microsoft.com/aspnet/core/fundamentals/dependency-injection). The sample
+[`RDWebServices`](https://github.com/rubberduck-vba/RDCore.Web/tree/main/RDCore.Web.Tests/Samples/RDWebServices) answers what an order would cost. Its
+standard module `Program` registers its services:
+
+```vb
+Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
+    ' the type a parameter asks for, then the function that makes one.
+    builder.Services.AddScoped "IPriceList", "Factories.PriceList"
+    builder.Services.AddScoped "IQuoteNotes", "Factories.RequestNotes"
+    builder.Services.AddScoped "IQuoteCalculator", "Factories.Calculator"
+End Sub
+```
+
+The first string is a type, an interface or a class of the project. The second is a public function of a standard module that returns one. A service that
+needs others declares them as the parameters of its function:
+
+```vb
+Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
+    Set Calculator = QuoteCalculator.Create(prices, notes)
+End Function
+```
+
+A controller declares them as the parameters of its `Create`, which makes the controller of each request:
+
+```vb
+Public Function Create(ByVal calculator As IQuoteCalculator, ByVal notes As IQuoteNotes) As QuotesController
+    Dim made As QuotesController
+    Set made = New QuotesController
+    made.Inject calculator, notes
+    Set Create = made
+End Function
+```
+
+For a request, RDWeb makes the price list and the notes, then the calculator, then the controller. `Create` runs on the class's default instance, so
+the class has `VB_PredeclaredId = True`.
+
+|RDCore.Web|ASP.NET Core|
+|---|---|
+|`Program.Run`, given the `builder`|`Program.cs`, after `WebApplication.CreateBuilder(args)`|
+|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
+|A controller's `Create`|A controller's constructor|
+|`Run` returns|`app.Run()`|
+
+There is no `app.Run()` to call. The host runs `Program.Run` once, when it starts, and serves requests once `Run` returns. If `Run` ends in an error, or
+a type that a parameter declares is not registered, the host stops and says why.
+
+### Start it
+
+The project references the `RDWeb` library by name, in the `References` of its `.rdproj`. The `rdc` that composes it is that of a platform that has the
+RDWeb extension, which `PublishExtension.ps1` publishes. From the `RDCore.Web` folder:
+
+```powershell
+rdc compose RDCore.Web.Tests/Samples/RDWebServices
+dotnet run --project RDCore.Web.Host -- --RDWeb:Composition C:\path\to\RDCore.Web\RDCore.Web.Tests\Samples\RDWebServices\bin\Debug\RDWebServices.rdcomposition
+curl.exe http://localhost:5000/api/quotes/duck/12
+```
+
+```
+{"Item":"duck","Quantity":12,"Total":27,"Notes":["10% off for a dozen or more."]}
+```
+
+F5 and `rdc run` do not start a web project. They start a program at a procedure that takes no argument, and `Program.Run` takes the host's builder:
+`rdc run` answers [RDC30001](https://rubberduck-vba.github.io/RDCore/diagnostics/rdc30001.html), no entry point. The host starts it, as above.
+
+### How long a service lasts
+
+|Registered with|A new object is made|
+|---|---|
+|`AddScoped`|For each request. Everything the request makes is given the same one: the calculator adds a note, and the controller reads it.|
+|`AddTransient`|For each parameter that needs it.|
+|`AddSingleton`|For each machine. A machine of the pool lets go of it after each request, so there it lasts one request, as a scoped service does. It outlives the request only on a [kept machine](specs/rdweb.6.0.machines.md#62-kept-machines).|
+
+An ASP.NET Core singleton is one object for the whole application. In RDCore.Web, a counter or a cache in a singleton is empty again at the pool's next
+request. Keep what must last outside the program, or on a kept machine.
+[§7.3 The Request Dispatch](specs/rdweb.7.0.hosting.md#73-the-request-dispatch) has the rules.
+
+`RDWebServicesIntegrationTests.AControllersCreate_IsGivenTheServicesProgramRunRegisters_EachMadeWithTheServicesItNeeds` and
+`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine` pin the services and how long they last.
 
 ---
 ## Next
