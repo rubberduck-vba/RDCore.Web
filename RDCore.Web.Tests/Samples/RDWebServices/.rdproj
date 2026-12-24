@@ -1,0 +1,51 @@
+{
+  "Version": "1.4",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebServices",
+    "Modules": [
+      {
+        "RelativeUri": "Factories.bas"
+      },
+      {
+        "RelativeUri": "IPriceList.cls"
+      },
+      {
+        "RelativeUri": "IQuoteCalculator.cls"
+      },
+      {
+        "RelativeUri": "IQuoteNotes.cls"
+      },
+      {
+        "RelativeUri": "Program.bas"
+      },
+      {
+        "RelativeUri": "Quote.cls"
+      },
+      {
+        "RelativeUri": "QuoteCalculator.cls"
+      },
+      {
+        "RelativeUri": "QuoteNotes.cls"
+      },
+      {
+        "RelativeUri": "QuotesController.cls"
+      },
+      {
+        "RelativeUri": "ShopPrices.cls"
+      }
+    ],
+    "References": [
+      {
+        "Name": "RDWeb"
+      }
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {},
+    "build": {
+      "outputType": "Application",
+      "entryPoint": "Program.Run"
+    }
+  }
+}
