@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using RDCore.Runtime.Hosting;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST.Declarations;
@@ -19,6 +21,7 @@ using RDCore.Web.Host;
 using RDCore.Web.Hosting;
 using RDCore.Web.Runtime;
 using RDCore.Web.Tests.Hosting;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json.Nodes;
 
@@ -338,6 +341,91 @@ public sealed class RDWebHostApplicationTests
 
         StringAssert.Contains(exception.Message, "Stripe");
         Assert.DoesNotContain("sk_test_hostsecret", exception.Message);
+    }
+
+    private const string DatabasePassword = "pw_Secret7RecognisableZ";
+
+    [TestMethod]
+    public async Task TheDatabases_AreReadFromTheirSection_AndEachApplicationHasItsOwn()
+    {
+        ComposedProgramOptions? configured = null;
+        ComposedProgramOptions? unconfigured = null;
+
+        await using var withDatabase = await CreateAsync((_, options, _) =>
+            {
+                configured = options;
+                return Task.FromResult<IComposedProgram>(Program(_ => ProgramInvocationResult.Completed()));
+            },
+            "--RDWeb:Composition", "app.rdcomposition", "--RDWeb:Data:site:Provider", "PostgreSQL",
+            "--RDWeb:Data:site:ConnectionString", "Host=db.invalid");
+        await using var withNone = await CreateAsync((_, options, _) =>
+            {
+                unconfigured = options;
+                return Task.FromResult<IComposedProgram>(Program(_ => ProgramInvocationResult.Completed()));
+            },
+            "--RDWeb:Composition", "app.rdcomposition");
+
+        Assert.IsNotNull(LibrariesOf(configured).Databases.Find("site", out var wrong), wrong);
+        Assert.IsNull(LibrariesOf(unconfigured).Databases.Find("site", out _), "another application's database is not this one's");
+    }
+
+    [TestMethod]
+    [DataRow("ConnectionString", "Host=db.invalid;Nonsense=pw_Secret7RecognisableZ", DisplayName = "a connection string that is not one")]
+    [DataRow("MaxRows", "0", DisplayName = "no rows")]
+    public async Task ADatabaseWithAWrongKey_FailsTheHostsStart_NamingIt_WithoutTheConnectionString(string key, string value)
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["Provider"] = "PostgreSQL",
+            ["ConnectionString"] = $"Host=db.invalid;Password={DatabasePassword}",
+            [key] = value,
+        };
+
+        var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(() => CreateAsync(Returns(Program(_ => ProgramInvocationResult.Completed())),
+            ["--RDWeb:Composition", "app.rdcomposition", .. settings.SelectMany(setting => new[] { $"--RDWeb:Data:site:{setting.Key}", setting.Value })]));
+
+        Assert.Contains($"RDWeb:Data:site:{key}", exception.Message);
+        Assert.DoesNotContain(DatabasePassword, exception.ToString());
+    }
+
+    // nothing connects to a database until a command runs: no server answers this one, and the host starts.
+    [TestMethod]
+    public async Task ADatabaseWhoseServerIsNotThere_DoesNotKeepTheHostFromStarting()
+    {
+        await using var host = await CreateAsync(Returns(Program(_ => ProgramInvocationResult.Completed())), "--RDWeb:Composition", "app.rdcomposition",
+            "--RDWeb:Data:site:Provider", "PostgreSQL", "--RDWeb:Data:site:ConnectionString", "Host=db.invalid;Timeout=1");
+        await using var app = await StartAsync(host);
+    }
+
+    // the database's warnings go to the application's log: its logger is made by the application's factory.
+    [TestMethod]
+    public async Task TheDatabases_LogToTheApplicationsLoggers()
+    {
+        var categories = new CategoryProvider();
+        await using var host = await RDWebHostApplication.CreateAsync(
+            new WebApplicationOptions
+            {
+                Args = ["--RDWeb:Composition", "app.rdcomposition"], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
+            },
+            Returns(Program(_ => ProgramInvocationResult.Completed())), TestContext.CancellationToken, new InMemoryFileProvider(),
+            builder => builder.Logging.AddProvider(categories));
+
+        Assert.Contains("RDCore.Web.Runtime.Data.RDWebDatabases", categories.Made);
+    }
+
+    private sealed class CategoryProvider : ILoggerProvider
+    {
+        public ConcurrentQueue<string> Made { get; } = new();
+
+        public ILogger CreateLogger(string categoryName)
+        {
+            Made.Enqueue(categoryName);
+            return NullLogger.Instance;
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     // a program with no Program.Run and no service, one standard-module controller whose action takes no context: the host does not dispatch it.

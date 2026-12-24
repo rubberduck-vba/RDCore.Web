@@ -3,6 +3,7 @@ using Npgsql;
 using RDCore.Web.Runtime.Data;
 using System.Data.Common;
 using System.Net.Sockets;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Tests.Runtime.Data;
 
@@ -16,7 +17,7 @@ public sealed class RDWebDatabaseTests
     private const string Password = "pw_Secret7RecognisableZ";
     private const string ConnectionString = $"Host=host_Secret;Username=user_Secret;Password={Password}";
 
-    private sealed class CapturedLog : ILogger
+    internal sealed class CapturedLog : ILogger
     {
         public List<(LogLevel Level, string Text)> Lines { get; } = [];
 
@@ -35,12 +36,13 @@ public sealed class RDWebDatabaseTests
         => new(RDWebDataOptionsTests.Options(("site:Provider", "PostgreSQL"), ("site:ConnectionString", ConnectionString), ("site:MaxRows", $"{maxRows}"),
             ("broken:Provider", "PostgreSQL"), ("broken:ConnectionString", $"Nonsense={Password}")), log, open);
 
-    private RDWebDataOutcome Execute(FakeDataSource source, int maxRows = 100, CancellationToken run = default, string sql = "SELECT 1")
+    private RDWebDataOutcome Execute(FakeDataSource source, int maxRows = 100, CancellationToken run = default, string sql = "SELECT 1",
+        JsonNode? parameters = null)
     {
         using var databases = Databases((_, _) => source, _log, maxRows);
         var database = databases.Find("site", out var wrong);
         Assert.IsNotNull(database, wrong);
-        return database.Execute(sql, run);
+        return database.Execute(sql, parameters, run);
     }
 
     private static RDWebRows Rows(RDWebDataOutcome outcome)
@@ -103,7 +105,7 @@ public sealed class RDWebDatabaseTests
 
         var outcome = Execute(source);
 
-        Assert.AreEqual((DataError.dataUniqueViolation, "site: 23505 release_version_key: duplicate key"), (outcome.Error, outcome.Verbose));
+        Assert.AreEqual((DataError.dataUniqueViolation, "site: 23505 release_version_key"), (outcome.Error, outcome.Verbose));
         Assert.AreEqual(1, source.Closed);
     }
 
@@ -258,6 +260,80 @@ public sealed class RDWebDatabaseTests
     }
 
     [TestMethod]
+    public void TheValues_AreSentByPosition_InTheOrderTheTextFirstUsesTheirNames()
+    {
+        var source = new FakeDataSource { RecordsAffected = 1 };
+
+        var rows = Rows(Execute(source, sql: "UPDATE release SET notes = @Notes, version = @VERSION WHERE id = @id AND version <> @version",
+            parameters: new JsonObject { ["Id"] = 7, ["version"] = "1.0", ["Notes"] = null, ["Unused"] = new JsonObject(), ["OwnerId"] = 9 }));
+
+        Assert.AreEqual(1, rows.Affected);
+        Assert.AreEqual("UPDATE release SET notes =  $1, version =  $2 WHERE id =  $3 AND version <>  $2", source.CommandText);
+        CollectionAssert.AreEqual(new object[] { DBNull.Value, "1.0", 7 }, source.Parameters.Select(parameter => parameter.Value).ToArray());
+        Assert.AreEqual((1, 1), (source.Opened, source.Closed));
+    }
+
+    // left in the text, @id is the absolute value of the column: every row with an id of 0 or more would be deleted.
+    private const string Delete = "DELETE FROM release WHERE id = @id";
+
+    private void AssertRefused(int number, string sql, JsonNode? parameters)
+    {
+        var source = new FakeDataSource();
+
+        var outcome = Execute(source, sql: sql, parameters: parameters);
+
+        Assert.AreEqual((number, 0, (string?)null), (outcome.Number, source.Opened, source.CommandText), $"{outcome.Error} {outcome.Detail}");
+        Assert.IsNull(outcome.Rows);
+        Assert.DoesNotContain("_Secret", outcome.ToString());
+        Assert.IsEmpty(_log.Lines);
+        if (number != 13 || parameters is JsonObject)
+        {
+            Assert.Contains("'@id'", outcome.Detail);
+        }
+    }
+
+    [TestMethod]
+    public void ANameWithNoValue_IsError449_AndNothingConnects()
+    {
+        AssertRefused(449, Delete, null);
+        AssertRefused(449, Delete, new JsonObject());
+        AssertRefused(449, Delete, new JsonObject { ["ids"] = "value_Secret" });
+    }
+
+    [TestMethod]
+    public void TwoValuesOfAName_AreError457_AndNothingConnects()
+        => AssertRefused(457, Delete, new JsonObject { ["Id"] = "value_Secret", ["ID"] = 2 });
+
+    [TestMethod]
+    public void AValueThatIsAnObjectOrAnArray_IsError13_AndNothingConnects()
+    {
+        AssertRefused(13, Delete, new JsonObject { ["id"] = new JsonObject { ["key_Secret"] = 1 } });
+        AssertRefused(13, Delete, new JsonObject { ["id"] = new JsonArray("value_Secret") });
+    }
+
+    [TestMethod]
+    public void ATextValueThatCannotBeSent_IsAnInvalidValue_AndNothingConnects()
+    {
+        foreach (var character in new[] { '\0', '\ud800', '\udc00' })
+        {
+            var source = new FakeDataSource();
+
+            var outcome = Execute(source, sql: Delete, parameters: new JsonObject { ["id"] = $"value_Secret{character}" });
+
+            Assert.AreEqual((DataError.dataInvalidValue, 0), (outcome.Error, source.Opened), $"U+{(int)character:X4}");
+            Assert.Contains("'@id'", outcome.Verbose);
+            Assert.DoesNotContain("_Secret", outcome.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void ParametersThatAreNotAnObject_AreError13_AndNothingConnects()
+    {
+        AssertRefused(13, Delete, new JsonArray("value_Secret"));
+        AssertRefused(13, "SELECT 1", JsonValue.Create("value_Secret"));
+    }
+
+    [TestMethod]
     public void NothingConnects_NorIsADataSourceMade_BeforeExecute()
     {
         var made = 0;
@@ -272,8 +348,8 @@ public sealed class RDWebDatabaseTests
 
         Assert.AreEqual((0, 0), (made, source.Opened));
         Assert.IsNotNull(database);
-        Rows(database.Execute("SELECT 1", default));
-        Rows(database.Execute("SELECT 1", default));
+        Rows(database.Execute("SELECT 1", null, default));
+        Rows(database.Execute("SELECT 1", null, default));
         Assert.AreEqual((1, 2, 2), (made, source.Opened, source.Closed));
     }
 
@@ -298,6 +374,7 @@ public sealed class RDWebDatabaseTests
             new ArgumentException(ConnectionString),
             Server("28P01", $"password authentication failed for user \"user_Secret\" {Password}"),
         };
+        var value = new JsonObject { ["Id"] = "value_Secret" };
         var outcomes = new List<(RDWebDataOutcome Outcome, DataError Error)>();
         foreach (var secret in secrets)
         {
@@ -308,7 +385,7 @@ public sealed class RDWebDatabaseTests
         {
             var database = unopened.Find("site", out _);
             Assert.IsNotNull(database);
-            outcomes.Add((database.Execute("SELECT 1", default), DataError.dataUnavailable));
+            outcomes.Add((database.Execute("SELECT 1", null, default), DataError.dataUnavailable));
         }
 
         outcomes.Add((Execute(new FakeDataSource { Running = _ => throw new NpgsqlException(ConnectionString, new IOException(ConnectionString)) }),
@@ -316,6 +393,10 @@ public sealed class RDWebDatabaseTests
         outcomes.Add((Execute(new FakeDataSource { Running = _ => throw new InvalidOperationException(ConnectionString) }), DataError.dataCommandFailed));
         outcomes.Add((Execute(new FakeDataSource { Running = _ => throw Server("42501") }), DataError.dataCommandFailed));
         outcomes.Add((Execute(new FakeDataSource(Numbers(1)) { Reading = _ => throw Server("57P01") }), DataError.dataUnavailable));
+        outcomes.Add((Execute(new FakeDataSource { Running = _ => throw Server("22P02", "invalid input syntax for type integer: \"value_Secret\"") },
+            sql: "SELECT @Id::integer", parameters: value), DataError.dataInvalidValue));
+        outcomes.Add((Execute(new FakeDataSource { Running = _ => throw Server("42601", "syntax error in tsquery: \"value_Secret\"") },
+            sql: "SELECT to_tsquery(@Id)", parameters: value), DataError.dataCommandFailed));
 
         foreach (var (outcome, error) in outcomes)
         {

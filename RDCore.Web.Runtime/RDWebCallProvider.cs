@@ -10,19 +10,23 @@ using RDCore.SDK.Runtime;
 using RDCore.SDK.Runtime.Abstract.Execution;
 using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
+using RDCore.Web.Runtime.Data;
 using RDCore.Web.Runtime.Http;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime;
 
 /// <summary>
-/// Runs the calls of the RDWeb library in one runtime session: its modules <c>Results</c>, <c>Requests</c>, <c>Startup</c> and <c>HttpClient</c>, and the
-/// members of the objects they make, each one an object of the library's class of its kind (<see cref="IExtensionRuntime.Wrap"/>).
+/// Runs the calls of the RDWeb library in one runtime session: its modules <c>Results</c>, <c>Requests</c>, <c>Startup</c>, <c>HttpClient</c> and
+/// <c>Databases</c>, and the members of the objects they make, each one an object of the library's class of its kind (<see cref="IExtensionRuntime.Wrap"/>).
 /// </summary>
 /// <remarks>
 /// A value an object keeps for the program, such as a result's body, is held for that object (<see cref="IExtensionRuntime.Hold"/>), and goes with it.
-/// <c>HttpClient.Send</c> calls out through the factory's client (<see cref="RDWebHttpClient"/>), which the session shares with every other.
+/// <c>HttpClient.Send</c> calls out through the factory's client (<see cref="RDWebHttpClient"/>), which the session shares with every other, as
+/// <c>Database.Execute</c> does through the factory's databases (<see cref="RDWebDatabases"/>).
 /// </remarks>
-internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSession session, RDWebHttpClient http, RDWebConfiguration hostConfiguration)
+internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSession session, RDWebHttpClient http, RDWebDatabases databases,
+    RDWebConfiguration hostConfiguration)
     : IExternalCallProvider
 {
     internal const string Library = "RDWeb";
@@ -30,6 +34,9 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
     // VBA's error 18, User interrupt occurred: what a call that the run's cancellation ends returns, with the session's break requested, so that no
     // handler runs.
     private const int UserInterrupt = 18;
+
+    // VBA's error 9, Subscript out of range: a row the rows do not have.
+    private const int SubscriptOutOfRange = 9;
 
     private const int LeastStatusCode = 100;
     private const int GreatestStatusCode = 599;
@@ -39,10 +46,10 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             && LibrarySymbolReader.TryParseExternalTarget(request.Member.GetProperty(SymbolProperties.ExternalTarget), out var target)
             && target.Is(Library);
 
-    // HttpClient.Send reaches a server over the network; every other member of the library stays in the session. The member alone decides it.
+    // HttpClient.Send and Database.Execute reach a server over the network; every other member of the library stays in the session. The member alone decides it.
     public ExecutionCategory CategoryOf(ExternalCallRequest request)
         => LibrarySymbolReader.TryParseExternalTarget(request.Member.GetProperty(SymbolProperties.ExternalTarget), out var target)
-            && target.Owner.Equals("HttpClient", StringComparison.OrdinalIgnoreCase) && target.Member.Equals("Send", StringComparison.OrdinalIgnoreCase)
+            && (target.Owner.ToUpperInvariant(), target.Member.ToUpperInvariant()) is ("HTTPCLIENT", "SEND") or ("DATABASE", "EXECUTE")
                 ? ExecutionCategory.Network
                 : ExecutionCategory.Workspace;
 
@@ -61,6 +68,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             "REQUESTS" => RequestsMember(call, member),
             "STARTUP" => StartupMember(call, member),
             "HTTPCLIENT" => HttpClientMember(call, member),
+            "DATABASES" => DatabasesMember(call, member),
             _ => ObjectMember(call, member, target.Kind),
         };
     }
@@ -85,6 +93,82 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         }
     }
 
+    // Databases: Item, the database of that name. It connects to nothing.
+    private RuntimeSemanticsEvaluationResult DatabasesMember(ExtensionCall call, string member)
+    {
+        if (member != "ITEM")
+        {
+            return call.NotSupported();
+        }
+
+        return databases.Find(String(call, 0), out var wrong) is { } database ? Object(database) : call.InvalidArgument(wrong);
+    }
+
+    // the parameters are read before anything connects, as RDJson reads an object: that can run the program's own Property Gets, and an error is given as it
+    // is. An argument left out, or Nothing, gives no name a value.
+    private RuntimeSemanticsEvaluationResult Execute(ExtensionCall call, RDWebDatabase database)
+    {
+        JsonNode? parameters = null;
+        if (call.Value(2) is { } given && runtime.Json.ToJson(given, typedLeaves: true, call.Request.CallSite, out parameters) is { } error)
+        {
+            return RuntimeSemanticsEvaluationResult.Error(error);
+        }
+
+        return Executed(call, database, database.Execute(String(call, 1), parameters, call.Request.Cancellation));
+    }
+
+    // the rows; a failed command's DataError, with its description; a call that isn't sent, or a column or a value that isn't read, as its own error; and for
+    // the run's cancellation, a break.
+    private RuntimeSemanticsEvaluationResult Executed(ExtensionCall call, RDWebDatabase database, RDWebDataOutcome outcome)
+    {
+        if (outcome.Rows is { } rows)
+        {
+            return Object(rows);
+        }
+
+        if (outcome.IsCancelled)
+        {
+            return Interrupted(call);
+        }
+
+        if (outcome.Error is { } error)
+        {
+            return runtime.Error((int)error, RDWebDataResources.DescriptionOf(error), Library, call.Request.CallSite, outcome.Verbose);
+        }
+
+        return runtime.Error(outcome.Number, call.Request.CallSite, $"{database.Name}: {outcome.Detail}");
+    }
+
+    // a row by its number, from 1.
+    private RuntimeSemanticsEvaluationResult RowAt(ExtensionCall call, RDWebRows rows)
+    {
+        var coerced = call.Coerce(1, VBLongType.TypeInfo);
+        if (coerced is not { IsSuccess: true, Result: VBLongValue { Value: var index } })
+        {
+            return coerced ?? call.InvalidArgument("the index is missing");
+        }
+
+        return index >= 1 && index <= rows.Count
+            ? Object(new RDWebRow(rows, index - 1))
+            : runtime.Error(SubscriptOutOfRange, call.Request.CallSite, $"there is no row {index}: there are {rows.Count}");
+    }
+
+    // a column's value, as RD-VBA reads the JSON value of it.
+    private RuntimeSemanticsEvaluationResult ColumnOf(ExtensionCall call, RDWebRow row)
+    {
+        var column = String(call, 1);
+        return row.Rows.TryGet(row.Index, column, out var value)
+            ? runtime.Json.FromJson(value, VBVariantType.TypeInfo, call.Request.CallSite)
+            : call.InvalidArgument($"the rows have no column '{column}'");
+    }
+
+    // the run's cancellation ends the call as a break, which no handler sees.
+    private RuntimeSemanticsEvaluationResult Interrupted(ExtensionCall call)
+    {
+        session.Halt.Request(RuntimeHaltKind.Break, call.Request.CallSite);
+        return runtime.Error(UserInterrupt, call.Request.CallSite, call.Request.Describe());
+    }
+
     // the response; a failed exchange's HttpError, with its description; and for the run's cancellation, a break, which no handler sees.
     private RuntimeSemanticsEvaluationResult Sent(ExtensionCall call, RDWebHttpOutcome outcome)
     {
@@ -95,8 +179,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
         if (outcome.IsCancelled)
         {
-            session.Halt.Request(RuntimeHaltKind.Break, call.Request.CallSite);
-            return runtime.Error(UserInterrupt, call.Request.CallSite, call.Request.Describe());
+            return Interrupted(call);
         }
 
         var error = outcome.Error!.Value;
@@ -215,6 +298,14 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
         return (handle, member) switch
         {
+            (RDWebDatabase database, "PROVIDER") => Success(new VBStringValue(database.Provider)),
+            (RDWebDatabase database, "EXECUTE") => Execute(call, database),
+
+            (RDWebRows rows, "COUNT") => Success(new VBLongValue(rows.Count)),
+            (RDWebRows rows, "AFFECTED") => Success(new VBLongValue(rows.Affected)),
+            (RDWebRows rows, "ITEM") => RowAt(call, rows),
+            (RDWebRow row, "ITEM") => ColumnOf(call, row),
+
             (RDWebHttpRequest request, "METHOD") => Success(new VBStringValue(request.Method)),
             (RDWebHttpRequest request, "URL") => Success(new VBStringValue(request.Url)),
             (RDWebHttpRequest request, "TIMEOUT") => kind == MemberKind.PropertyLet
@@ -408,6 +499,9 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         RDWebAuthorizationBuilder => "AuthorizationBuilder",
         RDWebHttpRequest => "HttpRequestMessage",
         RDWebHttpResponse => "HttpResponseMessage",
+        RDWebDatabase => "Database",
+        RDWebRows => "Rows",
+        RDWebRow => "Row",
         _ => throw new ArgumentException($"The RDWeb library makes no object of a {handle.GetType().Name}.", nameof(handle)),
     };
 

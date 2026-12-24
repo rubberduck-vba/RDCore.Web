@@ -18,3 +18,5 @@
   href: rdweb.9.0.openapi.md
 - name: "10.0 HTTP Client"
   href: rdweb.10.0.http-client.md
+- name: "11.0 Databases"
+  href: rdweb.11.0.databases.md

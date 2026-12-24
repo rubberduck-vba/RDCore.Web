@@ -1,19 +1,18 @@
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using System.Data.Common;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime.Data;
 
-// how Execute ended: the rows; a failed command (a DataError, with what the library knows of it); a column that cannot be read (a VBA error number, with
-// what is wrong); or the run's cancellation, which is a break.
+// how Execute ended: the rows; a failed command (a DataError, with what the library knows of it); a refusal of the library's own, of the call before it
+// connects or of a column (a VBA error number, with what is wrong); or the run's cancellation, which is a break.
 internal readonly record struct RDWebDataOutcome(RDWebRows? Rows, DataError? Error, string Verbose, int Number, string Detail, bool IsCancelled)
 {
     public static RDWebDataOutcome Read(RDWebRows rows) => new(rows, null, string.Empty, 0, string.Empty, false);
 
     public static RDWebDataOutcome Failed(DataError error, string verbose) => new(null, error, verbose, 0, string.Empty, false);
 
-    public static RDWebDataOutcome Unreadable(int number, string detail) => new(null, null, string.Empty, number, detail, false);
+    public static RDWebDataOutcome Refused(int number, string detail) => new(null, null, string.Empty, number, detail, false);
 
     public static RDWebDataOutcome Cancelled { get; } = new(null, null, string.Empty, 0, string.Empty, true);
 }
@@ -22,19 +21,79 @@ internal readonly record struct RDWebDataOutcome(RDWebRows? Rows, DataError? Err
 // exception but OutOfMemoryException leaves it.
 internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Lazy<DbDataSource> source, int maxRows, ILogger? logger)
 {
+    private const int InvalidCall = 5;
     private const int Overflow = 6;
     private const int TypeMismatch = 13;
+    private const int NotOptional = 449;
+    private const int DuplicateKey = 457;
 
     public string Name => name;
 
     public string Provider => provider.Name;
 
-    // the machine waits for its command: the one place that blocks. Nothing here awaits a synchronization context, so the wait cannot deadlock.
-#pragma warning disable VSTHRD002
-    public RDWebDataOutcome Execute(string sql, CancellationToken run) => ExecuteAsync(sql, run).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+    // parameters is an object whose members are the values of the names the SQL uses, or null for none: a call that can't be sent whole and for certain is
+    // refused before a connection is opened.
+    public RDWebDataOutcome Execute(string sql, JsonNode? parameters, CancellationToken run)
+    {
+        var text = provider.Text(sql);
+        if (ParametersOf(text, parameters, out var values) is { } refused)
+        {
+            return refused;
+        }
 
-    private async Task<RDWebDataOutcome> ExecuteAsync(string sql, CancellationToken run)
+        // the machine waits for its command: the one place that blocks. Nothing here awaits a synchronization context, so the wait cannot deadlock.
+#pragma warning disable VSTHRD002
+        return ExecuteAsync(text, values, run).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
+    }
+
+    // the values of the names the text uses, in the order of their numbers, or the refusal. A member the text doesn't name is ignored. A refusal of a
+    // parameter names it as the text does, and no refusal gives a value or a key of the object.
+    private RDWebDataOutcome? ParametersOf(RDWebSqlText text, JsonNode? parameters, out DbParameter[] values)
+    {
+        values = new DbParameter[text.Names.Count];
+        if (text.Wrong is { } wrong)
+        {
+            return RDWebDataOutcome.Refused(InvalidCall, $"the SQL {wrong}");
+        }
+
+        if (parameters is not (null or JsonObject))
+        {
+            return RDWebDataOutcome.Refused(TypeMismatch, "the parameters are an object, whose members or keys are the names the SQL uses");
+        }
+
+        for (var i = 0; i < values.Length; i++)
+        {
+            var name = text.Names[i];
+            var members = (parameters as JsonObject)?.Where(member => string.Equals(member.Key, name, StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
+            if (members.Length != 1)
+            {
+                return members.Length == 0
+                    ? RDWebDataOutcome.Refused(NotOptional, $"the parameter '@{name}' has no value")
+                    : RDWebDataOutcome.Refused(DuplicateKey, $"the parameter '@{name}' has more than one value: names that differ only by case are the same");
+            }
+
+            object? value = null;
+            var isValue = members[0].Value is not { } node || (node is JsonValue leaf && leaf.TryGetValue<object>(out value));
+            if (!isValue || provider.Parameter(value) is not { } parameter)
+            {
+                return RDWebDataOutcome.Refused(TypeMismatch,
+                    $"the parameter '@{name}' is an object or an array: for a json column, give its text, from JsonValue.Serialize");
+            }
+
+            if (value is string given && RDWebSqlText.IsUnsendable(given))
+            {
+                return RDWebDataOutcome.Failed(DataError.dataInvalidValue,
+                    $"{Name}: the parameter '@{name}' has a character that can't be sent: a null character, or half of a surrogate pair");
+            }
+
+            values[i] = parameter;
+        }
+
+        return null;
+    }
+
+    private async Task<RDWebDataOutcome> ExecuteAsync(RDWebSqlText text, DbParameter[] values, CancellationToken run)
     {
         var opening = true;
         try
@@ -42,7 +101,12 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
             using var connection = await source.Value.OpenConnectionAsync(run).ConfigureAwait(false);
             opening = false;
             using var command = connection.CreateCommand();
-            command.CommandText = sql;
+            command.CommandText = text.Text;
+            foreach (var value in values)
+            {
+                command.Parameters.Add(value);
+            }
+
             return await ReadAsync(command, run).ConfigureAwait(false);
         }
         catch (Exception exception) when (run.IsCancellationRequested && (exception is OperationCanceledException or DbException))
@@ -52,7 +116,7 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             var error = opening ? DataError.dataUnavailable : provider.ErrorOf(exception);
-            var verbose = VerboseOf(error, exception);
+            var verbose = VerboseOf(error, exception, text.Names);
             if (error == DataError.dataUnavailable)
             {
                 logger?.LogWarning("The database '{Database}' can't be reached: {Reason}", name, verbose);
@@ -62,23 +126,22 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
         }
     }
 
-    // the database's name, the SQLSTATE or the exception's type, and for a command the server refused, its constraint and primary message. A server that
+    // the database's name, then the SQLSTATE or the exception's type, and for a command the server refused, what the provider may tell of it. A server that
     // can't be reached names users and hosts in its messages, and so does any other exception: none of their text is given.
-    private string VerboseOf(DataError error, Exception exception)
+    private string VerboseOf(DataError error, Exception exception, IReadOnlyList<string> names)
     {
-        if (exception is not PostgresException server)
+        if (error == DataError.dataUnavailable && exception is DbException { SqlState: { } state })
         {
-            var cause = exception.InnerException is { } inner ? $" ({inner.GetType().Name})" : string.Empty;
-            return $"{name}: {exception.GetType().Name}{cause}";
+            return $"{name}: {state}";
         }
 
-        if (error == DataError.dataUnavailable)
+        if (provider.Reason(exception, names) is { } reason)
         {
-            return $"{name}: {server.SqlState}";
+            return $"{name}: {reason}";
         }
 
-        var constraint = server.ConstraintName is { } violated ? $" {violated}" : string.Empty;
-        return $"{name}: {server.SqlState}{constraint}: {server.MessageText}";
+        var cause = exception.InnerException is { } inner ? $" ({inner.GetType().Name})" : string.Empty;
+        return $"{name}: {exception.GetType().Name}{cause}";
     }
 
     // the one way out of a command: unless its rows were all read, whatever ended the reading (an outcome or an exception), it is cancelled before its reader
@@ -119,7 +182,7 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
             var type = reader.GetDataTypeName(i);
             if (ConverterOf(reader, i, type) is not { } converter)
             {
-                return RDWebDataOutcome.Unreadable(TypeMismatch, $"the column '{columns[i]}' is of type {type}, which isn't read");
+                return RDWebDataOutcome.Refused(TypeMismatch, $"the column '{columns[i]}' is of type {type}, which isn't read");
             }
 
             converters[i] = converter;
@@ -144,7 +207,7 @@ internal sealed class RDWebDatabase(string name, RDWebDataProvider provider, Laz
                 catch (Exception exception) when (exception is OverflowException
                     || (exception is InvalidCastException or ArgumentOutOfRangeException && HasARange(reader.GetDataTypeName(i))))
                 {
-                    return RDWebDataOutcome.Unreadable(Overflow, $"a value of the column '{columns[i]}' is out of range");
+                    return RDWebDataOutcome.Refused(Overflow, $"a value of the column '{columns[i]}' is out of range");
                 }
             }
 

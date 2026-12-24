@@ -80,6 +80,15 @@ A section not yet written is listed without a link.
   - [10.5 Errors](rdweb.10.0.http-client.md#105-errors)
   - [10.6 Host Options](rdweb.10.0.http-client.md#106-host-options)
   - [10.7 Execution Policy and the Run's End](rdweb.10.0.http-client.md#107-execution-policy-and-the-runs-end)
+- [11.0 Databases](rdweb.11.0.databases.md)
+  - [11.1 Members](rdweb.11.0.databases.md#111-members)
+  - [11.2 SQL Text](rdweb.11.0.databases.md#112-sql-text)
+  - [11.3 Parameters](rdweb.11.0.databases.md#113-parameters)
+  - [11.4 Values](rdweb.11.0.databases.md#114-values)
+  - [11.5 JSON Columns](rdweb.11.0.databases.md#115-json-columns)
+  - [11.6 Errors](rdweb.11.0.databases.md#116-errors)
+  - [11.7 Host Options](rdweb.11.0.databases.md#117-host-options)
+  - [11.8 Execution Policy and the Run's End](rdweb.11.0.databases.md#118-execution-policy-and-the-runs-end)
 
 |Section|Covers|
 |---|---|
@@ -93,6 +102,7 @@ A section not yet written is listed without a link.
 |8.0|How a procedure's arguments and returned value convert between VBA and JSON, objects of the workspace's classes included, and the `RDJson` library that VBA code converts its own values with.|
 |9.0|The OpenAPI document the host serves, the JSON Schemas of the procedures' declared types, and a TypeScript client made from it.|
 |10.0|The `HttpClient` module, which calls other web services: requests, responses, redirects, the host's credentials, and the errors of a failed exchange.|
+|11.0|The `Databases` module, which runs constant SQL on the databases of the host and reads the rows: parameters, values, errors, the host's options and the policy.|
 
 ---
 ## Conventions

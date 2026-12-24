@@ -1,5 +1,5 @@
 {
-  "formatVersion": 7,
+  "formatVersion": 9,
   "name": "RDWeb",
   "description": "RD-VBA web controllers, served by RDCore.Web",
   "enums": [
@@ -41,6 +41,57 @@
           "name": "httpResponseTooLarge",
           "value": -2147012712,
           "description": "The response is larger than the host\u0027s limit, RDWeb:Http:MaxResponseBytes."
+        }
+      ]
+    },
+    {
+      "name": "DataError",
+      "description": "The errors Database.Execute raises when a command fails.",
+      "members": [
+        {
+          "name": "dataUnavailable",
+          "value": -2147217503,
+          "description": "The database can\u0027t be reached."
+        },
+        {
+          "name": "dataTimeout",
+          "value": -2147217502,
+          "description": "The command took longer than its time limit."
+        },
+        {
+          "name": "dataCommandFailed",
+          "value": -2147217501,
+          "description": "The database refused the command."
+        },
+        {
+          "name": "dataTooManyRows",
+          "value": -2147217500,
+          "description": "The command returned more rows than the host allows."
+        },
+        {
+          "name": "dataUniqueViolation",
+          "value": -2147217499,
+          "description": "A row with this key already exists."
+        },
+        {
+          "name": "dataForeignKeyViolation",
+          "value": -2147217498,
+          "description": "The command refers to a row that doesn\u0027t exist, or removes one that others refer to."
+        },
+        {
+          "name": "dataConstraintViolation",
+          "value": -2147217497,
+          "description": "A value breaks a rule of the table."
+        },
+        {
+          "name": "dataConflict",
+          "value": -2147217496,
+          "description": "The command conflicted with another; run it again."
+        },
+        {
+          "name": "dataInvalidValue",
+          "value": -2147217495,
+          "description": "A value doesn\u0027t fit where the command uses it."
         }
       ]
     }
@@ -568,6 +619,87 @@
           "description": "The result\u0027s body, or the value itself when it is not a result."
         }
       ]
+    },
+    {
+      "name": "Database",
+      "description": "A database of the host\u0027s configuration, which Databases.Item gives: it runs SQL text and reads the rows.",
+      "members": [
+        {
+          "name": "Provider",
+          "kind": "propertyGet",
+          "type": "String",
+          "description": "The database server\u0027s kind: PostgreSQL."
+        },
+        {
+          "name": "Execute",
+          "type": "Rows",
+          "description": "Runs the SQL, constant text, and returns the rows. Each @Name in it takes the value of that member or key of Parameters, an object. A DataError when the command fails, or an error that says what can\u0027t be sent or read.",
+          "parameters": [
+            {
+              "name": "Sql",
+              "type": "String",
+              "isByVal": true,
+              "isConstant": true
+            },
+            {
+              "name": "Parameters",
+              "type": "Object",
+              "isByVal": true,
+              "isOptional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rows",
+      "description": "The rows a command returned, all read, which Database.Execute gives.",
+      "members": [
+        {
+          "name": "Count",
+          "kind": "propertyGet",
+          "type": "Long",
+          "description": "How many rows there are."
+        },
+        {
+          "name": "Affected",
+          "kind": "propertyGet",
+          "type": "Long",
+          "description": "How many rows the command changed; 0 for one that changed none."
+        },
+        {
+          "name": "Item",
+          "type": "Row",
+          "dispId": 0,
+          "description": "The row at the index, 1 to Count; error 9 otherwise.",
+          "parameters": [
+            {
+              "name": "Index",
+              "type": "Long",
+              "isByVal": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Row",
+      "description": "One row of the rows a command returned.",
+      "members": [
+        {
+          "name": "Item",
+          "type": "Variant",
+          "dispId": 0,
+          "description": "The value of the column of that name, in any case; Null for NULL. Error 5 when the rows have no such column.",
+          "parameters": [
+            {
+              "name": "Column",
+              "type": "String",
+              "isByVal": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "modules": [
@@ -785,6 +917,24 @@
           "parameters": [
             {
               "name": "Text",
+              "type": "String",
+              "isByVal": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Databases",
+      "description": "The databases of the host\u0027s configuration, RDWeb:Data.",
+      "members": [
+        {
+          "name": "Item",
+          "type": "Database",
+          "description": "The database of that name, in any case; error 5 when the host has none or its configuration is wrong. It connects to nothing.",
+          "parameters": [
+            {
+              "name": "Name",
               "type": "String",
               "isByVal": true
             }

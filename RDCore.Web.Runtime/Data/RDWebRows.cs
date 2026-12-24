@@ -2,6 +2,14 @@ using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime.Data;
 
+// one row of the rows, by its index from 0.
+internal sealed class RDWebRow(RDWebRows rows, int index)
+{
+    public RDWebRows Rows => rows;
+
+    public int Index => index;
+}
+
 // the rows a command returned, all read, and the number of rows it changed.
 internal sealed class RDWebRows
 {

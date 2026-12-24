@@ -11,4 +11,5 @@ internal enum DataError
     dataForeignKeyViolation,
     dataConstraintViolation,
     dataConflict,
+    dataInvalidValue,
 }

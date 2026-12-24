@@ -1,0 +1,68 @@
+name: Database Tests
+
+# the tests of the category Database, on a PostgreSQL server of their own: when a pull request changes the data library or what its tests use, and once more
+# when that change is on main. Build and Test leaves them out, as it does every Slow test.
+on:
+ push:
+  branches: [main]
+  paths: &paths
+   - 'RDCore.Web.Runtime/Data/**'
+   - 'RDCore.Web.Runtime/RDWebCallProvider.cs'
+   - 'RDCore.Web.Runtime/RDWebLibraryFactory.cs'
+   - 'RDCore.Web.Runtime/RDCore.Web.Runtime.csproj'
+   - 'RDCore.Web.Host/Symbols/RDWeb.json'
+   - 'RDCore.Web.Tests/Runtime/Data/**'
+   - 'RDCore.Web.Tests/Host/RDWebDatabaseEndToEndTests.cs'
+   - 'RDCore.Web.Tests/Samples/RDWebData/**'
+   - 'RDCore.Web.Tests/Fixtures/RDWebData.rdcomposition'
+   - 'RDCore.Web.Tests/Fixtures/Symbols/**'
+   - 'Directory.Build.props'
+   - '.github/workflows/database.yml'
+ pull_request:
+  branches: [main]
+  paths: *paths
+
+permissions:
+ contents: read
+
+jobs:
+ database-tests:
+  runs-on: ubuntu-latest
+  timeout-minutes: 20
+
+  # the server lives as long as the job, and listens to it alone: its password protects nothing.
+  services:
+   postgres:
+    # the image of the tag 18, by its digest: a new one is a change to this file.
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    env:
+     POSTGRES_PASSWORD: throwaway
+    ports:
+     - 127.0.0.1:5432:5432
+    options: >-
+     --health-cmd "pg_isready --username postgres"
+     --health-interval 5s
+     --health-timeout 5s
+     --health-retries 12
+
+  steps:
+   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+     with:
+      persist-credentials: false
+
+   - name: Setup .NET
+     uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+     with:
+      dotnet-version: 11.0
+
+   - name: Build
+     run: dotnet build RDCore.Web.Tests/RDCore.Web.Tests.csproj --configuration Release
+
+   # the time zone is not UTC, which the tests of a Date need. A run that finds no test fails.
+   - name: Test
+     env:
+      RDWEB_TEST_POSTGRESQL: Host=127.0.0.1;Port=5432;Username=postgres;Password=throwaway;Database=postgres
+      TZ: America/Toronto
+     run: >-
+      dotnet test RDCore.Web.Tests/RDCore.Web.Tests.csproj --configuration Release --no-build --verbosity normal --blame-hang-timeout 5m
+      --filter "TestCategory=Database" -- RunConfiguration.TreatNoTestsAsError=true
