@@ -24,9 +24,12 @@
   </ItemGroup>
 
   <!-- the licence and the notices go with every published copy. RDCorePlatformNotices is the platform's THIRD-PARTY-NOTICES.txt, which release.yml passes:
-       it covers the packages RDCore.Runtime.Hosting brings on Linux, and NOTICE.md names those it adds on Windows and macOS. -->
+       it covers the packages RDCore.Runtime.Hosting brings on Linux, and NOTICE.md names those it adds on Windows and macOS.
+       THIRD-PARTY-NOTICES.swagger-ui-dist.txt has the licences of what Swagger UI's scripts bundle: a new version of Swashbuckle.AspNetCore.SwaggerUI needs
+       it made again, which release.yml checks by the version the file names. -->
   <ItemGroup>
     <None Include="..\LICENSE-GPLv3.md;..\NOTICE.md" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="THIRD-PARTY-NOTICES.swagger-ui-dist.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(RDCorePlatformNotices)" Condition="'$(RDCorePlatformNotices)' != ''" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
