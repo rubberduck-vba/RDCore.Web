@@ -77,8 +77,9 @@ jobs:
            -- "-p:VersionSuffix=$SUFFIX" "-p:RDCorePlatformNotices=$RUNNER_TEMP/platform/THIRD-PARTY-NOTICES.txt"
        done
 
-   # the licence of every package a zip holds goes with it. The platform's notices are those of linux-x64: a package that only another system's zip holds
-   # is named in NOTICE.md. A package's own third-party notices are in the zip too, word for word.
+   # the licence of every assembly and native library a zip holds goes with it, RDCore's own included: its package is in the platform's notices, or
+   # NOTICE.md names it. The platform's notices are those of linux-x64, and say nothing of RDCore.Runtime.Hosting, which is the platform's own code. A package's own
+   # third-party notices are in the zip too, word for word.
    - name: Check the packages
      shell: pwsh
      run: |
@@ -88,6 +89,8 @@ jobs:
          $reader = [IO.StreamReader]::new($entry.Open())
          try { $reader.ReadToEnd() } finally { $reader.Dispose() }
        }
+       # the whole name: Microsoft.IdentityModel.Protocols is also the start of another one.
+       function Test-Named($notice, $name) { $notice -match "(?<![\w.-])$([regex]::Escape($name))(?![\w-]|\.\w)" }
        $listed = @{}
        $platform = Get-Content -LiteralPath "$env:RUNNER_TEMP/platform/THIRD-PARTY-NOTICES.json" -Raw | ConvertFrom-Json
        foreach ($package in $platform.packages) { $listed["$($package.package)/$($package.version)"] = $true }
@@ -116,9 +119,20 @@ jobs:
                    if ((Read-Entry $archive $name) -cne [IO.File]::ReadAllText($file.FullName)) { "$($zip.Name) has no $name with the notices of $key." }
                  }
                }
-               if ($id -like 'RDCore.*' -or $listed.ContainsKey($key)) { continue }
-               # the whole id: Microsoft.IdentityModel.Protocols is also the start of another one.
-               if ($notice -notmatch "(?<![\w.-])$([regex]::Escape($id))(?![\w-]|\.\w)") { "$($zip.Name): the licence of $key is in neither the platform's notices nor NOTICE.md." }
+             }
+             # what brings each file, and the names NOTICE.md may give it: an assembly's own, or a native library's package.
+             $owners = @{}
+             $target = $deps.targets[$deps.runtimeTarget.name]
+             foreach ($key in $target.Keys) {
+               foreach ($path in $target[$key].runtime.Keys) { $leaf = $path.Split('/')[-1]; $owners[$leaf] = @{ Key = $key; Names = $leaf, ($leaf -replace '\.dll$') } }
+               foreach ($path in $target[$key].native.Keys) { $owners[$path.Split('/')[-1]] = @{ Key = $key; Names = @($key.Split('/')[0]) } }
+             }
+             foreach ($name in $names) {
+               if ($name -notmatch '\.(dll|so|dylib)$' -or $name -match '\.resources\.dll$') { continue }
+               $owner = $owners[$name.Split('/')[-1]]
+               if (-not $owner) { "$($zip.Name) has $name, which nothing in its deps.json brings."; continue }
+               if ($listed.ContainsKey($owner.Key)) { continue }
+               if (-not ($owner.Names | Where-Object { Test-Named $notice $_ })) { "$($zip.Name): the licence of $name ($($owner.Key)) is in neither the platform's notices nor NOTICE.md." }
              }
            }
            finally { $archive.Dispose() }
