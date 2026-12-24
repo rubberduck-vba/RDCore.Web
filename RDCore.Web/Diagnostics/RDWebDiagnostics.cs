@@ -58,4 +58,11 @@ public static class RDWebDiagnostics
     /// The host refuses the program at startup.
     /// </summary>
     public static RDCoreDiagnosticCode MalformedKeptMachineKey { get; } = new(Prefix, 8);
+
+    /// <summary>
+    /// <c>RDW00009</c>: in a module that serves an endpoint, an <c>'@Authorize</c> with an argument after a policy left out, with a malformed name, attached to
+    /// nothing, or named in the text after another annotation (<see cref="IllegalAuthorizeAnalyzer"/>).
+    /// The host refuses the program at startup.
+    /// </summary>
+    public static RDCoreDiagnosticCode IllegalAuthorize { get; } = new(Prefix, 9);
 }
