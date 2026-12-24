@@ -1,4 +1,5 @@
 using RDCore.SDK.Extensibility.Libraries;
+using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Values;
@@ -274,17 +275,58 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         };
     }
 
-    // a service is a name, the type a parameter declares, and a factory, a Module.Function: both are required.
-    private static RuntimeSemanticsEvaluationResult Registered(ExtensionCall call, RDWebServiceCollection services, string lifetime)
+    // a service is a name, the type a parameter declares, and a factory, a Module.Function or the class that is made: both are required. A parameter names
+    // the type of a service by its last part, so a service has the class's own name; a class that is made is the program's, so one of a project it
+    // references keeps its project's name (Shop.Prices), which no class of the program has.
+    private RuntimeSemanticsEvaluationResult Registered(ExtensionCall call, RDWebServiceCollection services, string lifetime)
     {
-        var (name, factory) = (String(call, 1), String(call, 2));
+        if (TextOrClass(call, 1, out var name, out var type) is { } noName)
+        {
+            return noName;
+        }
+
+        if (TextOrClass(call, 2, out var factory, out var made) is { } noFactory)
+        {
+            return noFactory;
+        }
+
+        if (type is not null)
+        {
+            name = type.Name;
+        }
+
+        if (made is not null)
+        {
+            factory = made.GetProperty(SymbolProperties.Library) is { Length: > 0 } project ? $"{project}.{made.Name}" : made.Name;
+        }
+
         if (name.Length == 0 || factory.Length == 0)
         {
             return call.InvalidArgument("a service needs a name and a factory");
         }
 
-        services.Registrations.Add((name, lifetime, factory));
+        services.Registrations.Add((name, lifetime, factory, made is not null));
         return Success(VBVoidValue.Void);
+    }
+
+    // an argument that names a class or is a text: the class of the object it is, whose default member is not read, or the text any other value is
+    // let-coerced to. The error the coercion raises, when it raises one.
+    private RuntimeSemanticsEvaluationResult? TextOrClass(ExtensionCall call, int position, out string text, out VBClassModuleSymbol? of)
+    {
+        (text, of) = (string.Empty, null);
+        if (call.Value(position) is VBObjectValue held && session.Symbols.TryGetInstance(held.Value, out var instance))
+        {
+            of = instance.ClassModule;
+            return null;
+        }
+
+        var coerced = call.Coerce(position, VBStringType.TypeInfo);
+        if (coerced is { IsSuccess: true, Result: VBStringValue written })
+        {
+            text = written.Value;
+        }
+
+        return coerced is { IsSuccess: false } ? coerced : null;
     }
 
     // a policy is met by a role, a claim, or a claim of a value, of a user its scheme signs in: a name, and a role, a claim or a scheme, are required, and

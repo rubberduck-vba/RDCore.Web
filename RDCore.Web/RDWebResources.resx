@@ -91,7 +91,7 @@
     <value>What Program.Run recorded cannot be read: RDWeb.Startup.Recorded did not return the configuration of a WebApplicationBuilder.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
-    <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration or a filter names a public Function of a standard module.</value>
+    <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration names a class of the program or a public Function of a standard module, and a filter names a public Function of a standard module.</value>
   </data>
   <data name="Startup_NonObjectParameter" xml:space="preserve">
     <value>The parameter &apos;{0}&apos; of {1} is not of an object type: it is given a service, and a service is an object. Declare it as the service&apos;s class or interface.</value>

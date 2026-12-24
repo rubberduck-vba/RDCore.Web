@@ -129,13 +129,41 @@ internal sealed class RDWebDispatchPlanner
 
         foreach (var registration in configuration.Services)
         {
-            var (module, function) = StandardFunctionOf(modules, registration.Factory);
-            makers[registration.Name] = new Maker(registration.Name, registration.Lifetime, module.Name, function.Name,
-                [.. function.Children.OfType<ParameterDeclarationNode>()]);
+            makers[registration.Name] = MakerOf(modules, registration);
         }
 
         return new RDWebDispatchPlanner(modules, configuration, makers, policies, defaultScheme,
             schemes.ToFrozenDictionary(scheme => scheme.Name, scheme => scheme.Claims, StringComparer.Ordinal));
+    }
+
+    // how a service Program.Run registers is made: by the function it names, or, for a class, by the class's Create, on its default instance. A class that
+    // has no Create, or no default instance to run it on, is made with New.
+    private static Maker MakerOf(IReadOnlyList<RDWebProgramModule> modules, RDWebRegistration registration)
+    {
+        if (!registration.IsClass)
+        {
+            var (standard, named) = StandardFunctionOf(modules, registration.Factory);
+            return new Maker(registration.Name, registration.Lifetime, standard.Name, named.Name, [.. named.Children.OfType<ParameterDeclarationNode>()]);
+        }
+
+        const string Run = $"{RDWebStartup.ProgramModule}.{RDWebStartup.RunProcedure}";
+        if (ModuleOf(modules, registration.Factory) is not { IsClass: true } module)
+        {
+            throw Refused(RDWebResources.Startup_NoFunction, $"{registration.Factory}.{RDWebServiceReader.DefaultFactory}", Run);
+        }
+
+        if (!RDWebServiceReader.IsOfType(module.SyntaxTree!, module.Name, registration.Name))
+        {
+            throw Refused(RDWebResources.Service_NotItsType, module.Name, registration.Name);
+        }
+
+        if (!module.SyntaxTree!.IsPredeclared() || !module.HasProcedure(RDWebServiceReader.DefaultFactory))
+        {
+            return new Maker(registration.Name, registration.Lifetime, module.Name, Procedure: null, []);
+        }
+
+        var function = FunctionOf(module, RDWebServiceReader.DefaultFactory, Run);
+        return new Maker(registration.Name, registration.Lifetime, module.Name, function.Name, [.. function.Children.OfType<ParameterDeclarationNode>()]);
     }
 
     private static RDWebScheme? SchemeOf(ImmutableArray<RDWebScheme> schemes, string name)
