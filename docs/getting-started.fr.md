@@ -222,7 +222,7 @@ qui le démarre, comme ci-dessus.
 |`AddTransient`|Pour chaque paramètre qui en a besoin.|
 |`AddSingleton`|Pour chaque machine. Une machine du bassin s'en défait après chaque requête : il y dure donc une requête, comme un service `Scoped`. Il ne survit à la requête que sur une [machine gardée](specs/rdweb.6.0.machines.md#62-kept-machines).|
 
-Un singleton d'ASP.NET Core est un seul objet pour toute l'application. Dans RDCore.Web, un compteur ou une cache dans un singleton est vide de nouveau à
+Un singleton d'ASP.NET Core est un seul objet pour toute l'application. Dans RDCore.Web, un compteur ou un cache dans un singleton est vide de nouveau à
 la requête suivante du bassin. Gardez ce qui doit durer hors du programme, ou sur une machine gardée.
 [§7.3 The Request Dispatch](specs/rdweb.7.0.hosting.md#73-the-request-dispatch), en anglais, en donne les règles.
 
