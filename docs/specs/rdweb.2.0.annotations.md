@@ -22,8 +22,8 @@ expression, and on one that other text follows without the colon ([§7.3](rdweb.
 Nothing reads an annotation written in such text: `'@Description "The orders" needs @Authorize "Admins"` would leave an endpoint open. In a module that
 serves an endpoint, the host refuses to start when the text names one of the annotations below, on any line of the module and after any annotation,
 another extension's included. In a file of blocks, each block is a module of its own. In a class that serves none, only the text after its `'@Service` is
-checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section or directly above the procedure. A colon is for
-a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
+checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section with a blank line under it, or directly above the
+procedure. A colon is for a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
@@ -36,8 +36,8 @@ a comment only: it makes a comment of the whole rest of the line, and an annotat
 |`'@NewMachine`|Member annotation|Immediately above the procedure, with its HTTP method annotations.|None ([§2.6](#26-newmachine)).|
 |`'@Service`|Module annotation|In the declarations section of a class module.|The service's name, then its lifetime. Both optional ([§2.7](#27-service)).|
 |`'@ControllerFactory`|Module annotation|In the declarations section of a controller class module with a default instance.|The factory's name ([§2.8](#28-controllerfactory)).|
-|`'@Authorize`|Module or member annotation|With `'@Controller`, or immediately above the procedure.|A policy's name. Optional ([§2.9](#29-authorize-and-allowanonymous)).|
-|`'@AllowAnonymous`|Module or member annotation|With `'@Controller`, or immediately above the procedure.|None ([§2.9](#29-authorize-and-allowanonymous)).|
+|`'@Authorize`|Module or member annotation|With `'@Controller`, above the header of a block or with a blank line under them, or immediately above the procedure.|A policy's name. Optional ([§2.9](#29-authorize-and-allowanonymous)).|
+|`'@AllowAnonymous`|Module or member annotation|With `'@Controller`, above the header of a block or with a blank line under them, or immediately above the procedure.|None ([§2.9](#29-authorize-and-allowanonymous)).|
 
 Annotation names are compared without regard to case, as RD-VBA names are: `'@httpget` is `'@HttpGet`. A `'@Controller` below the first procedure of a
 module is not in its declarations section, and does not make it a controller.
@@ -358,6 +358,19 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 `'@Authorize` is ASP.NET Core's [`[Authorize]`](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/simple), with the policy it names,
 and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answers for both.
 
+Directly above the module's first procedure, with no blank line between, an `'@Authorize` or an `'@AllowAnonymous` is that procedure's alone, even when
+it is written with `'@Controller`: the controller's other endpoints do not have it. For the whole controller, leave a blank line under it:
+
+```vb
+'@Controller "api/orders"
+'@Authorize "Admins"
+
+'@HttpGet
+Public Function List() As String
+```
+
+Above the header of a controller's block, it is the whole controller's, with no blank line under it.
+
 |Case|Effect|
 |---|---|
 |`'@Authorize` with no policy|A signed-in user: of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)), or of the schemes the endpoint's other policies name.|
@@ -374,7 +387,7 @@ host does not start:
 |An argument after a policy left out or blank|`'@Authorize , "Admins"`|
 |A type character or brackets in the name|`'@Authorize$`, `'@[Authorize]`|
 |Attached to nothing|`'@Authorize` below the first procedure, with a blank line under it|
-|Attached to a declaration that serves no endpoint: a `Declare`, an `Event`, a `Property`, a `Private` procedure, or a public one with no HTTP method annotation|`'@Authorize`, then `Private Sub Class_Initialize()`|
+|Attached to a declaration that serves no endpoint: a `Declare`, an `Event`, a `Property`, a `Private` or `Friend` procedure, or a public one with no HTTP method annotation|`'@Authorize`, then `Private Sub Class_Initialize()`|
 |On the header line of a block that serves an endpoint|`Module Orders '@Authorize`|
 |Outside the blocks of a file, when a block serves an endpoint and the file's own module serves none|`'@Authorize`, a blank line, then `Module Orders`|
 |Named in the text after another annotation|`'@Description "The orders" needs @Authorize`|

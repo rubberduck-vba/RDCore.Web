@@ -101,14 +101,15 @@ public static class RDWebAnnotations
 
     /// <summary>
     /// The annotation that lets only a signed-in user reach a controller or an action: <c>'@Authorize</c> or <c>'@Authorize("Admins")</c>, written in the
-    /// controller's declarations section or immediately above the procedure. Its argument names a policy the user must meet, one that <c>Program.Run</c>
-    /// adds; without one, any signed-in user does.
+    /// controller's declarations section, with a blank line under it, or immediately above the procedure: right above the first one, it is that procedure's
+    /// alone. Its argument names a policy the user must meet, one that <c>Program.Run</c> adds; without one, any signed-in user does.
     /// </summary>
     public const string Authorize = "Authorize";
 
     /// <summary>
     /// The annotation that lets any request reach a controller or an action, signed in or not, though the controller has <see cref="Authorize"/>:
-    /// <c>'@AllowAnonymous</c>, written in the controller's declarations section or immediately above the procedure.
+    /// <c>'@AllowAnonymous</c>, written in the controller's declarations section, with a blank line under it, or immediately above the
+    /// procedure: right above the first one, it is that procedure's alone.
     /// </summary>
     public const string AllowAnonymous = "AllowAnonymous";
 
