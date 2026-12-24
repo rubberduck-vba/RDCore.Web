@@ -81,9 +81,10 @@ OrdersController.Ratio answered 500: System.InvalidOperationException.
 |`Exception`|The exception's type.|
 |`Stack`|The exception's stack, then the type and stack of each exception inside it.|
 
-The line has no message of any exception, and the logger is not given the exception. The application's own exception handler does not see it. In the
-Development environment, the exception goes on to ASP.NET Core, which shows and logs it whole: make the request again there to read the message. A
-`BadHttpRequestException`, and what a visitor's leaving causes, stay ASP.NET Core's in every environment.
+The line has no message of any exception, and the logger is not given the exception. The application's own exception handler does not see it. A response
+that has already started keeps the status it sent: the line is logged, and the server ends the connection. In the Development environment, the
+exception goes on to ASP.NET Core, which shows and logs it whole: make the request again there to read the message. A `BadHttpRequestException`, and
+what a visitor's leaving causes, stay ASP.NET Core's in every environment.
 
 ---
 ## 5.3 Other Outcomes
@@ -129,8 +130,9 @@ an action has the program served with the RDWeb library's dispatch ([§7.3](rdwe
 [RDW00007](../diagnostics/rdw00007.md) reports a literal one. The problem details of a result have the `status` and the `detail`, and ASP.NET Core adds
 its own members, such as `title` and `type`.
 
-In the `Location` header, each character that is not ASCII, control characters apart, is written as its UTF-8 bytes, percent-encoded ([RFC 3987 §3.1](https://www.rfc-editor.org/rfc/rfc3987#section-3.1)):
-`/réservations` is sent as `/r%C3%A9servations`. The rest of the address is sent as written. A line break in it is refused with a `500`.
+In the `Location` header, each character that is not ASCII, control characters apart, is written as its UTF-8 bytes, percent-encoded
+([RFC 3987 §3.1](https://www.rfc-editor.org/rfc/rfc3987#section-3.1)): `/réservations` is sent as `/r%C3%A9servations`. The rest of the address is sent
+as written. A line break or a C1 control character in it is refused with a `500`.
 
 ```vb
 '@HttpGet("{id}/state")
@@ -162,7 +164,7 @@ End Function
 |No value answers `204`|`RDWebEndpointsHostingTests.AProcedureThatReturnsNoValue_AnswersNoContent`|
 |In Development, a run-time error answers `500` with its number, code and description|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
 |In any other environment, a `500` has no detail, number, code or name|`RDWebFailureResponseTests.OutsideDevelopment_ARunTimeError_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_ARunThatDoesNotComplete_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatCannotBeRead_AnswersAPlainInternalServerError_AndIsLogged`, `RDWebFailureResponseTests.ARealProgramsUnhandledError_IsDescribedInDevelopmentOnly_AndByNoLogLine`|
-|A `500` of RDCore.Web's own is logged once, with its number and place only|`RDWebFailureResponseTests.ARunTimeError_IsLoggedOnce_WithItsNumberAndPlace_AndNothingElseOfIt`|
+|A `500` for a run-time error is logged once, with its number and place only|`RDWebFailureResponseTests.ARunTimeError_IsLoggedOnce_WithItsNumberAndPlace_AndNothingElseOfIt`|
 |A `503`, a status the program chose and a run a visitor interrupted are not logged|`RDWebFailureResponseTests.OutsideDevelopment_ARefusedRequest_SaysWhy_AndIsNotLogged`, `RDWebFailureResponseTests.OutsideDevelopment_AStatusTheProgramChose_AnswersWithItsDetail_AndIsNotLogged`, `RDWebFailureResponseTests.ARunOfAVisitorWhoLeft_IsLogged_UnlessTheirLeavingInterruptedIt`|
 |Outside Development, an exception is a plain `500`|`RDWebFailureResponseTests.OutsideDevelopment_AnException_AnswersAPlainInternalServerError`, `RDWebFailureResponseTests.OutsideDevelopment_AResponseThatThrowsAsItIsWritten_AnswersAPlainInternalServerError_AndIsLogged`|
 |Its line has the types and stacks, and no line has a message|`RDWebFailureResponseTests.AnException_IsLoggedOnce_WithItsPlaceTypesAndStack_AndNoMessageByAnyLine`, `RDWebFailureResponseTests.AnAggregateException_IsLoggedWithTheTypeOfEachExceptionInIt_AndNoMessage`|

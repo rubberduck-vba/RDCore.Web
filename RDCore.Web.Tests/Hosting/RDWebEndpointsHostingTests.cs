@@ -368,8 +368,7 @@ public sealed class RDWebEndpointsHostingTests
         Assert.IsEmpty(machine.Invocations);
     }
 
-    // a body whose first bytes arrive, and whose next read fails as the test says.
-    // the start of a body, whose visitor leaves before the rest of it.
+    // the start of a body, whose visitor leaves before the rest of it: the next read fails as the test says.
     private sealed class FailingBody(Exception failure, CancellationTokenSource visitor) : MemoryStream("{\"a\":"u8.ToArray())
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
