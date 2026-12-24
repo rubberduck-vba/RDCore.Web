@@ -162,6 +162,7 @@ public sealed class RDWebFailureResponseTests
     // a composed program's own unhandled error, served by the host, with every line of every category kept. The Development row says what the description
     // is, so that the other row looks for the right words.
     [TestMethod]
+    [TestCategory("Slow")]
     [DataRow("Production")]
     [DataRow("Development")]
     public async Task ARealProgramsUnhandledError_IsDescribedInDevelopmentOnly_AndByNoLogLine(string environment)
