@@ -15,7 +15,7 @@ Ce fichier accompagne le code source de RDCore.Web.
   swagger-ui
   Copyright 2020-2021 SmartBear Software Inc.
   ```
-  Les bibliothèques réunies dans les scripts de Swagger UI sont énumérées, avec leurs licences, dans `THIRD-PARTY-NOTICES.swagger-ui-dist.txt`.
+  Les bibliothèques réunies dans les scripts et la feuille de style de Swagger UI sont énumérées, avec leurs licences, dans `THIRD-PARTY-NOTICES.swagger-ui-dist.txt`.
 
 - ⚖️ **Authentification par jeton porteur** — ce qu'une compilation produit contient aussi `Microsoft.AspNetCore.Authentication.JwtBearer.dll`, du paquet NuGet du même nom publié sous licence **MIT** à partir de [dotnet/aspnetcore](https://github.com/dotnet/aspnetcore), les _assemblies_ `Microsoft.IdentityModel.*.dll` et `System.IdentityModel.Tokens.Jwt.dll` qu'il apporte, publiées sous licence **MIT** à partir de [AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), et `Microsoft.Bcl.Cryptography.dll`, publiée sous licence **MIT** à partir de [dotnet/runtime](https://github.com/dotnet/runtime).
 - ⚖️ **Npgsql** — ce qu'une compilation produit contient aussi `Npgsql.dll`, du paquet NuGet **Npgsql**, publié sous la licence **PostgreSQL** à partir de [npgsql/npgsql](https://github.com/npgsql/npgsql). Voici son avis de droit d'auteur et le texte de sa licence, en anglais :
@@ -138,7 +138,7 @@ This file accompanies the RDCore.Web source code.
   swagger-ui
   Copyright 2020-2021 SmartBear Software Inc.
   ```
-  The libraries bundled in Swagger UI's scripts are listed, with their licences, in `THIRD-PARTY-NOTICES.swagger-ui-dist.txt`.
+  The libraries bundled in Swagger UI's scripts and style sheet are listed, with their licences, in `THIRD-PARTY-NOTICES.swagger-ui-dist.txt`.
 
 - ⚖️ **Bearer token authentication** — what a build produces also contains `Microsoft.AspNetCore.Authentication.JwtBearer.dll`, from the NuGet package of that name published under the **MIT** licence from [dotnet/aspnetcore](https://github.com/dotnet/aspnetcore), the `Microsoft.IdentityModel.*.dll` and `System.IdentityModel.Tokens.Jwt.dll` assemblies it brings, published under the **MIT** licence from [AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet), and `Microsoft.Bcl.Cryptography.dll`, published under the **MIT** licence from [dotnet/runtime](https://github.com/dotnet/runtime).
 - ⚖️ **Npgsql** — what a build produces also contains `Npgsql.dll`, from the **Npgsql** NuGet package, published under the **PostgreSQL** licence from [npgsql/npgsql](https://github.com/npgsql/npgsql). Its copyright notice and the text of its licence:

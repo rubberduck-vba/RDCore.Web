@@ -2,13 +2,13 @@ name: Release packages
 
 # A v<VersionPrefix>[-suffix] tag on main makes the RDWeb extension's package for each system, with the rdc of the RDCore release that RDCoreHostingVersion
 # names. The packages are unsigned, and stay files of this run: they aren't attached to the release. A pull request to main that changes this workflow, a
-# project file, Directory.Build.props or NOTICE.md makes and checks them, and keeps none.
+# project file, Directory.Build.props, NOTICE.md or Swagger UI's notices makes and checks them, and keeps none.
 on:
  push:
   tags: ['v*']
  pull_request:
   branches: [main]
-  paths: ['.github/workflows/release.yml', 'Directory.Build.props', '**/*.csproj', 'NOTICE.md']
+  paths: ['.github/workflows/release.yml', 'Directory.Build.props', '**/*.csproj', 'NOTICE.md', 'RDCore.Web.Host/THIRD-PARTY-NOTICES.*.txt']
 
 permissions:
  contents: read

@@ -1,12 +1,12 @@
-Third-party notices for the scripts of Swagger UI
+Third-party notices for the scripts and the style sheet of Swagger UI
 
-These are the licences of the libraries bundled in the scripts of swagger-ui-dist 5.34.1, which Swashbuckle.AspNetCore.SwaggerUI/11.0.1 embeds.
+These are the licences of the libraries bundled in the scripts and the style sheet of swagger-ui-dist 5.34.1, which Swashbuckle.AspNetCore.SwaggerUI/11.0.1 embeds.
 Swagger UI itself is named in NOTICE.md.
 
 The 115 packages are those of the bundle report of swagger-ui-dist 5.34.1 (log.bundle-sizes.swagger-ui.txt), at the versions that the
 package-lock.json of swagger-ui 5.34.1 resolves for them. Each copyright line, licence text and NOTICE file is copied from the package at that version.
 A licence text that several packages share is printed once, under their names. A package with no licence file is listed under the licence that it names.
-The comments that the scripts keep from their sources are at the end of this file.
+The comments that the scripts keep from their sources are at the end of this file, before the two libraries of the style sheet.
 
 ================================================================================
 MIT
@@ -1161,8 +1161,42 @@ swagger-ui-bundle.js.LICENSE.txt (those of swagger-ui-standalone-preset.js.LICEN
 The style sheet
 ================================================================================
 
-swagger-ui.css, embedded with the scripts, keeps this comment:
+swagger-ui.css, embedded with the scripts, holds normalize.css 7.0.0, which it names, and rules of tachyons-sass 4.9.5.
 
+normalize.css 7.0.0
 --------------------------------------------------------------------------------
-/*! normalize.css v7.0.0 | MIT License | github.com/necolas/normalize.css */
+# The MIT License (MIT)
+
+Copyright © Nicolas Gallagher and Jonathan Neal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+--------------------------------------------------------------------------------
+
+tachyons-sass 4.9.5
+--------------------------------------------------------------------------------
+The MIT License (MIT)
+
+Copyright (c) 2015 @mrmrs <hi@mrmrs.css> (mrmrs.io)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 --------------------------------------------------------------------------------
