@@ -157,6 +157,24 @@ public sealed class BodyBindingDiagnosticsTests
     }
 
     [TestMethod]
+    [DataRow("RequestContext", DisplayName = "As RDWeb.RequestContext")]
+    [DataRow("Configuration", DisplayName = "As RDWeb.Configuration")]
+    public void AParameterRDWebGivesByItsType_IsNeitherTheBodysNorAFurtherOne(string type)
+    {
+        // 0 '@Controller; 2 '@HttpPost; 3-5 Place(given As RDWeb.type, order, note): the body binds order, and note is left to the query string.
+        var given = new ParameterDeclarationNode(Id(), Lines(3, 3, 20, 29), "given", NameRange: new SourceRange(3, 20, 3, 25),
+            Children: [new AsTypeExpressionNode(Id(), Lines(3, 3, 26, 29), type, "RDWeb")]);
+        var place = new MemberDeclarationNode(Id(), Lines(3, 5), [given, Parameter("order", 3, 30), Parameter("note", 3, 40)], "Place",
+            MemberKind.Function, AccessModifier.Public);
+        var parse = Parse([place], Annotated(0, RDWebAnnotations.Controller), Annotated(2, RDWebAnnotations.HttpPost));
+
+        CollectionAssert.AreEqual(new[] { "3:40-3:44" },
+            Findings(new SeveralBodyParametersAnalyzer(), parse).Select(finding => Text(finding.Range)).ToArray(), "the name of note alone");
+        CollectionAssert.AreEqual(new[] { "3:30-3:35" },
+            Findings(new ImplicitBodyBindingAnalyzer(), parse).Select(finding => Text(finding.Range)).ToArray(), "the name of order, the body's");
+    }
+
+    [TestMethod]
     public void TheParameterFromBodyNames_IsTheBodys_AndTheFirstUnboundOneIsTheFurtherOne()
     {
         // 0 '@Controller; 2-3 '@HttpPost, '@FromBody("note"); 4-6 Place(order, note).

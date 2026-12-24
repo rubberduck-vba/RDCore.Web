@@ -18,8 +18,9 @@ namespace RDCore.Web.Tests.Host;
 
 /// <summary>
 /// The host's configuration as a request's run is given it, by a parameter declared <c>As RDWeb.Configuration</c>: which parameters are, and what it holds.
-/// RDWeb itself writes none of its values to an answer, a log, the OpenAPI document or a startup error. The program's machines are the test's: they answer as
-/// the program would, and keep what they were asked to run. What the object answers is <c>RDWebCallProviderTests</c>'. It is served in memory, with no socket.
+/// RDWeb writes none of its values to a request's answer or its log lines, to the OpenAPI document, or to the startup error of a <c>Program.Run</c> that
+/// fails. The program's machines are the test's: they answer as the program would, and keep what they were asked to run. What
+/// the object answers is <c>RDWebCallProviderTests</c>'. It is served in memory, with no socket.
 /// </summary>
 [TestClass]
 public sealed class RDWebHostConfigurationTests
