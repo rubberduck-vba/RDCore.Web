@@ -82,8 +82,8 @@ End Function
 - A name is a letter or `_`, then letters, digits and `_`, accented letters included. Case does not matter, and a name used twice is one value.
 - A member or a key that the SQL does not name is ignored. A request's body can be given whole: it never reaches a column that the SQL does not write.
 - An `@` inside a string, a quoted identifier, a dollar-quoted text or a comment is a part of it. A `:name` is never a parameter.
-- An `@` directly before a name is a parameter. After an operator that ends in `@`, put a space: `ids <@ tags`. Before a parameter that follows `<`, put
-  one too: `n < @Max`. Without a space, `<@Max` is error 5.
+- An `@` directly before a name is a parameter. Put a space between an operator and it, as in `ids <@ tags` and `n < @Max`. An `@Name` directly after `<`,
+  `^`, `&`, `|`, `#`, `~`, `!`, `?`, `@` or a backtick, as in `<@Max`, is error 5; after `||` it is read.
 
 PostgreSQL also has an operator `@`, the absolute value. A name with no value is therefore refused, and nothing is sent: `WHERE id = @id` would otherwise
 be `id = abs(id)`, which is true of every `id` of 0 or more.
@@ -152,7 +152,7 @@ applies to it.
 
 |Written|Instead|
 |---|---|
-|`LIKE @P ESCAPE '\'`, or any backslash directly before a quote|`LIKE @P ESCAPE E'\\'`|
+|`LIKE @P ESCAPE '\'`, or a single backslash directly before a quote|`LIKE @P ESCAPE E'\\'`|
 |`E'it\'s'`|`'it''s'`|
 |`'C:\'`|`E'C:\\'`|
 |`$1`, `@1`|`@Name`|
@@ -170,12 +170,12 @@ SQL, and never gives a value.
 
 |Error|Raised when|
 |---|---|
-|449|The SQL uses a name that `Parameters` does not have, or `Parameters` is left out or `Nothing`.|
+|449|The SQL uses a name, and `Parameters` does not have it, or is left out or `Nothing`.|
 |457|A name of the SQL is two keys of a `Dictionary`, which differ only by case.|
 |13|The value of a name is an object or an array other than a `Byte()`, or `Parameters` is a `Collection`.|
 |5|The SQL cannot be read for certain, or it has a null character or half of a surrogate pair.|
-|`dataInvalidValue`|A `String` has a null character or half of a surrogate pair ([§11.6](#116-errors)).|
-|The error of `JsonValue.Serialize`|A member or an item has no JSON value, such as a UDT: error 13. One that the SQL does not name counts too.|
+|`dataInvalidValue`|The `String` value of a name has a null character or half of a surrogate pair ([§11.6](#116-errors)).|
+|The error of `JsonValue.Serialize`|A member or an item has no JSON value, such as a UDT, or a key of a `Dictionary` is not a `String`: error 13. One that the SQL does not name counts too.|
 |A `Property Get`'s own error|One of the object's `Property Get`s raised it: each of them runs.|
 
 ---
@@ -232,7 +232,7 @@ gets `Err.Description` and the number, never the server's message.
 |`dataForeignKeyViolation`|-2147217498|The command refers to a row that does not exist, or removes one that others refer to.|
 |`dataConstraintViolation`|-2147217497|A value breaks a check, `NOT NULL` or exclusion constraint.|
 |`dataConflict`|-2147217496|The command conflicted with another, or was chosen in a deadlock: run it again.|
-|`dataInvalidValue`|-2147217495|A value does not fit where the command uses it: text that is not a number, a `uuid` or a date, a number out of range, a text too long, a negative `LIMIT`.|
+|`dataInvalidValue`|-2147217495|A value does not fit where the command uses it: text that is not a number, a `uuid` or a date, a number out of range, a text too long, a negative `LIMIT` or `OFFSET`.|
 
 ```vba
 On Error Resume Next
