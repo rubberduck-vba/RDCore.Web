@@ -76,10 +76,14 @@ public sealed record class RDWebEndpoint
     public bool MakesMachine { get; }
 
     /// <summary>
-    /// The parameters declared <c>As RDWeb.RequestContext</c>, which are given the request's context, in the order <see cref="Parameters"/> declares them.
-    /// Neither the route, the query string nor the body binds them.
+    /// The parameters that RDWeb gives by their declared type: those declared <c>As RDWeb.RequestContext</c>, which are given the request's context, then
+    /// those declared <c>As RDWeb.Configuration</c>, which are given the host's configuration. Neither the route, the query string nor the body binds
+    /// them.
     /// </summary>
     public ImmutableArray<string> ContextParameters { get; }
+
+    // those of ContextParameters that are declared As RDWeb.Configuration.
+    internal ImmutableArray<string> ConfigurationParameters { get; init; } = [];
 
     /// <summary>
     /// Whether the procedure is a <c>Function</c>, whose value is the response's body; a <c>Sub</c>'s request is answered <c>204</c>.
@@ -144,8 +148,8 @@ public sealed record class RDWebEndpoint
     /// </param>
     /// <param name="makesMachine">Whether the procedure has a <c>'@NewMachine</c> annotation: a request makes the machine of its key.</param>
     /// <param name="contextParameters">
-    /// The parameters declared <c>As RDWeb.RequestContext</c> (<see cref="ContextParameters"/>), which the route, the query and the body do not bind;
-    /// none when it is <see langword="null"/>.
+    /// The parameters RDWeb gives by their declared type (<see cref="ContextParameters"/>), which the route, the query and the body do not bind; none when
+    /// it is <see langword="null"/>.
     /// </param>
     /// <param name="returnsValue">Whether the procedure is a <c>Function</c> (<see cref="ReturnsValue"/>).</param>
     /// <returns>The endpoint; <see langword="null"/> when the annotation is not one of an HTTP method (<see cref="RDWebAnnotations.HttpMethodOf"/>).</returns>
@@ -164,7 +168,7 @@ public sealed record class RDWebEndpoint
             return null;
         }
 
-        // the route, the query and the body bind the parameters the request's context does not.
+        // the route, the query and the body bind the parameters that are not given by their type.
         var context = contextParameters?.ToImmutableArray() ?? [];
         var all = parameters;
         parameters = [.. all.Where(parameter => !context.Contains(parameter, StringComparer.OrdinalIgnoreCase))];

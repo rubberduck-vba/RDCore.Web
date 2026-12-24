@@ -22,6 +22,12 @@ internal sealed class RDWebDispatch(ProgramInvocation template, ImmutableArray<P
     // the call whose value is the request's RDWeb.RequestContext, which every other call, the factory, the hooks and the action are given by this name.
     public const string RequestCall = "request";
 
+    // the call whose value is the host's RDWeb.Configuration. Only a run that something asks it of has the call. It is given no argument, so that no
+    // invocation, and nothing that quotes a call's arguments, has a setting's value: the library's factory holds them.
+    public const string ConfigurationCall = "configuration";
+
+    public const string ConfigurationFunction = "HostConfiguration";
+
     public const string RequestsModule = "RDWeb.Requests";
 
     // the request's run: its context made from the request first, then the template's calls, with the procedure's arguments the request bound. The
@@ -70,9 +76,10 @@ internal sealed class RDWebDispatchPlanner
     }
 
     // whether the program is served with RDWeb's dispatch, which the RDWeb library runs: it has Program.Run, a '@Service class, a controller class with a
-    // default instance or that Implements a hook of RDWeb, an action given the request's context, or an action that returns an RDWeb.Result, which only the
-    // dispatch answers with its status, or an endpoint with '@Authorize or '@AllowAnonymous, whose policies are checked here and whose request says who its
-    // user is. Any other program is served as each endpoint's procedure alone.
+    // default instance or that Implements a hook of RDWeb, an action given the request's context or the host's configuration, or an action that returns
+    // an RDWeb.Result, which only the dispatch answers with its status, or an endpoint with '@Authorize or
+    // '@AllowAnonymous, whose policies are checked here and whose request says who its user is. Any other program is served as each endpoint's procedure
+    // alone.
     public static bool Applies(IReadOnlyList<RDWebProgramModule> modules, IReadOnlyCollection<RDWebService> services, IEnumerable<RDWebEndpoint> endpoints)
     {
         var dispatched = modules.Where(module => module.IsClass && (module.SyntaxTree!.IsPredeclared() || ImplementsAHook(module.SyntaxTree!)))
@@ -209,7 +216,8 @@ internal sealed class RDWebDispatchPlanner
 
         var invocation = new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, ImmutableDictionary<string, JsonNode?>.Empty)
         {
-            ProcedureArguments = [.. endpoint.ContextParameters.Select(parameter => new ProgramCallArgument(parameter, RDWebDispatch.RequestCall))],
+            ProcedureArguments = [.. endpoint.ContextParameters.Select(parameter => new ProgramCallArgument(parameter,
+                endpoint.ConfigurationParameters.Contains(parameter) ? ConfigurationOf(plan) : RDWebDispatch.RequestCall))],
             Guards = guards.ToImmutable(),
             Factory = factory,
             BeforeProcedure = controller.IsClass ? new ProgramHookCall("RDWeb.IRequestHook", "OnRequest", [Request("request")]) : null,
@@ -236,6 +244,17 @@ internal sealed class RDWebDispatchPlanner
         public int Transients { get; set; }
     }
 
+    // the call of the host's configuration, planned once, before the first call that is given it.
+    private static string ConfigurationOf(Plan plan)
+    {
+        if (plan.Named.Add(RDWebDispatch.ConfigurationCall))
+        {
+            plan.Calls.Add(new ProgramCall(RDWebDispatch.ConfigurationCall, RDWebDispatch.RequestsModule, RDWebDispatch.ConfigurationFunction, []));
+        }
+
+        return RDWebDispatch.ConfigurationCall;
+    }
+
     // a function's arguments: each parameter given the service its declared type names. needing is the chain of services being made, which the function is
     // the factory of the last of, for a cycle and for a singleton's.
     private ImmutableArray<ProgramArgument> ArgumentsOf(Plan plan, MemberDeclarationNode function, string owner, ImmutableArray<Maker> needing)
@@ -255,6 +274,12 @@ internal sealed class RDWebDispatchPlanner
         {
             return singleton is null ? RDWebDispatch.RequestCall : throw Refused(RDWebResources.Startup_SingletonTakesShorterLived, singleton.Name,
                 RDWebParameters.RequestContext);
+        }
+
+        // the same for every request, so a singleton is given it too.
+        if (RDWebParameters.IsConfiguration(parameter, _moduleNames.Contains))
+        {
+            return ConfigurationOf(plan);
         }
 
         if (!_makers.TryGetValue(type, out var maker))

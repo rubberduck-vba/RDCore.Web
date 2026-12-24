@@ -11,6 +11,7 @@
     <PackageReference Include="Npgsql" Version="11.0.0" />
     <PackageReference Include="RDCore.SDK" Version="$(RDCoreSdkVersion)" />
     <InternalsVisibleTo Include="RDCore.Web.Tests" />
+    <InternalsVisibleTo Include="RDCore.Web.Host" />
   </ItemGroup>
 
 </Project>

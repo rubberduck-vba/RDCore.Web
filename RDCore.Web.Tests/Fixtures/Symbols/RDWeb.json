@@ -686,6 +686,12 @@
           ]
         },
         {
+          "name": "HostConfiguration",
+          "type": "Configuration",
+          "description": "The host\u0027s configuration, which RDWeb gives a parameter declared As RDWeb.Configuration.",
+          "isHidden": true
+        },
+        {
           "name": "ResponseOf",
           "type": "Response",
           "description": "What the host answers for a value an action, filter or hook returned: a result\u0027s parts, or the value as the body.",
