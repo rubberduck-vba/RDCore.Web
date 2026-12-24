@@ -146,13 +146,15 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             return new RDWebHostApplication(app, null, null, null, null, []);
         }
 
-        // the RDWeb library's provider, the application's own: its HTTP client has the options of the application's configuration.
+        // the RDWeb library's provider, the application's own: its HTTP client has the options of the application's configuration, and every machine's
+        // RDWeb.Configuration has the values the configuration has now, as Program.Run's builder has them.
+        var settings = ConfigurationOf(app.Configuration);
         RDWebLibraryFactory? libraries = null;
         IComposedProgram? program = null;
         RDWebMachinePool? pool = null;
         try
         {
-            libraries = new RDWebLibraryFactory(app.Configuration.GetSection(HttpSection).Get<RDWebHttpOptions>() ?? new());
+            libraries = new RDWebLibraryFactory(app.Configuration.GetSection(HttpSection).Get<RDWebHttpOptions>() ?? new(), settings);
             program = await load(Path.GetFullPath(composition),
                 new ComposedProgramOptions
                 {
@@ -170,7 +172,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
             Dictionary<RDWebEndpoint, RDWebDispatch>? dispatches = null;
             if (RDWebDispatchPlanner.Applies(modules, services, endpoints))
             {
-                var configuration = await RDWebStartup.RunAsync(program, modules, ConfigurationOf(app.Configuration), cancellationToken);
+                var configuration = await RDWebStartup.RunAsync(program, modules, settings, cancellationToken);
                 var planner = RDWebDispatchPlanner.Create(modules, configuration, services, schemes);
                 // ASP.NET Core's authorization reads a policy by its name from the application's options, which nothing reads before it starts.
                 var authorization = app.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
@@ -246,7 +248,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         return options;
     }
 
-    // the host's configuration as Program.Run's builder is given it: each key that has a value, with its value, as a string.
+    // the host's configuration as RD-VBA reads it, from Program.Run's builder and from a parameter As RDWeb.Configuration: each key that
+    // has a value, with its value, as a string.
     private static JsonObject ConfigurationOf(IConfiguration configuration)
     {
         var values = new JsonObject();

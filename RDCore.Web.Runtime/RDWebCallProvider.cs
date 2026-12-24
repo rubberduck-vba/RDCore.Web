@@ -20,7 +20,8 @@ namespace RDCore.Web.Runtime;
 /// A value an object keeps for the program, such as a result's body, is held for that object (<see cref="IExtensionRuntime.Hold"/>), and goes with it.
 /// <c>HttpClient.Send</c> calls out through the factory's client (<see cref="RDWebHttpClient"/>), which the session shares with every other.
 /// </remarks>
-internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSession session, RDWebHttpClient http) : IExternalCallProvider
+internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSession session, RDWebHttpClient http, RDWebConfiguration hostConfiguration)
+    : IExternalCallProvider
 {
     internal const string Library = "RDWeb";
 
@@ -167,13 +168,16 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         }
     }
 
-    // Requests: the request's context, from the host's request, and the response of the value an action, a filter or a hook returned.
+    // Requests: the request's context, from the host's request, the host's configuration, which the factory holds, and the response of the value an
+    // action, a filter or a hook returned.
     private RuntimeSemanticsEvaluationResult RequestsMember(ExtensionCall call, string member)
     {
         switch (member)
         {
             case "CONTEXTOF":
                 return Object(RDWebRequestContext.Of(RDWebJson.Parse(String(call, 0))));
+            case "HOSTCONFIGURATION":
+                return Object(hostConfiguration);
             case "RESPONSEOF":
                 return call.TryHandle<RDWebResult>(0, out var result)
                     ? Kept(new RDWebResponse(true, result.StatusCode, result.Location, result.Detail), result.Body)

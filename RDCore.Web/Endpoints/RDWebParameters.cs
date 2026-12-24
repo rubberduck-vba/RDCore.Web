@@ -10,6 +10,9 @@ internal static class RDWebParameters
     // the library's class an action or a factory declares a parameter as to be given the request (RDWeb.RequestContext).
     public const string RequestContext = "RequestContext";
 
+    // the library's class an action or a factory declares a parameter as to be given the host's configuration (RDWeb.Configuration).
+    public const string Configuration = "Configuration";
+
     // the library's name, as a type's qualifier writes it.
     public const string Library = "RDWeb";
 
@@ -36,7 +39,14 @@ internal static class RDWebParameters
     // whether a parameter is declared as the library's RequestContext: As RDWeb.RequestContext, or As RequestContext when the program has no module of
     // that name of its own, which an unqualified name would name first.
     public static bool IsRequestContext(ParameterDeclarationNode parameter, Func<string, bool> isProgramModule)
-        => ObjectTypeOf(parameter) is not null && IsLibraryClass(parameter.Children.OfType<AsTypeExpressionNode>().First(), RequestContext, isProgramModule);
+        => IsDeclaredAs(parameter, RequestContext, isProgramModule);
+
+    // whether a parameter is declared as the library's Configuration: named as IsRequestContext has it.
+    public static bool IsConfiguration(ParameterDeclarationNode parameter, Func<string, bool> isProgramModule)
+        => IsDeclaredAs(parameter, Configuration, isProgramModule);
+
+    private static bool IsDeclaredAs(ParameterDeclarationNode parameter, string name, Func<string, bool> isProgramModule)
+        => ObjectTypeOf(parameter) is not null && IsLibraryClass(parameter.Children.OfType<AsTypeExpressionNode>().First(), name, isProgramModule);
 
     // whether a Function is declared as the library's Result, whose status and body are the response's when the request is dispatched: As RDWeb.Result,
     // or As Result when the program has no module of that name of its own.

@@ -10,7 +10,8 @@ namespace RDCore.Web.Diagnostics;
 /// </summary>
 /// <remarks>
 /// A request has one body, which binds one parameter. Each further parameter the route does not bind binds from the query string, as a <c>GET</c>'s do. It
-/// is reported at each such parameter, as a warning: a caller that sends it in the body does not reach it. Only an action that takes a body is read
+/// is reported at each such parameter, as a warning: a caller that sends it in the body does not reach it. A parameter RDWeb gives by its type
+/// (<see cref="Endpoints.RDWebEndpoint.ContextParameters"/>) binds from neither, and is not reported. Only an action that takes a body is read
 /// (<see cref="Endpoints.RDWebAnnotations.BindsBody"/>); a <c>GET</c>, a <c>HEAD</c> and an <c>OPTIONS</c> never are, nor is a <c>DELETE</c> with no
 /// <c>'@FromBody</c>.
 /// </remarks>
@@ -28,7 +29,8 @@ public sealed class SeveralBodyParametersAnalyzer : IModuleAnalyzer
             foreach (var endpoint in endpoints)
             {
                 var unbound = action.Parameters.Where(parameter => !IsNamed(endpoint.RouteParameters, parameter.Name)
-                    && !string.Equals(parameter.Name, endpoint.BodyParameter, StringComparison.OrdinalIgnoreCase));
+                    && !string.Equals(parameter.Name, endpoint.BodyParameter, StringComparison.OrdinalIgnoreCase)
+                    && !IsNamed(endpoint.ContextParameters, parameter.Name));
                 foreach (var parameter in unbound.Where(reported.Add))
                 {
                     yield return new AnalyzerFinding(RDWebDiagnostics.SeveralBodyParameters, parameter.NameRange ?? parameter.SourceLocation.Range,

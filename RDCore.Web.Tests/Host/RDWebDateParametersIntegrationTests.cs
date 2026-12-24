@@ -1,6 +1,4 @@
 using RDCore.Runtime.Hosting;
-using RDCore.SDK.Runtime.Hosting;
-using RDCore.SDK.Workspace;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
@@ -35,24 +33,6 @@ public sealed class RDWebDateParametersIntegrationTests
         ("body", _ => "body", date => $"\"{date}\""),
         ("member", _ => "member", date => $"{{\"Arrival\":\"{date}\"}}"),
     ];
-
-    // the program, and how many machines it made.
-    private sealed class CountedProgram(IComposedProgram program) : IComposedProgram
-    {
-        private int _made;
-
-        public int Made => Volatile.Read(ref _made);
-
-        public IReadOnlyList<RDCoreDocument> Documents => program.Documents;
-
-        public ValueTask<IProgramMachine> CreateMachineAsync(CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _made);
-            return program.CreateMachineAsync(cancellationToken);
-        }
-
-        public ValueTask DisposeAsync() => program.DisposeAsync();
-    }
 
     public TestContext TestContext { get; set; } = null!;
 

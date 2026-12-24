@@ -25,8 +25,8 @@ public static class RDWebEndpointReader
     /// <param name="moduleName">The module's name.</param>
     /// <returns>
     /// One endpoint for each HTTP method annotation of each public procedure, in the order they are written; none for a module that is not a controller. A
-    /// <c>Private</c> or <c>Friend</c> procedure serves no endpoint. A parameter declared <c>As RequestContext</c> is the library's
-    /// (<see cref="RDWebEndpoint.ContextParameters"/>).
+    /// <c>Private</c> or <c>Friend</c> procedure serves no endpoint. A parameter declared <c>As RequestContext</c> or <c>As Configuration</c> is
+    /// the library's (<see cref="RDWebEndpoint.ContextParameters"/>).
     /// </returns>
     /// <exception cref="RDWebEndpointException">
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
@@ -39,8 +39,8 @@ public static class RDWebEndpointReader
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null);
 
-    // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext is the library's when the program has no
-    // module of that name.
+    // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext or As Configuration is the library's when the
+    // program has no module of that name.
     // An annotation the host reads is refused, before any endpoint is read, when its arguments do not match its declaration. An annotation that text names is
     // looked for first, in all the module's trivia: the annotation the text follows may be attached to a variable, or to nothing.
     private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule)

@@ -200,11 +200,14 @@ The argument is a string literal: the name of a parameter of the procedure. The 
 
 ### Static Semantics
 
+A parameter that RDWeb gives by its type ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)) is bound by neither the body nor the query string, and the
+rules below leave it out.
+
 |Case|Effect|
 |---|---|
 |A `POST`, `PUT`, `PATCH` or `DELETE` endpoint|The body binds to the parameter named, matched without regard to case and written as the procedure spells it. The other parameters the route does not bind are bound from the query string.|
 |A `GET`, `HEAD` or `OPTIONS` endpoint|None: it binds no body, whatever `'@FromBody` names.|
-|A name that is not a parameter of the procedure|An error: `FromAnnotation` throws `RDWebEndpointException`, whose message names the parameter, the module and the procedure.|
+|A name that is not a parameter of the procedure, or is that of one RDWeb gives by its type|An error: `FromAnnotation` throws `RDWebEndpointException`, whose message names the parameter, the module and the procedure.|
 |A name that is a parameter the route binds|The same error.|
 
 A `POST`, a `PUT` or a `PATCH` with no `'@FromBody` still binds its body, to the first parameter the route does not bind; a `DELETE` binds none. Diagnostic
@@ -299,8 +302,8 @@ an object of the class ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 |Name|The type a parameter declares to be given the service. The class is that type, or names it in an `Implements` statement ([**MS-VBAL §5.2.4.2** Implements Directive](https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/da526020-9b41-44a6-a5f3-47a7ac255a9e)). Without it, the class's own name.|
 |Lifetime|`Scoped` (one object per request), `Transient` (one for each parameter that needs it) or `Singleton` (one per machine), in any case. Without it, `Scoped`.|
 
-The object is a `New` one, or, for a class with a default instance, the one its `Create` function returns, run on the default instance. Names are compared
-without regard to case (**MS-VBAL §3.3.5** Identifier Tokens).
+The object is a `New` one, or, for a class with a default instance, the one its `Create` function returns, run on the default instance. `Create` can take
+other services, the request's context and the host's configuration. Names are compared without regard to case (**MS-VBAL §3.3.5** Identifier Tokens).
 `Read` throws `RDWebServiceException` for a `'@Service` that is not in a class module, a lifetime that is none of these, or a class that is not the type
 its name is and does not implement it. Two classes that declare one name are [RDW00005](../diagnostics/rdw00005.md). A registration that `Program.Run`
 makes of the same name wins over the class ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).

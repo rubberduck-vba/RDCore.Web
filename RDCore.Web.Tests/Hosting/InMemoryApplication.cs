@@ -6,7 +6,7 @@ using System.Text;
 
 namespace RDCore.Web.Tests.Hosting;
 
-// an application served in memory, with no socket (TestServer), and the answers to what the test posts to it.
+// an application served in memory, with no socket (TestServer), and the answers to what the test sends it.
 internal sealed class InMemoryApplication : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -27,6 +27,12 @@ internal sealed class InMemoryApplication : IAsyncDisposable
         map(app);
         await app.StartAsync(token);
         return new InMemoryApplication(app);
+    }
+
+    public async Task<(HttpStatusCode Status, string Body)> GetAsync(string path, CancellationToken token)
+    {
+        using var response = await _client.GetAsync(path, token);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(token));
     }
 
     // a request that ends with an exception is a 500 whose body is the exception, which TestServer gives its client where Kestrel answers 500.

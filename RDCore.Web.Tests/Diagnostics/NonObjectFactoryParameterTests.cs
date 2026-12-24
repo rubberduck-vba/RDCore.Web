@@ -115,6 +115,7 @@ public sealed class NonObjectFactoryParameterTests
     [DataRow("IOrderRepository", null)]
     [DataRow("Object", null)]
     [DataRow("RequestContext", "RDWeb")]
+    [DataRow("Configuration", "RDWeb")]
     [DataRow("Collection", "VBA")]
     public void AParameterOfAnObjectType_ByItsDeclaration_IsNotReported(string type, string? qualifier)
         => Assert.IsEmpty(Findings(Controller(Parameter("service", type, 0, qualifier: qualifier))));

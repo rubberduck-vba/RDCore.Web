@@ -373,7 +373,7 @@
         },
         {
           "name": "AddSingleton",
-          "description": "Registers a service made once per machine: name is the type a parameter declares, factory a Module.Function that returns one.",
+          "description": "Registers a service made once per machine: on the pool it lasts one request, and only a kept machine keeps it. Name is a parameter\u0027s type, factory a Module.Function.",
           "parameters": [
             {
               "name": "Name",
@@ -684,6 +684,12 @@
               "isByVal": true
             }
           ]
+        },
+        {
+          "name": "HostConfiguration",
+          "type": "Configuration",
+          "description": "The host\u0027s configuration, which RDWeb gives a parameter declared As RDWeb.Configuration.",
+          "isHidden": true
         },
         {
           "name": "ResponseOf",
