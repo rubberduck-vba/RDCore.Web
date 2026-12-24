@@ -203,7 +203,7 @@ the class has `VB_PredeclaredId = True`.
 |`Run` returns|`app.Run()`|
 
 There is no `app.Run()` to call. The host runs `Program.Run` once, when it starts, and serves requests once `Run` returns. If `Run` ends in an error, or
-a type that a parameter declares is not registered, the host stops and says why.
+a parameter asks for a service that is not registered, the host stops and says why.
 
 ### Read a setting
 

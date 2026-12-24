@@ -185,7 +185,7 @@ Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNote
 End Function
 ```
 
-Un contrôleur les déclare comme paramètres de son `Create`, qui fait le contrôleur de chaque requête :
+Un contrôleur les déclare comme paramètres de son `Create`, qui crée le contrôleur de chaque requête :
 
 ```vb
 Public Function Create(ByVal calculator As IQuoteCalculator, ByVal notes As IQuoteNotes) As QuotesController
@@ -196,7 +196,7 @@ Public Function Create(ByVal calculator As IQuoteCalculator, ByVal notes As IQuo
 End Function
 ```
 
-Pour une requête, RDWeb fait la liste de prix et les notes, puis le calculateur, puis le contrôleur. `Create` s'exécute sur l'instance par défaut de la
+Pour une requête, RDWeb crée la liste de prix et les notes, puis le calculateur, puis le contrôleur. `Create` s'exécute sur l'instance par défaut de la
 classe : la classe a donc `VB_PredeclaredId = True`.
 
 |RDCore.Web|ASP.NET Core|
@@ -208,7 +208,7 @@ classe : la classe a donc `VB_PredeclaredId = True`.
 |`Run` se termine|`app.Run()`|
 
 Il n'y a pas de `app.Run()` à appeler. L'hôte exécute `Program.Run` une fois, à son démarrage, et sert les requêtes une fois que `Run` se termine. Si
-`Run` finit par une erreur, ou si un type que déclare un paramètre n'est pas inscrit, l'hôte s'arrête et dit pourquoi.
+`Run` finit par une erreur, ou si un paramètre demande un service qui n'est pas inscrit, l'hôte s'arrête et dit pourquoi.
 
 ### Lire un paramètre de configuration
 
@@ -246,9 +246,9 @@ qui le démarre, comme ci-dessus.
 
 ### Combien de temps dure un service
 
-|Inscrit avec|Un nouvel objet est fait|
+|Inscrit avec|Un nouvel objet est créé|
 |---|---|
-|`AddScoped`|Pour chaque requête. Tout ce que fait la requête reçoit le même : le calculateur ajoute une note, et le contrôleur la lit.|
+|`AddScoped`|Pour chaque requête. Tout ce qui est créé pour la requête reçoit le même : le calculateur ajoute une note, et le contrôleur la lit.|
 |`AddTransient`|Pour chaque paramètre qui en a besoin.|
 |`AddSingleton`|Pour chaque machine. Une machine du bassin s'en défait après chaque requête : il y dure donc une requête, comme un service `Scoped`. Il ne survit à la requête que sur une [machine gardée](specs/rdweb.6.0.machines.md#62-kept-machines).|
 
