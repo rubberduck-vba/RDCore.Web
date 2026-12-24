@@ -1,0 +1,153 @@
+name: Release packages
+
+# A v<VersionPrefix>[-suffix] tag on main makes the RDWeb extension's package for each system, with the rdc of the RDCore release that RDCoreHostingVersion
+# names. The packages are unsigned, and stay files of this run: they aren't attached to the release. A pull request to main that changes this workflow, a
+# project file, Directory.Build.props or NOTICE.md makes and checks them, and keeps none.
+on:
+ push:
+  tags: ['v*']
+ pull_request:
+  branches: [main]
+  paths: ['.github/workflows/release.yml', 'Directory.Build.props', '**/*.csproj', 'NOTICE.md']
+
+permissions:
+ contents: read
+
+env:
+ # keeps the first-run banner out of the properties read below.
+ DOTNET_NOLOGO: true
+
+jobs:
+ packages:
+  runs-on: ubuntu-latest
+  timeout-minutes: 30
+  defaults:
+   run:
+    shell: bash
+
+  steps:
+   # full history, so that origin/main is there to check a tag against.
+   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+     with:
+      fetch-depth: 0
+      persist-credentials: false
+
+   - name: Setup .NET
+     uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+     with:
+      dotnet-version: 11.0
+
+   # the tag reaches the script through the runner's own variables only, and goes no further unless it has the form of a version.
+   - name: Read the versions
+     run: |
+       property() { dotnet msbuild RDCore.Web.Host/RDCore.Web.Host.csproj "-getProperty:$1"; }
+       prefix=$(property VersionPrefix)
+       platform=$(property RDCoreHostingVersion)
+       suffix=pr
+       if [ "$GITHUB_REF_TYPE" = tag ]; then
+         [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-([0-9A-Za-z.-]+))?$ && "${BASH_REMATCH[1]}" = "$prefix" ]] \
+           || { echo "::error::The tag must be v$prefix or v$prefix-<suffix>."; exit 1; }
+         suffix=${BASH_REMATCH[3]}
+         git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tag is not on main."; exit 1; }
+       fi
+       echo "SUFFIX=$suffix" >> "$GITHUB_ENV"
+       echo "PLATFORM=$platform" >> "$GITHUB_ENV"
+
+   # the attestation says that RDCore's own release workflow built this archive, on GitHub's runners, for that version's tag.
+   - name: Get the platform
+     env:
+      GH_TOKEN: ${{ github.token }}
+     run: |
+       archive="rdcore-$PLATFORM-linux-x64.tar.gz"
+       gh release download "v$PLATFORM" --repo rubberduck-vba/RDCore --pattern "$archive" --dir "$RUNNER_TEMP"
+       gh attestation verify "$RUNNER_TEMP/$archive" --repo rubberduck-vba/RDCore --deny-self-hosted-runners \
+         --signer-workflow rubberduck-vba/RDCore/.github/workflows/release.yml --source-ref "refs/tags/v$PLATFORM"
+       mkdir "$RUNNER_TEMP/platform"
+       tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/platform"
+
+   - name: Make the packages
+     run: |
+       for rid in linux-x64 win-x64 win-arm64 osx-x64 osx-arm64; do
+         install=()
+         # this machine's own is installed too: the platform refuses one built on another minor version of RDCore.SDK.
+         if [ "$rid" = linux-x64 ]; then install=(--install); fi
+         "$RUNNER_TEMP/platform/rdc" publish-ext RDCore.Web.Host/RDCore.Web.Host.csproj --title RDCore.Web --rid "$rid" \
+           --description "RDCore.Web: the diagnostics of the endpoints of RD-VBA controllers." \
+           --output "$RUNNER_TEMP/packages" "${install[@]}" \
+           -- "-p:VersionSuffix=$SUFFIX" "-p:RDCorePlatformNotices=$RUNNER_TEMP/platform/THIRD-PARTY-NOTICES.txt"
+       done
+
+   # the licence of every assembly and native library a zip holds goes with it, RDCore's own included: its package is in the platform's notices, or
+   # NOTICE.md names it. The platform's notices are those of linux-x64, and say nothing of RDCore.Runtime.Hosting, which is the platform's own code. A package's own
+   # third-party notices are in the zip too, word for word.
+   - name: Check the packages
+     shell: pwsh
+     run: |
+       function Read-Entry($archive, $name) {
+         $entry = $archive.GetEntry($name)
+         if (-not $entry) { return '' }
+         $reader = [IO.StreamReader]::new($entry.Open())
+         try { $reader.ReadToEnd() } finally { $reader.Dispose() }
+       }
+       # the whole name: Microsoft.IdentityModel.Protocols is also the start of another one.
+       function Test-Named($notice, $name) { $notice -match "(?<![\w.-])$([regex]::Escape($name))(?![\w-]|\.\w)" }
+       $listed = @{}
+       $platform = Get-Content -LiteralPath "$env:RUNNER_TEMP/platform/THIRD-PARTY-NOTICES.json" -Raw | ConvertFrom-Json
+       foreach ($package in $platform.packages) { $listed["$($package.package)/$($package.version)"] = $true }
+       $expected = 'extension.manifest.json', 'LICENSE-GPLv3.md', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'Symbols/RDWeb.json', 'wwwroot/index.html', 'RDCore.Web.Host.deps.json'
+       $cache = $env:NUGET_PACKAGES ? $env:NUGET_PACKAGES : "$HOME/.nuget/packages"
+       $zips = @(Get-ChildItem -Path "$env:RUNNER_TEMP/packages" -Filter *.zip -File)
+       $problems = @(
+         if ($zips.Count -ne 5) { "There must be five packages: found $($zips.Count)." }
+         foreach ($zip in $zips) {
+           Write-Host "$($zip.Name)  $($zip.Length) bytes  sha256 $((Get-FileHash -LiteralPath $zip.FullName).Hash.ToLowerInvariant())"
+           $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+           try {
+             $names = @($archive.Entries.FullName)
+             foreach ($name in $expected) { if ($names -cnotcontains $name) { "$($zip.Name) has no $name." } }
+             foreach ($name in $names) { if ($name -match '(^|/)lib(Skia|HarfBuzz)Sharp\.pdb$') { "$($zip.Name) has $name." } }
+             $notice = Read-Entry $archive 'NOTICE.md'
+             $deps = Read-Entry $archive 'RDCore.Web.Host.deps.json' | ConvertFrom-Json -AsHashtable
+             foreach ($key in $deps.libraries.Keys) {
+               $id = $key.Split('/')[0]
+               if ($deps.libraries[$key].type -ne 'package') { continue }
+               $folder = "$cache/$($deps.libraries[$key].path)"
+               if (-not (Test-Path -LiteralPath $folder)) { "$($zip.Name): $key is not in $cache, so its notices can't be read." }
+               else {
+                 foreach ($file in Get-ChildItem -LiteralPath $folder -File | Where-Object Name -like 'THIRD-PARTY-NOTICES.*') {
+                   $name = "THIRD-PARTY-NOTICES.$id.txt"
+                   if ((Read-Entry $archive $name) -cne [IO.File]::ReadAllText($file.FullName)) { "$($zip.Name) has no $name with the notices of $key." }
+                 }
+               }
+             }
+             # what brings each file, and the names NOTICE.md may give it: an assembly's own, or a native library's package.
+             $owners = @{}
+             $target = $deps.targets[$deps.runtimeTarget.name]
+             foreach ($key in $target.Keys) {
+               foreach ($path in $target[$key].runtime.Keys) { $leaf = $path.Split('/')[-1]; $owners[$leaf] = @{ Key = $key; Names = $leaf, ($leaf -replace '\.dll$') } }
+               foreach ($path in $target[$key].native.Keys) { $owners[$path.Split('/')[-1]] = @{ Key = $key; Names = @($key.Split('/')[0]) } }
+             }
+             foreach ($name in $names) {
+               if ($name -notmatch '\.(dll|so|dylib)$' -or $name -match '\.resources\.dll$') { continue }
+               $owner = $owners[$name.Split('/')[-1]]
+               if (-not $owner) { "$($zip.Name) has $name, which nothing in its deps.json brings."; continue }
+               if ($listed.ContainsKey($owner.Key)) { continue }
+               if (-not ($owner.Names | Where-Object { Test-Named $notice $_ })) { "$($zip.Name): the licence of $name ($($owner.Key)) is in neither the platform's notices nor NOTICE.md." }
+             }
+           }
+           finally { $archive.Dispose() }
+         }
+       )
+       foreach ($problem in $problems) { Write-Host "::error::$problem" }
+       if ($problems.Count -gt 0) { exit 1 }
+
+   # a pull request's packages are untrusted: none leaves the run.
+   - name: Keep the packages
+     if: github.event_name == 'push'
+     uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+     with:
+      name: extension-packages
+      path: ${{ runner.temp }}/packages/*.zip
+      if-no-files-found: error
+      retention-days: 90
+      compression-level: 0

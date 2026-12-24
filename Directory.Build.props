@@ -14,8 +14,12 @@
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- RDCore.Web is an extension, published by PublishExtension.ps1: no project makes a package. -->
+    <!-- RDCore.Web is an extension, published by PublishExtension.ps1, and packed by release.yml: no project makes a NuGet package. -->
     <IsPackable>false</IsPackable>
+    <!-- every assembly is IL for any architecture, whatever system it is published for. Left unset, a publish for a system makes each assembly that
+         system's architecture's alone (the .NET SDK infers PlatformTarget from the RID), and the rdc that describes the extension, on another
+         architecture, can't load it. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
   </PropertyGroup>
 
   <!-- what every assembly says about itself. A project states its own title and description. -->
