@@ -155,8 +155,9 @@ public sealed record class RDWebEndpoint
     /// <returns>The endpoint; <see langword="null"/> when the annotation is not one of an HTTP method (<see cref="RDWebAnnotations.HttpMethodOf"/>).</returns>
     /// <exception cref="RDWebEndpointException">
     /// The route is not a valid route template, or it names a route parameter that is neither a parameter of the procedure nor the machine's key; for a
-    /// <c>POST</c>, <paramref name="bodyParameter"/> is not a parameter of the procedure, or is one the route binds; <paramref name="keptMachineKey"/> is
-    /// not a parameter of the route; or <paramref name="makesMachine"/> is <see langword="true"/> and <paramref name="keptMachineKey"/> is
+    /// <c>POST</c>, <paramref name="bodyParameter"/> is not a parameter of the procedure, or is one the route binds or one of
+    /// <paramref name="contextParameters"/>; <paramref name="keptMachineKey"/> is not a parameter of the route; or
+    /// <paramref name="makesMachine"/> is <see langword="true"/> and <paramref name="keptMachineKey"/> is
     /// <see langword="null"/>.
     /// </exception>
     public static RDWebEndpoint? FromAnnotation(string moduleName, string? controllerRoute, string procedureName, IReadOnlyList<string> parameters,

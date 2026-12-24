@@ -192,7 +192,7 @@ a type that a parameter declares is not registered, the host stops and says why.
 
 ### Read a setting
 
-A service's function, a controller's `Create`, a filter or an action that declares a parameter `As RDWeb.Configuration` is given the host's settings, as
+A service's function, a controller's `Create`, a filter or an action that declares a parameter `As RDWeb.Configuration` is given every setting of the host, as
 ASP.NET Core gives an `IConfiguration`. Nothing registers it:
 
 ```vb

@@ -197,8 +197,8 @@ Il n'y a pas de `app.Run()` à appeler. L'hôte exécute `Program.Run` une fois,
 
 ### Lire un paramètre de configuration
 
-La fonction d'un service, le `Create` d'un contrôleur, un filtre ou une action qui déclare un paramètre `As RDWeb.Configuration` reçoit la configuration de
-l'hôte, comme ASP.NET Core donne un `IConfiguration`. Rien ne l'inscrit :
+La fonction d'un service, le `Create` d'un contrôleur, un filtre ou une action qui déclare un paramètre `As RDWeb.Configuration` reçoit toute la configuration
+de l'hôte, comme ASP.NET Core donne un `IConfiguration`. Rien ne l'inscrit :
 
 ```vb
 Public Function Mailer(ByVal settings As RDWeb.Configuration) As IMailer

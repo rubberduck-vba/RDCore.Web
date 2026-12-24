@@ -5,6 +5,9 @@ machine as JSON, and [§8.2](rdweb.8.0.json-values.md#82-from-json-to-vba) conve
 [model binding](https://learn.microsoft.com/aspnet/core/mvc/models/model-binding): every route and query string value is a string, and a body is the JSON it
 holds.
 
+A parameter declared `As RDWeb.RequestContext` or `As RDWeb.Configuration` is bound by none of the three: RDWeb gives it its value
+([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), and the rules of this chapter leave it out.
+
 ```vb
 '@Controller("api/orders")
 Option Explicit

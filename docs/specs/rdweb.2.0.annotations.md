@@ -193,11 +193,14 @@ The argument is a string literal: the name of a parameter of the procedure. The 
 
 ### Static Semantics
 
+A parameter that RDWeb gives by its type ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)) is bound by neither the body nor the query string, and the
+rules below leave it out.
+
 |Case|Effect|
 |---|---|
 |A `POST`, `PUT`, `PATCH` or `DELETE` endpoint|The body binds to the parameter named, matched without regard to case and written as the procedure spells it. The other parameters the route does not bind are bound from the query string.|
 |A `GET`, `HEAD` or `OPTIONS` endpoint|None: it binds no body, whatever `'@FromBody` names.|
-|A name that is not a parameter of the procedure|An error: `FromAnnotation` throws `RDWebEndpointException`, whose message names the parameter, the module and the procedure.|
+|A name that is not a parameter of the procedure, or is that of one RDWeb gives by its type|An error: `FromAnnotation` throws `RDWebEndpointException`, whose message names the parameter, the module and the procedure.|
 |A name that is a parameter the route binds|The same error.|
 
 A `POST`, a `PUT` or a `PATCH` with no `'@FromBody` still binds its body, to the first parameter the route does not bind; a `DELETE` binds none. Diagnostic

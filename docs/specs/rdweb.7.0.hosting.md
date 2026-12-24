@@ -135,12 +135,12 @@ A service's lifetime says when another object of it is made:
 An ASP.NET Core singleton is one object for the whole application. A counter or a cache in an RDWeb singleton is empty again at the pool's next request.
 
 Each parameter of a factory, a filter or a service's function is given the service its declared type names, made first. Two types of the
-library need no registration, and an action's parameter is given them too, where neither the route, the query string nor the body binds it:
+library need no registration, and an action's parameter is given them too. Neither the route, the query string nor the body binds such a parameter.
 
 |Declared as|Given|
 |---|---|
 |`RDWeb.RequestContext`|The request's context. A singleton cannot take it.|
-|`RDWeb.Configuration`|The host's configuration, as `Program.Run` reads it with `builder.Configuration`: `settings.Item("Mail:Host")` is the setting's value, a string, or `Empty` for a key with no value.|
+|`RDWeb.Configuration`|The host's configuration, every setting of it, as `Program.Run` reads it with `builder.Configuration`: `settings.Item("Mail:Host")` is the setting's value, a string, or `Empty` for a key with no value.|
 
 Without `RDWeb.`, each name is the library's class unless the program has a module of that name. The host reads its configuration once, when it starts:
 a setting that changes later is read at the next start.
