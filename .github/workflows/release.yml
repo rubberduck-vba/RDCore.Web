@@ -8,7 +8,7 @@ on:
   tags: ['v*']
  pull_request:
   branches: [main]
-  paths: ['.github/workflows/release.yml', 'Directory.Build.props', 'RDCore.Web.Host/RDCore.Web.Host.csproj', 'NOTICE.md']
+  paths: ['.github/workflows/release.yml', 'Directory.Build.props', '**/*.csproj', 'NOTICE.md']
 
 permissions:
  contents: read
