@@ -98,7 +98,7 @@ public sealed class RDWebStaticPagesTests
         string? token = null)
         => SendAsync(host, method, path, TestContext.CancellationToken, accept, ifNoneMatch, token);
 
-    private Task<string> BodyOf(HttpResponseMessage response) => response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+    private Task<string> BodyAsync(HttpResponseMessage response) => response.Content.ReadAsStringAsync(TestContext.CancellationToken);
 
     [TestMethod]
     [DataRow("/about", "about.html")]
@@ -122,7 +122,7 @@ public sealed class RDWebStaticPagesTests
         Assert.AreEqual(expected, head.StatusCode, "HEAD");
         if (file is not null)
         {
-            Assert.AreEqual(file, await BodyOf(get));
+            Assert.AreEqual(file, await BodyAsync(get));
             Assert.AreEqual("text/html", get.Content.Headers.ContentType?.MediaType);
             Assert.AreEqual(file.Length, head.Content.Headers.ContentLength);
         }
@@ -144,7 +144,7 @@ public sealed class RDWebStaticPagesTests
         Assert.AreEqual(status, response.StatusCode);
         if (file is not null)
         {
-            Assert.AreEqual(file, await BodyOf(response));
+            Assert.AreEqual(file, await BodyAsync(response));
         }
     }
 
@@ -155,7 +155,7 @@ public sealed class RDWebStaticPagesTests
 
         using var response = await SendAsync(host, "GET", "/app.js");
 
-        Assert.AreEqual("app.js", await BodyOf(response));
+        Assert.AreEqual("app.js", await BodyAsync(response));
     }
 
     [TestMethod]
@@ -170,9 +170,9 @@ public sealed class RDWebStaticPagesTests
         using var form = await SendAsync(host, "GET", "/shop/contact");
         using var posted = await SendAsync(host, "POST", "/shop/contact");
 
-        Assert.AreEqual("shop/orders.html", await BodyOf(orders));
-        Assert.AreEqual("shop/contact.html", await BodyOf(form), "a route of another method does not answer 405 in its place");
-        Assert.AreEqual("\"ran\"", await BodyOf(posted));
+        Assert.AreEqual("shop/orders.html", await BodyAsync(orders));
+        Assert.AreEqual("shop/contact.html", await BodyAsync(form), "a route of another method does not answer 405 in its place");
+        Assert.AreEqual("\"ran\"", await BodyAsync(posted));
         Assert.AreEqual("Contact", program.Made.SelectMany(machine => machine.Invocations).Single().Procedure, "the hidden action never ran");
     }
 
@@ -196,7 +196,7 @@ public sealed class RDWebStaticPagesTests
         Assert.AreEqual("no-cache", HeaderOf(response, "Cache-Control"));
         Assert.IsNull(HeaderOf(response, "ETag"));
         Assert.AreEqual(page ? "text/html" : "application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var body = await BodyOf(response);
+        var body = await BodyAsync(response);
         if (page)
         {
             Assert.AreEqual("404.html".Length, response.Content.Headers.ContentLength);
@@ -217,7 +217,7 @@ public sealed class RDWebStaticPagesTests
         using var response = await SendAsync(host, "GET", "/nowhere", Browser);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.AreEqual("", await BodyOf(response));
+        Assert.AreEqual("", await BodyAsync(response));
     }
 
     [TestMethod]
@@ -235,7 +235,7 @@ public sealed class RDWebStaticPagesTests
         using var response = await SendAsync(host, method, address, Browser, token: what == "a reader's token" ? Token(Ada("Reader")) : null);
 
         Assert.AreEqual(status, response.StatusCode);
-        Assert.AreNotEqual("404.html", await BodyOf(response));
+        Assert.AreNotEqual("404.html", await BodyAsync(response));
         Assert.AreNotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
     }
 
@@ -247,7 +247,7 @@ public sealed class RDWebStaticPagesTests
         using var response = await SendAsync(host, "GET", $"{RDWebHostApplication.SwaggerPath}/index.html", Browser);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.AreNotEqual("404.html", await BodyOf(response));
+        Assert.AreNotEqual("404.html", await BodyAsync(response));
     }
 
     [TestMethod]
@@ -258,9 +258,9 @@ public sealed class RDWebStaticPagesTests
         using var about = await SendAsync(host, "GET", "/about", Browser);
         using var nowhere = await SendAsync(host, "GET", "/nowhere", Browser);
 
-        Assert.AreEqual("about.html", await BodyOf(about));
+        Assert.AreEqual("about.html", await BodyAsync(about));
         Assert.AreEqual(HttpStatusCode.NotFound, nowhere.StatusCode);
-        Assert.AreEqual("404.html", await BodyOf(nowhere));
+        Assert.AreEqual("404.html", await BodyAsync(nowhere));
     }
 
     [TestMethod]
@@ -314,11 +314,11 @@ public sealed class RDWebStaticPagesTests
         foreach (var response in new[] { address, script })
         {
             Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
-            Assert.AreEqual("", await BodyOf(response));
+            Assert.AreEqual("", await BodyAsync(response));
             Assert.IsNull(HeaderOf(response, "Cache-Control"));
         }
 
-        Assert.AreEqual("about.html", await BodyOf(file));
+        Assert.AreEqual("about.html", await BodyAsync(file));
         Assert.IsNull(HeaderOf(file, "Cache-Control"));
     }
 
