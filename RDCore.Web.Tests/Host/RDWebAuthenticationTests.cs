@@ -452,7 +452,7 @@ public sealed class RDWebAuthenticationTests
         Assert.IsLessThanOrEqualTo(1, program.Made.Count, "the pool made no machine: at most Program.Run's");
     }
 
-    // '@Authorize Admins is '@Authorize("Admins"), and an argument past the policy is a comment: '@Authorize("Admins", "Editors") is the Admins policy, and
+    // '@Authorize Admins is '@Authorize("Admins"), and an argument past the policy is ignored: '@Authorize("Admins", "Editors") is the Admins policy, and
     // Editors, which Program.Run does not add, is not read.
     [TestMethod]
     [DataRow("a name", "Reader", HttpStatusCode.Forbidden)]
@@ -474,13 +474,14 @@ public sealed class RDWebAuthenticationTests
         Assert.AreEqual(expected, status);
     }
 
-    // each annotation the host reads whose arguments the SDK still finds wrong against its declaration (a required one missing, or a number where text is):
+    // each annotation the host reads that the SDK finds wrong against its declaration (an argument missing, a number where text is, a word left over):
     // the host refuses to start, naming the annotation, where it is written and how it differs. Each document says its lines.
     [TestMethod]
     [DataRow("a key left out")]
     [DataRow("a key written as a number")]
     [DataRow("a policy written as a number")]
     [DataRow("a service named by a number")]
+    [DataRow("a word left over")]
     [DataRow("a factory left out")]
     public async Task AnAnnotationWhoseArgumentsDoNotMatchItsDeclaration_IsAStartupError_NamingWhereAndHow(string why)
     {
@@ -505,6 +506,12 @@ public sealed class RDWebAuthenticationTests
                     .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
                 Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Authorize, "Orders.GetOrder", 3,
                     Format(RDWebResources.Annotation_ArgumentOfWrongKind, "Policy", "Text"))),
+            // 0 '@Controller; 1 blank; 2 '@AllowAnonymous temporary; 3 '@HttpGet; 4 GetOrder.
+            "a word left over" => (ModuleDocument.Standard("Orders").Annotation(RDWebAnnotations.Controller, "api/orders").Blank()
+                    .AnnotationWithName(RDWebAnnotations.AllowAnonymous, "temporary")
+                    .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long")),
+                Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.AllowAnonymous, "Orders.GetOrder", 3,
+                    RDWebResources.Annotation_LeftoverText)),
             // 0 the class header; 1 '@Service 7.
             "a service named by a number" => (ModuleDocument.Class("Clock").AnnotationWithNumber(RDWebAnnotations.Service, 7).Function("Now"),
                 Format(RDWebResources.Startup_AnnotationArguments, RDWebAnnotations.Service, "Clock", 2,

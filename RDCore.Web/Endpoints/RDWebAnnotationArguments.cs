@@ -6,7 +6,7 @@ using System.Globalization;
 namespace RDCore.Web.Endpoints;
 
 // the arguments of RDWeb's annotations, as the SDK reads them against their declarations (RDWebAnnotationDeclarations): a name is read as its text, and an
-// argument past the last parameter is part of the comment. The host refuses to start on an annotation it reads whose arguments the SDK finds in error
+// argument past the last parameter is ignored. The host refuses to start on an annotation it reads whose arguments the SDK finds in error
 // (Refusal), rather than read one as left out; the diagnostics read only valid ones, and never throw.
 internal static class RDWebAnnotationArguments
 {
@@ -31,8 +31,11 @@ internal static class RDWebAnnotationArguments
         return null;
     }
 
-    // an error is an argument missing, or one not written as its parameter takes it.
-    private static string DescriptionOf(AnnotationArgumentMismatch error) => error.Kind is AnnotationArgumentMismatchKind.Missing
-        ? string.Format(CultureInfo.CurrentUICulture, RDWebResources.Annotation_ArgumentMissing, error.Parameter!.Name)
-        : string.Format(CultureInfo.CurrentUICulture, RDWebResources.Annotation_ArgumentOfWrongKind, error.Parameter!.Name, error.Parameter.Takes);
+    // an error is an argument missing, text left over after the annotation, which is no parameter's, or an argument not written as its parameter takes it.
+    private static string DescriptionOf(AnnotationArgumentMismatch error) => error.Kind switch
+    {
+        AnnotationArgumentMismatchKind.Missing => string.Format(CultureInfo.CurrentUICulture, RDWebResources.Annotation_ArgumentMissing, error.Parameter!.Name),
+        AnnotationArgumentMismatchKind.LeftoverText => RDWebResources.Annotation_LeftoverText,
+        _ => string.Format(CultureInfo.CurrentUICulture, RDWebResources.Annotation_ArgumentOfWrongKind, error.Parameter!.Name, error.Parameter.Takes),
+    };
 }

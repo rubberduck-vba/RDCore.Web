@@ -7,14 +7,14 @@ using RDCore.Web.Endpoints;
 namespace RDCore.Web.Diagnostics;
 
 /// <summary>
-/// <c>RDW00008</c> (<see cref="RDWebDiagnostics.MalformedKeptMachineKey"/>): a <c>'@KeptMachine</c> whose key is left out, or written as something other than
-/// a name or a string literal, such as a number.
+/// <c>RDW00008</c> (<see cref="RDWebDiagnostics.MalformedKeptMachineKey"/>): a <c>'@KeptMachine</c> whose key is left out or written as something other than
+/// a name or a string literal, such as a number, or that text follows with no colon.
 /// </summary>
 /// <remarks>
 /// The key names the route parameter whose value keys the controller's machines (<c>'@KeptMachine game</c>, <c>'@KeptMachine("game")</c>). The host
 /// refuses to start on a controller whose key does not match the annotation's declaration; this reports it in the editor first, as an error: at the
-/// annotation when the key is left out, and at the argument otherwise. The annotation is read against its declaration by the SDK, in the module of the file
-/// and in each of its blocks.
+/// annotation when the key is left out, at the argument when it is of the wrong kind, and at the text left over. The annotation is read
+/// against its declaration by the SDK, in the module of the file and in each of its blocks.
 /// </remarks>
 public sealed class MalformedKeptMachineKeyAnalyzer : IModuleAnalyzer
 {

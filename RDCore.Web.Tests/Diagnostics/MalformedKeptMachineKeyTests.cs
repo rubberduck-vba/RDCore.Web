@@ -13,8 +13,8 @@ using RDCore.Web.Endpoints;
 namespace RDCore.Web.Tests.Diagnostics;
 
 /// <summary>
-/// <c>RDW00008</c> (<see cref="MalformedKeptMachineKeyAnalyzer"/>): a <c>'@KeptMachine</c> whose key is left out or written as a number, reported as an error;
-/// one whose key is a string or a name is not. The parses are built as the parser builds them: each annotation inside the comment line that holds it.
+/// <c>RDW00008</c> (<see cref="MalformedKeptMachineKeyAnalyzer"/>): a <c>'@KeptMachine</c> whose key is left out or written as a number, or that text
+/// follows with no colon, reported as an error; one whose key is a string or a name is not. The parses are built as the parser builds them: each annotation inside the comment line that holds it.
 /// </summary>
 [TestClass]
 public sealed class MalformedKeptMachineKeyTests
@@ -28,7 +28,7 @@ public sealed class MalformedKeptMachineKeyTests
         => new() { Uri = File, Range = new SourceRange(line, start, line, end) };
 
     // line 0 '@Controller("api/games/{game}"), line 1 '@KeptMachine with the arguments given (none for null), from column 14; line 3 a Function.
-    private static ModuleParseResult Games(ExpressionNode? key, ExpressionNode? more = null)
+    private static ModuleParseResult Games(ExpressionNode? key, ExpressionNode? more = null, AnnotationLeftover? leftover = null)
     {
         SyntaxNode[] trivia =
         [
@@ -36,7 +36,7 @@ public sealed class MalformedKeptMachineKeyTests
             new AnnotationTriviaNode(Id(), Line(0), RDWebAnnotations.Controller,
                 [new LiteralExpressionNode(Id(), Line(0), new VBStringValue("api/games/{game}"))]),
             new CommentTriviaNode(Id(), Line(1), "'@KeptMachine"),
-            new AnnotationTriviaNode(Id(), Line(1), RDWebAnnotations.KeptMachine, [.. new[] { key, more }.OfType<ExpressionNode>()]),
+            new AnnotationTriviaNode(Id(), Line(1), RDWebAnnotations.KeptMachine, [.. new[] { key, more }.OfType<ExpressionNode>()]) { Leftover = leftover },
         ];
         return new()
         {
@@ -63,6 +63,20 @@ public sealed class MalformedKeptMachineKeyTests
         Assert.AreEqual(RDWebDiagnostics.MalformedKeptMachineKey, finding.Code);
         Assert.AreEqual(DiagnosticSeverity.Error, finding.Severity);
         Assert.AreEqual(at, Text(finding.Range));
+    }
+
+    // '@KeptMachine game one per game.
+    [TestMethod]
+    public void TextAfterTheKey_WithNoColon_IsReportedAsAnError_AtTheText()
+    {
+        var text = new SourceRange(1, 19, 1, 31);
+        var parse = Games(new SimpleNameExpressionNode(Id(), Line(1, 14, 18), "game"), leftover: new AnnotationLeftover(text));
+
+        var finding = Findings(parse).Single();
+
+        Assert.AreEqual(RDWebDiagnostics.MalformedKeptMachineKey, finding.Code);
+        Assert.AreEqual(DiagnosticSeverity.Error, finding.Severity);
+        Assert.AreEqual(Text(text), Text(finding.Range));
     }
 
     [TestMethod]
