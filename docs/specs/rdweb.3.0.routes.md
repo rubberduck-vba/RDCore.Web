@@ -69,7 +69,7 @@ procedure, and gives ASP.NET Core's reason. `{id` is one such route.
 
 ASP.NET Core routing matches a request's path to the route, without regard to case
 ([Routing in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/routing)). A path that matches no endpoint's route answers
-`404 Not Found`.
+`404 Not Found`, whose body [§7.5](rdweb.7.0.hosting.md#75-static-files) gives.
 
 ### Implementation
 

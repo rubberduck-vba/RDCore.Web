@@ -99,7 +99,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     public ImmutableArray<RDWebEndpoint> Endpoints { get; }
 
     /// <summary>
-    /// Builds the application. It serves the files of its web root (<c>wwwroot</c>, or <c>--webroot &lt;folder&gt;</c>), <c>index.html</c> at the root.
+    /// Builds the application. It serves the files of its web root (<c>wwwroot</c>, or <c>--webroot &lt;folder&gt;</c>), <c>index.html</c> at the root,
+    /// and as its section <c>RDWeb:StaticFiles</c> says; every answer has the headers of its section <c>RDWeb:ResponseHeaders</c>.
     /// Its configuration is ASP.NET Core's for its content root, over the <c>appsettings.json</c> beside the host.
     /// When its configuration names a composition (<see cref="CompositionKey"/>), it loads the program, is the external host of its machines
     /// (<see cref="ProgramExternalHost"/>), starts the machine pool and the kept machines with the options of their sections, and maps the endpoints of
@@ -112,7 +113,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// <exception cref="RDWebServiceException">A class's <c>'@Service</c> cannot be served, or two classes declare one service name.</exception>
     /// <exception cref="RDWebStartupException">
     /// <c>Program.Run</c> did not complete, or a factory, a filter or a service cannot be made with the services there are; an authentication scheme of
-    /// the configuration, or the schemes and policies <c>Program.Run</c> names, cannot be served; or a known proxy is not an IP address.
+    /// the configuration, or the schemes and policies <c>Program.Run</c> names, cannot be served; a known proxy is not an IP address; a header of
+    /// <c>RDWeb:ResponseHeaders</c> cannot be sent; or <c>RDWeb:StaticFiles:ImmutableFolder</c> is the web root itself.
     /// </exception>
     public static Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options, CancellationToken cancellationToken)
         => CreateAsync(options, ComposedProgramFile.LoadAsync, cancellationToken);
@@ -131,18 +133,33 @@ public sealed class RDWebHostApplication : IAsyncDisposable
         var schemes = RDWebAuthentication.Read(builder.Configuration);
         RDWebAuthentication.Register(builder.Services, schemes);
         var forwarded = ForwardedHeadersOf(builder.Configuration);
+        var staticFiles = RDWebStaticFiles.Read(builder.Configuration);
+        var headers = RDWebResponseHeaders.Read(builder.Configuration);
         configure?.Invoke(builder);
         var app = builder.Build();
 
-        // the proxy's scheme and address first, then the files, then the user and the endpoint's policy, before any endpoint runs.
+        // the site's headers first, for every answer; then the proxy's scheme and address, then the files, then the user and the endpoint's policy, before any
+        // endpoint runs.
+        var webRoot = app.Environment.WebRootFileProvider;
+        RDWebResponseHeaders.Use(app, headers);
         app.UseForwardedHeaders(forwarded);
+        staticFiles.UsePages(app, webRoot);
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        if (staticFiles.Options() is { } cached)
+        {
+            app.UseStaticFiles(cached);
+        }
+        else
+        {
+            app.UseStaticFiles();
+        }
+
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
         if (app.Configuration[CompositionKey] is not { Length: > 0 } composition)
         {
+            staticFiles.UseNotFoundPage(app, webRoot);
             return new RDWebHostApplication(app, null, null, null, null, []);
         }
 
@@ -203,6 +220,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
                 MapOpenApi(app, program, Path.GetFileNameWithoutExtension(composition), endpoints, dispatched: dispatches is not null);
             }
 
+            // after the Swagger page, which is a step with no endpoint.
+            staticFiles.UseNotFoundPage(app, webRoot);
             return new RDWebHostApplication(app, program, pool, kept, libraries, endpoints);
         }
         catch

@@ -33,6 +33,8 @@ dotnet run --project RDCore.Web.Host
 L'hôte écrit l'adresse où il écoute, `http://localhost:5000` par défaut;
 [Kestrel](https://learn.microsoft.com/fr-fr/aspnet/core/fundamentals/servers/kestrel) explique comment la changer. Ouvrez cette adresse dans un navigateur :
 l'hôte sert `index.html` depuis son dossier `wwwroot`, une page avec une case **Name** et un bouton **Call**. Sans programme, l'hôte ne sert que sa page.
+Avec `RDWeb:StaticFiles:HtmlPages` à `true`, une page `about.html` se trouve à `/about`
+([Static Files](specs/rdweb.7.0.hosting.md#75-static-files), en anglais).
 Ctrl+C arrête l'hôte.
 
 `RDWebHostApplicationTests.TheRoot_ServesThePage_WhichLoadsItsScript` fixe la page.

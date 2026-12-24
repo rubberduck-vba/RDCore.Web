@@ -30,7 +30,9 @@ dotnet run --project RDCore.Web.Host
 
 The host writes the address it listens on, `http://localhost:5000` by default; [Kestrel](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel)
 explains how to change it. Open that address in a browser: the host serves `index.html` from its `wwwroot` folder, a page with a **Name** box and a
-**Call** button. Without a program, the host serves its page only. Press Ctrl+C to stop the host.
+**Call** button. Without a program, the host serves its page only. With
+`RDWeb:StaticFiles:HtmlPages` set to `true`, a page `about.html` is at `/about` ([Static Files](specs/rdweb.7.0.hosting.md#75-static-files)).
+Press Ctrl+C to stop the host.
 
 `RDWebHostApplicationTests.TheRoot_ServesThePage_WhichLoadsItsScript` pins the page.
 

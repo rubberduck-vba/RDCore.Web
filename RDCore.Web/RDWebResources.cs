@@ -72,6 +72,10 @@ internal static class RDWebResources
     public static string Startup_PolicyNotAdded => Get(nameof(Startup_PolicyNotAdded));
     public static string Startup_PolicySchemeNotNamed => Get(nameof(Startup_PolicySchemeNotNamed));
     public static string Hosting_KnownProxyInvalid => Get(nameof(Hosting_KnownProxyInvalid));
+    public static string Hosting_HeaderNameInvalid => Get(nameof(Hosting_HeaderNameInvalid));
+    public static string Hosting_HeaderValueInvalid => Get(nameof(Hosting_HeaderValueInvalid));
+    public static string Hosting_HeaderOfTheServer => Get(nameof(Hosting_HeaderOfTheServer));
+    public static string Hosting_ImmutableFolderIsTheRoot => Get(nameof(Hosting_ImmutableFolderIsTheRoot));
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Startup_AnnotationNotRead => Get(nameof(Startup_AnnotationNotRead));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
