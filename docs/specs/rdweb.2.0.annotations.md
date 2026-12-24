@@ -366,6 +366,20 @@ and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answe
 |`'@AllowAnonymous` on the controller or the action|Any request reaches the action, even when the controller has `'@Authorize`.|
 |An endpoint mapped without the host, by `MapRDWebEndpoints`|The schemes and the policies are those of the application it is mapped into. In an application without `UseAuthorization`, a request to an endpoint with `'@Authorize` fails and runs nothing.|
 
+In a module that serves an endpoint, an `'@Authorize` that is malformed or misplaced is [RDW00009](../diagnostics/rdw00009.md), an error, and the host does
+not start:
+
+|Case|Example|
+|---|---|
+|An argument after a policy left out or blank|`'@Authorize , "Admins"`|
+|A type character or brackets in the name|`'@Authorize$`, `'@[Authorize]`|
+|Attached to neither the module nor a declaration|`'@Authorize` below the first procedure, with a blank line under it|
+|On the header line of a block that serves an endpoint, or above it with a blank line between|`Module Orders '@Authorize`|
+|Named in the text after another annotation|`'@Description "The orders" needs @Authorize`|
+
+An `'@Authorize` above a `Private` procedure is legal, and protects no endpoint. An annotation of any other name, such as `'@Authorise`, is unknown: the host
+starts, and the endpoint has no `'@Authorize`.
+
 On a controller with `'@KeptMachine` ([§2.5](#25-keptmachine)), authorization decides who may call the controller. It does not decide whose kept
 program a caller reaches: any signed-in user who meets the policies and knows or guesses another visitor's key reaches that program.
 
@@ -384,6 +398,8 @@ ends. What the program's code stores of a user stays for the next caller of that
 |---|---|
 |[`RDWebAnnotations.Authorize`](xref:RDCore.Web.Endpoints.RDWebAnnotations.Authorize)|The annotation's name.|
 |[`RDWebAnnotations.AllowAnonymous`](xref:RDCore.Web.Endpoints.RDWebAnnotations.AllowAnonymous)|The annotation's name.|
+|[`IllegalAuthorizeAnalyzer`](xref:RDCore.Web.Diagnostics.IllegalAuthorizeAnalyzer)|Reports each illegal `'@Authorize` in the editor.|
+|[`RDWebEndpointReader.Read`](xref:RDCore.Web.Endpoints.RDWebEndpointReader.Read*)|Refuses the program on the first one.|
 
 ---
 ## Other annotations
@@ -431,3 +447,8 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |An endpoint's policies are its controller's `'@Authorize`, then its own, in the order written; `'@AllowAnonymous` is either's|`RDWebEndpointReaderTests.AnEndpointsPolicies_AreItsControllersAuthorize_ThenItsActions_InTheOrderWritten_AndAllowAnonymousIsEithers`|
 |An argument written as a name is its text, and one past the last parameter is not read|`RDWebEndpointReaderTests.AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead`|
 |A `'@KeptMachine` key left out or written as a number is `RDW00008`; a string or a name is not|`MalformedKeptMachineKeyTests.AKeyLeftOutOrWrittenAsANumber_IsReportedAsAnError`, `MalformedKeptMachineKeyTests.AKeyWrittenAsAStringOrAName_IsNotReported_NorAnArgumentPastIt`|
+|The message of `RDW00008` says to write a colon, except at text that names an annotation|`MalformedKeptMachineKeyTests.TheMessage_SaysToWriteAColon_ExceptAtTextThatNamesAnAnnotation`|
+|An illegal `'@Authorize` is `RDW00009` and refuses the start, only in a module that serves an endpoint|`RDWebIllegalAuthorizeTests.AnIllegalAuthorize_IsAnErrorInTheEditor_AndRefusesTheStart`, `RDWebIllegalAuthorizeTests.EachTypeCharacter_MakesTheNameMalformed_InBracketsToo`, `RDWebIllegalAuthorizeTests.OfTwoAuthorizesWrittenAlike_OnlyTheUnattachedOneIsIllegal`, `RDWebIllegalAuthorizeTests.InAModuleThatServesNoEndpoint_NoAuthorizeIsIllegal`|
+|A legal `'@Authorize` protects what it is written on; an annotation of another name is none|`RDWebIllegalAuthorizeTests.ALegalAuthorize_ProtectsWhatItIsWrittenOn_AndIsNotReported`, `RDWebIllegalAuthorizeTests.AnAnnotationOfAnotherName_IsNoAuthorize_AndIsNotReported`|
+|Text that names `'@Authorize` is `RDW00009`, once for its line|`RDWebIllegalAuthorizeTests.TextThatNamesAuthorize_IsAnErrorInTheEditor_AtTheText`, `RDWebIllegalAuthorizeTests.TextAfterTwoAnnotationsOfALine_IsReportedOnce`|
+|In a file of blocks, an `'@Authorize` on or above the header of a block that serves an endpoint is the block's, or illegal|`RDWebIllegalAuthorizeTests.InAFileOfBlocks_AnAuthorizeThatMissesItsBlock_IsAnError_ThatNamesTheBlock`, `RDWebIllegalAuthorizeTests.InAFileOfBlocks_AnAuthorizeOfABlock_OrOfOneThatServesNoEndpoint_IsNoError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocks_AnAuthorizeAboveCodeOfTheFilesOwn_IsNotTheHeaders`|
