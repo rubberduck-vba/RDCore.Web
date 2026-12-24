@@ -247,6 +247,14 @@ public sealed class RDWebHostDispatchTests
         """{"id":8}""", DisplayName = "Created")]
     [DataRow("""{ "IsResult": true, "StatusCode": 302, "Location": "/login", "Detail": "", "Body": null }""", 302, "/login", "", DisplayName = "Redirect")]
     [DataRow("""{ "IsResult": true, "StatusCode": 204, "Location": "", "Detail": "", "Body": null }""", 204, null, "", DisplayName = "NoContent")]
+    [DataRow("""{ "IsResult": true, "StatusCode": 302, "Location": "/r\u00e9servations/\u00e9t\u00e9?q=\u00e0#o\u00f9", "Detail": "", "Body": null }""",
+        302, "/r%C3%A9servations/%C3%A9t%C3%A9?q=%C3%A0#o%C3%B9", "", DisplayName = "Redirect, letters that are not ASCII")]
+    [DataRow("""{ "IsResult": true, "StatusCode": 201, "Location": "/clients/Zo\u00eb", "Detail": "", "Body": { "id": 8 } }""", 201, "/clients/Zo%C3%AB",
+        """{"id":8}""", DisplayName = "Created, a letter that is not ASCII")]
+    [DataRow("""{ "IsResult": true, "StatusCode": 302, "Location": "/ducks/\ud83e\udd86", "Detail": "", "Body": null }""", 302, "/ducks/%F0%9F%A6%86", "",
+        DisplayName = "Redirect, a surrogate pair")]
+    [DataRow("""{ "IsResult": true, "StatusCode": 302, "Location": "/r%C3%A9servations?a=1&b=2", "Detail": "", "Body": null }""", 302,
+        "/r%C3%A9servations?a=1&b=2", "", DisplayName = "Redirect, already encoded")]
     [DataRow("""{ "IsResult": false, "StatusCode": 0, "Location": "", "Detail": "", "Body": { "id": 7 } }""", 200, null, """{"id":7}""",
         DisplayName = "a value")]
     [DataRow("""{ "IsResult": false, "StatusCode": 0, "Location": "", "Detail": "", "Body": null }""", 200, null, "null", DisplayName = "Empty")]
@@ -270,6 +278,24 @@ public sealed class RDWebHostDispatchTests
         {
             Assert.AreEqual(body, content);
         }
+    }
+
+    // a line break and a C1 control, neither of them encoded: the server refuses them.
+    [TestMethod]
+    [DataRow("""/login\r\nX-Added: 1""")]
+    [DataRow("""/login\u0085""")]
+    public async Task AControlCharacterInALocation_IsRefused_AndAddsNoHeader(string location)
+    {
+        var responseOf = $$"""{ "IsResult": true, "StatusCode": 302, "Location": "{{location}}", "Detail": "", "Body": null }""";
+        var program = Program(_ => ProgramInvocationResult.Returned(JsonNode.Parse(responseOf)), Recorded(), EntryPoint(), OrdersController());
+        await using var host = await CreateAsync(program);
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync("api/orders/7", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.IsNull(response.Headers.Location);
+        Assert.IsFalse(response.Headers.Contains("X-Added"));
     }
 
     [TestMethod]

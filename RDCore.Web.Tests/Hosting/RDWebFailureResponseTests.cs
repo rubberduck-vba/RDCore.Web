@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -12,7 +13,9 @@ using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
 using RDCore.Web.Tests.Host;
 using System.Collections.Concurrent;
+using System.IO.Pipelines;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -201,6 +204,158 @@ public sealed class RDWebFailureResponseTests
             .Contains(description, StringComparison.Ordinal)));
     }
 
+    [TestMethod]
+    [DataRow("Production")]
+    [DataRow("Staging")]
+    public async Task OutsideDevelopment_AnException_AnswersAPlainInternalServerError(string environment)
+    {
+        await using var app = await Served.StartAsync(environment, BreaksWithTheMark, TestContext.CancellationToken);
+
+        using var response = await app.Client.GetAsync("api/secrets/1", TestContext.CancellationToken);
+
+        var headers = string.Join('\n', response.Headers.Concat(response.Content.Headers).Select(header => $"{header.Key}: {string.Join(',', header.Value)}"));
+        Assert.DoesNotContain(Mark, headers);
+        AssertPlain(response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task AnException_IsLoggedOnce_WithItsPlaceTypesAndStack_AndNoMessageByAnyLine()
+    {
+        await using var app = await Served.StartAsync("Production", BreaksWithTheMark, TestContext.CancellationToken);
+
+        using var response = await app.Client.GetAsync("api/secrets/1", TestContext.CancellationToken);
+
+        var line = Assert.ContainsSingle(app.Log.OfRDWeb);
+        Assert.AreEqual(LogLevel.Error, line.Level);
+        Assert.AreEqual("SecretController", line.Values["Module"]);
+        Assert.AreEqual("LookUp", line.Values["Procedure"]);
+        Assert.AreEqual(typeof(InvalidOperationException).FullName, line.Values["Exception"]);
+        var stack = (string)line.Values["Stack"]!;
+        Assert.Contains(nameof(BreaksWithTheMark), stack);
+        Assert.Contains(typeof(KeyNotFoundException).FullName!, stack);
+        Assert.Contains(typeof(FormatException).FullName!, stack);
+        Assert.Contains(nameof(BreaksInside), stack);
+        CollectionAssert.AreEquivalent(new[] { "Module", "Procedure", "Exception", "Stack", "{OriginalFormat}" }, line.Values.Keys.ToArray());
+        Assert.IsNull(line.Exception);
+        Assert.IsEmpty(app.Log.All.Where(each => $"{each.Message} {string.Join(' ', each.Values.Values)} {each.Exception}"
+            .Contains(Mark, StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task AnAggregateException_IsLoggedWithTheTypeOfEachExceptionInIt_AndNoMessage()
+    {
+        await using var app = await Served.StartAsync("Production",
+            _ => throw new AggregateException(Mark, new KeyNotFoundException(Mark), new FormatException(Mark)), TestContext.CancellationToken);
+
+        using var response = await app.Client.GetAsync("api/secrets/1", TestContext.CancellationToken);
+
+        var line = Assert.ContainsSingle(app.Log.OfRDWeb);
+        Assert.AreEqual(typeof(AggregateException).FullName, line.Values["Exception"]);
+        var stack = (string)line.Values["Stack"]!;
+        Assert.Contains(typeof(KeyNotFoundException).FullName!, stack);
+        Assert.Contains(typeof(FormatException).FullName!, stack);
+        Assert.DoesNotContain(Mark, line.Message);
+    }
+
+    // the response fails as it is written, before it starts: what the answer had set goes with it.
+    [TestMethod]
+    public async Task OutsideDevelopment_AResponseThatThrowsAsItIsWritten_AnswersAPlainInternalServerError_AndIsLogged()
+    {
+        await using var app = await Served.StartAsync("Production", _ => ProgramInvocationResult.Returned(JsonValue.Create("value")),
+            TestContext.CancellationToken);
+        var context = app.Context(TestContext.CancellationToken);
+        context.Features.Set<IHttpResponseBodyFeature>(new FailsToStartOnce(context.Features.GetRequiredFeature<IHttpResponseBodyFeature>(),
+            new InvalidOperationException(Mark)));
+
+        await RDWebRequests.ServeAsync(context, Endpoint, app.Pool, keptMachines: null);
+
+        AssertPlain((HttpStatusCode)context.Response.StatusCode, BodyOf(context));
+        Assert.IsNull(context.Response.ContentLength, "the length of the value's body is not the problem's");
+        var line = Assert.ContainsSingle(app.Log.OfRDWeb);
+        Assert.AreEqual(typeof(InvalidOperationException).FullName, line.Values["Exception"]);
+        Assert.DoesNotContain(Mark, line.Message);
+    }
+
+    // in Development ASP.NET Core shows an exception whole, and a request it refuses has the status it gives.
+    [TestMethod]
+    [DataRow("Development", false)]
+    [DataRow("Production", true)]
+    public async Task AnExceptionOfAspNetCores_GoesOn_AndIsNotLogged(string environment, bool refusedRequest)
+    {
+        Exception thrown = refusedRequest
+            ? new BadHttpRequestException(Mark, StatusCodes.Status413PayloadTooLarge)
+            : new InvalidOperationException(Mark);
+        await using var app = await Served.StartAsync(environment, _ => throw thrown, TestContext.CancellationToken);
+
+        var escaped = await EscapedAsync(app, app.Context(TestContext.CancellationToken));
+
+        Assert.AreSame(thrown, escaped);
+        Assert.IsEmpty(app.Log.OfRDWeb);
+    }
+
+    // what a visitor's leaving causes goes on to ASP.NET Core; anything else is an error of the site.
+    [TestMethod]
+    [DataRow(typeof(OperationCanceledException), true, true)]
+    [DataRow(typeof(IOException), true, true)]
+    [DataRow(typeof(OperationCanceledException), false, false)]
+    [DataRow(typeof(IOException), false, false)]
+    [DataRow(typeof(InvalidOperationException), true, false)]
+    public async Task AnExceptionOfAVisitorWhoLeft_IsRDWebs_UnlessTheirLeavingCausesIt(Type type, bool left, bool goesOn)
+    {
+        var thrown = (Exception)Activator.CreateInstance(type, Mark)!;
+        using var visitor = new CancellationTokenSource();
+        await using var app = await Served.StartAsync("Production", _ =>
+        {
+            if (left)
+            {
+                visitor.Cancel();
+            }
+
+            throw thrown;
+        }, TestContext.CancellationToken);
+        var context = app.Context(visitor.Token);
+
+        var escaped = await EscapedAsync(app, context);
+
+        Assert.AreSame(goesOn ? thrown : null, escaped);
+        Assert.HasCount(goesOn ? 0 : 1, app.Log.OfRDWeb);
+        if (!goesOn)
+        {
+            Assert.AreEqual(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
+        }
+    }
+
+    private static async Task<Exception?> EscapedAsync(Served app, HttpContext context)
+    {
+        try
+        {
+            await RDWebRequests.ServeAsync(context, Endpoint, app.Pool, keptMachines: null);
+            return null;
+        }
+        catch (Exception exception)
+        {
+            return exception;
+        }
+    }
+
+    // a machine that fails with an exception inside an exception inside another, each with the mark.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ProgramInvocationResult BreaksWithTheMark(ProgramInvocation invocation)
+    {
+        try
+        {
+            return BreaksInside();
+        }
+        catch (Exception inner)
+        {
+            throw new InvalidOperationException($"outer {Mark}", inner) { Data = { ["key"] = Mark } };
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ProgramInvocationResult BreaksInside()
+        => throw new KeyNotFoundException($"inner {Mark}", new FormatException($"innermost {Mark}"));
+
     // ASP.NET Core's own members of a 500, and no other: no detail, number, code or name.
     private static void AssertPlain(HttpStatusCode status, string body)
     {
@@ -244,6 +399,7 @@ public sealed class RDWebFailureResponseTests
             builder.WebHost.UseTestServer();
             builder.Services.AddRouting();
             builder.Logging.AddProvider(log);
+            builder.Logging.SetMinimumLevel(LogLevel.Trace);
             var app = builder.Build();
             app.UseRouting();
             app.MapRDWebEndpoints([Endpoint], pool);
@@ -266,6 +422,34 @@ public sealed class RDWebFailureResponseTests
             await _app.DisposeAsync();
             await Pool.DisposeAsync();
         }
+    }
+
+    // a response body whose first start fails, and every later one is the inner one's.
+    private sealed class FailsToStartOnce(IHttpResponseBodyFeature inner, Exception failure) : IHttpResponseBodyFeature
+    {
+        private bool _failed;
+
+        public Stream Stream => inner.Stream;
+
+        public PipeWriter Writer => inner.Writer;
+
+        public Task StartAsync(CancellationToken cancellationToken = default)
+        {
+            if (_failed)
+            {
+                return inner.StartAsync(cancellationToken);
+            }
+
+            _failed = true;
+            throw failure;
+        }
+
+        public Task CompleteAsync() => inner.CompleteAsync();
+
+        public void DisableBuffering() => inner.DisableBuffering();
+
+        public Task SendFileAsync(string path, long offset, long? count, CancellationToken cancellationToken = default)
+            => inner.SendFileAsync(path, offset, count, cancellationToken);
     }
 
     private sealed record class Line(string Category, LogLevel Level, string Message, IReadOnlyDictionary<string, object?> Values, Exception? Exception);

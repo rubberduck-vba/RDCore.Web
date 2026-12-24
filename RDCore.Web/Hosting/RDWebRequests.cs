@@ -12,6 +12,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace RDCore.Web.Hosting;
 
@@ -26,8 +27,48 @@ internal static class RDWebRequests
     private static readonly JsonDocumentOptions UniqueKeys = new() { AllowDuplicateProperties = false };
 
     // dispatch is the endpoint's run with RDWeb's dispatch (RDWebDispatchPlanner); null for a program served as each endpoint's procedure alone.
+    // outside Development, an exception of the run or of the writing of its response is a plain 500 of RDWeb's own, logged with its types and stack.
     public static async Task ServeAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebKeptMachines? keptMachines,
         RDWebDispatch? dispatch = null)
+    {
+        try
+        {
+            await RunAsync(context, endpoint, pool, keptMachines, dispatch);
+        }
+        catch (Exception exception) when (IsRDWebs(context, exception))
+        {
+            // the exception itself is not given to the logger, whose formatters write its message, which can hold data.
+            context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(LogCategory).LogError(
+                "{Module}.{Procedure} answered 500: {Exception}.\n{Stack}",
+                endpoint.ModuleName, endpoint.ProcedureName, exception.GetType().FullName, StackOf(exception));
+
+            // what the answer had set goes, as it does in the server's own 500. A response that has started cannot be cleared: this throws ASP.NET Core's
+            // own exception, and the server ends the connection.
+            context.Response.Clear();
+            await Results.Problem(statusCode: StatusCodes.Status500InternalServerError).ExecuteAsync(context);
+        }
+    }
+
+    // false for an exception that ASP.NET Core handles: every one in Development, a request it refuses, and what a visitor's leaving causes.
+    private static bool IsRDWebs(HttpContext context, Exception exception)
+        => !context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment()
+            && exception is not BadHttpRequestException
+            && !(context.RequestAborted.IsCancellationRequested && exception is OperationCanceledException or IOException);
+
+    // the exception's stack, then each exception inside it, with its type and stack. No message.
+    private static string StackOf(Exception exception)
+    {
+        IReadOnlyList<Exception> inside = exception switch
+        {
+            AggregateException aggregate => (IReadOnlyList<Exception>)aggregate.InnerExceptions,
+            { InnerException: { } inner } => [inner],
+            _ => [],
+        };
+        return string.Join('\n', inside.Select(each => $"---> {each.GetType().FullName}\n{StackOf(each)}").Prepend(exception.StackTrace ?? string.Empty));
+    }
+
+    private static async Task RunAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebKeptMachines? keptMachines,
+        RDWebDispatch? dispatch)
     {
         var request = context.Request;
         var arguments = ImmutableDictionary.CreateBuilder<string, JsonNode?>(StringComparer.OrdinalIgnoreCase);
@@ -210,6 +251,10 @@ internal static class RDWebRequests
 
     private const string JsonContentType = "application/json; charset=utf-8";
 
+    // what a Location holds that is not ASCII, in runs, so that a surrogate pair is encoded together. A control character is not one of them: it reaches the
+    // server as written.
+    private static readonly Regex NotAscii = new(@"[^\x00-\x7F\p{Cc}]+");
+
     // a result's status, with its Location header when it has one, and its body's JSON when it has one.
     private sealed class Answered(int status, string? location, JsonNode? body) : IResult
     {
@@ -218,7 +263,8 @@ internal static class RDWebRequests
             context.Response.StatusCode = status;
             if (location is not null)
             {
-                context.Response.Headers.Location = location;
+                // a Location is ASCII (RFC 9110, 10.2.2): other characters are their UTF-8 bytes, percent-encoded (RFC 3987, 3.1).
+                context.Response.Headers.Location = NotAscii.Replace(location, run => Uri.EscapeDataString(run.Value));
             }
 
             if (body is not null)
