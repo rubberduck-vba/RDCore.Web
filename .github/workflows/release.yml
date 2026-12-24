@@ -58,7 +58,7 @@ jobs:
      env:
       GH_TOKEN: ${{ github.token }}
      run: |
-       archive="rdcore-$PLATFORM-linux-x64.tar.gz"
+       archive=rdcore-linux-x64.tar.gz
        gh release download "v$PLATFORM" --repo rubberduck-vba/RDCore --pattern "$archive" --dir "$RUNNER_TEMP"
        gh attestation verify "$RUNNER_TEMP/$archive" --repo rubberduck-vba/RDCore --deny-self-hosted-runners \
          --signer-workflow rubberduck-vba/RDCore/.github/workflows/release.yml --source-ref "refs/tags/v$PLATFORM"
