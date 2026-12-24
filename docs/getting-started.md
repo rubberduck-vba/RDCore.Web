@@ -146,7 +146,21 @@ serves the document and the page in the Development environment, which its launc
 `Greetings` needs only its argument. A controller that needs a price list or a clock is given it as a service, as ASP.NET Core does with
 [dependency injection](https://learn.microsoft.com/aspnet/core/fundamentals/dependency-injection). The sample
 [`RDWebServices`](https://github.com/rubberduck-vba/RDCore.Web/tree/main/RDCore.Web.Tests/Samples/RDWebServices) answers what an order would cost. Its
-standard module `Program` registers its services:
+standard module `Program` registers its services.
+
+The short form of a registration names the interface and the class:
+
+```vb
+    builder.Services.AddScoped IPriceList, ShopPrices
+    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
+```
+
+RDWeb calls the class's own `Create`, and gives it the services its parameters name; a class with no `Create` is made with `New`. The interface and the
+class both have `VB_PredeclaredId = True`, which makes their names values. Under `Option Explicit`, a mistyped name is a compile error. RDWeb takes the
+class only: where ASP.NET Core's `AddSingleton` also takes an object, RDWeb refuses one such as `New ShopPrices`, so what a service needs goes in its
+`Create`.
+
+The sample registers each service with two strings, which name a function that makes it:
 
 ```vb
 Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
@@ -166,17 +180,6 @@ Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNote
 End Function
 ```
 
-A registration can also name the interface and the class, with no function between them:
-
-```vb
-    builder.Services.AddScoped IPriceList, ShopPrices
-    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
-```
-
-RDWeb then calls the class's own `Create`, and gives it the services its parameters name; a class with no `Create` is made with `New`. The interface and
-the class both have `VB_PredeclaredId = True`, which makes their names values. Under `Option Explicit`, a mistyped name is a compile error.
-RDWeb takes the class only, and no object made in `Run`, so what a service needs goes in its `Create`.
-
 A controller declares them as the parameters of its `Create`, which makes the controller of each request:
 
 ```vb
@@ -194,8 +197,8 @@ the class has `VB_PredeclaredId = True`.
 |RDCore.Web|ASP.NET Core|
 |---|---|
 |`Program.Run`, given the `builder`|`Program.cs`, after `WebApplication.CreateBuilder(args)`|
-|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
 |`AddScoped IPriceList, ShopPrices`|`AddScoped<IPriceList, ShopPrices>()`|
+|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
 |A controller's `Create`|A controller's constructor|
 |`Run` returns|`app.Run()`|
 

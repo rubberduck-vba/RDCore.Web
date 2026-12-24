@@ -151,7 +151,21 @@ les sert avec `--RDWeb:OpenApi true`.
 `Greetings` n'a besoin que de son argument. Un contrôleur qui a besoin d'une liste de prix ou d'une horloge les reçoit comme services, comme le fait
 ASP.NET Core avec l'[injection de dépendances](https://learn.microsoft.com/fr-fr/aspnet/core/fundamentals/dependency-injection). L'exemple
 [`RDWebServices`](https://github.com/rubberduck-vba/RDCore.Web/tree/main/RDCore.Web.Tests/Samples/RDWebServices) répond ce que coûterait une
-commande. Son module standard `Program` inscrit ses services :
+commande. Son module standard `Program` inscrit ses services.
+
+La forme courte d'une inscription nomme l'interface et la classe :
+
+```vb
+    builder.Services.AddScoped IPriceList, ShopPrices
+    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
+```
+
+RDWeb appelle le `Create` de la classe, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`. L'interface
+et la classe ont toutes deux `VB_PredeclaredId = True`, qui fait de leurs noms des valeurs. Sous `Option Explicit`, un nom mal tapé est une erreur de
+compilation. RDWeb ne prend que la classe : là où le `AddSingleton` d'ASP.NET Core prend aussi un objet, RDWeb en refuse un comme `New ShopPrices`; ce
+dont un service a besoin va donc dans son `Create`.
+
+L'exemple inscrit chaque service avec deux chaînes, qui nomment une fonction qui le crée :
 
 ```vb
 Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
@@ -171,17 +185,6 @@ Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNote
 End Function
 ```
 
-Une inscription peut aussi nommer l'interface et la classe, sans fonction entre les deux :
-
-```vb
-    builder.Services.AddScoped IPriceList, ShopPrices
-    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
-```
-
-RDWeb appelle alors le `Create` de la classe, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`.
-L'interface et la classe ont toutes deux `VB_PredeclaredId = True`, qui fait de leurs noms des valeurs. Sous `Option Explicit`, un nom mal tapé est une
-erreur de compilation. RDWeb ne prend que la classe, et aucun objet créé dans `Run` : ce dont un service a besoin va donc dans son `Create`.
-
 Un contrôleur les déclare comme paramètres de son `Create`, qui fait le contrôleur de chaque requête :
 
 ```vb
@@ -199,8 +202,8 @@ classe : la classe a donc `VB_PredeclaredId = True`.
 |RDCore.Web|ASP.NET Core|
 |---|---|
 |`Program.Run`, qui reçoit le `builder`|`Program.cs`, après `WebApplication.CreateBuilder(args)`|
-|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
 |`AddScoped IPriceList, ShopPrices`|`AddScoped<IPriceList, ShopPrices>()`|
+|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
 |Le `Create` d'un contrôleur|Le constructeur d'un contrôleur|
 |`Run` se termine|`app.Run()`|
 

@@ -143,13 +143,14 @@ The name of a class is a value when the class has a default instance (`VB_Predec
 [**MS-VBAL §5.2.4.1.2** Default Instance Variables Static Semantics](https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/189fb41b-cc3a-4999-a6d2-ba89f72d2870)),
 so an interface registered by its name has one too. Without it, the name does not compile under `Option Explicit`. RDWeb takes the class only: it
 reads neither the state of the default instance nor its default member, so what a service needs goes in its `Create`. Any other object of a class of the
-program, such as `New Cache`, is refused as `Factory` with error 5.
+program, such as `New Cache`, is refused as `Factory` with error 5. ASP.NET Core's `AddSingleton` also takes an object that the program made; no RDWeb
+registration keeps one.
 
-A registered class is made by its public `Create` function, on its default instance, which is given its services as any factory is. A class with no
-`Create` is made with `New`.
+A registered class is made by its public `Create` function, run on its default instance. The parameters of `Create` are given services, as those of any
+factory are. A class with no `Create` is made with `New`.
 
-Naming a class in `Program.Run` makes its default instance, and an interface's, on the machine that runs `Program.Run`: `Class_Initialize` runs the first
-time `Run` names the class. The host lets go of these objects with that machine, before it serves a request. A registration makes no other object.
+Naming a class or an interface in `Program.Run` makes its default instance on the machine that runs `Run`, and its `Class_Initialize` runs the first time
+`Run` names it. The host lets go of these objects with that machine, before it serves a request. A registration makes no other object.
 
 When two registrations have one name, the last one is the service.
 
@@ -197,7 +198,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A parameter of a factory, a filter or a service is not of an object type ([RDW00006](../diagnostics/rdw00006.md)).|Declare it as the service's class or interface.|
 |Services need each other, so none of them can be made first.|Break the cycle.|
 |A `Singleton` is given a `Scoped` or a `Transient` service.|Make that service a `Singleton`, or the singleton shorter-lived.|
-|A factory is not a public `Function` of its class, or a registration or a filter names no public `Function` of a standard module.|Name a public `Function`.|
+|A factory is not a public `Function` of its class, or a filter or a registration's string names no public `Function` of a standard module.|Name a public `Function`.|
 |A registration names a class that is not a class module of the program, such as one of a project it references.|Register a class of the program, or a function of a standard module that makes the object.|
 |A registration names a class that is not of the service's type.|Add `Implements` and the interface to the class, or register the class under its own name.|
 |`Program.Run` names an authentication scheme that the host's configuration does not declare, or declares as another kind.|Declare it in `RDWeb:Authentication` ([§7.4](#74-authentication)), with its kind.|
