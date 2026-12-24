@@ -124,4 +124,16 @@ public sealed class RDWebAnnotationDeclarationsTests
         Assert.IsTrue(declaration.Repeats);
         Assert.IsTrue(declaration.Parameters.Single() is { Name: "Route", IsOptional: true });
     }
+
+    // the platform reports a procedure no code calls as unused, with a fix that deletes it, unless an entry point annotation is above it. The host calls an
+    // action for its HTTP method annotation, and calls nothing for the others: '@FromBody or '@Authorize alone serves no endpoint.
+    [TestMethod]
+    public void TheHttpMethodAnnotations_AndNoOthers_SayTheHostCallsTheirProcedure()
+    {
+        var httpMethods = ReadByRDCoreWeb().Where(name => RDWebAnnotations.HttpMethodOf(name) is not null).ToArray();
+        Assert.IsNotEmpty(httpMethods);
+
+        CollectionAssert.AreEquivalent(httpMethods,
+            Read().Declarations.Where(annotation => annotation.IsEntryPoint).Select(annotation => annotation.Name).ToArray());
+    }
 }

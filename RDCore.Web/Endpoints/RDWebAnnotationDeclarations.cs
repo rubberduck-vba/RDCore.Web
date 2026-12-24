@@ -59,9 +59,11 @@ internal sealed class RDWebAnnotationDeclarations : IAnnotationDeclarations
         },
     ];
 
+    // the host calls the procedure, for a request: no code of the program has to, and it is not an unused procedure (RDC01025).
     private static AnnotationDeclaration HttpMethod(string name) => new()
     {
-        Name = name, Targets = AnnotationTargets.Member, ModuleKinds = ControllerModules, Repeats = true, Parameters = [Optional("Route")],
+        Name = name, Targets = AnnotationTargets.Member, ModuleKinds = ControllerModules, Repeats = true, IsEntryPoint = true,
+        Parameters = [Optional("Route")],
     };
 
     private static AnnotationParameter Required(string name) => new() { Name = name, Takes = AnnotationArgumentKind.Text };
