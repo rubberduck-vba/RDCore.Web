@@ -12,3 +12,5 @@
   href: rdw00007.md
 - name: "RDW00008: Malformed kept-machine key"
   href: rdw00008.md
+- name: "RDW00009: Illegal '@Authorize"
+  href: rdw00009.md

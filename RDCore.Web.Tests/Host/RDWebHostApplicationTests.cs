@@ -437,7 +437,7 @@ public sealed class RDWebHostApplicationTests
             document.Annotation(annotation);
         }
 
-        document.Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"));
+        document.Blank().Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], new ModuleDocument.Parameter("id", "Long"));
         return Program(_ => ProgramInvocationResult.Returned(JsonValue.Create("order 7")), document.Build());
     }
 

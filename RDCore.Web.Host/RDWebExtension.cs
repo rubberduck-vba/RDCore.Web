@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RDCore.SDK.Client;
@@ -23,11 +24,29 @@ internal sealed class RDWebExtensionApp(
     ILogger<RDWebExtensionApp> logger)
     : RDCoreExtensionServerApp(options, serverStateProvider, healthCheckService, transportLayer, logger)
 {
-    // every analyzer of RDCore.Web.
+    // every analyzer of RDCore.Web: of a module, and of every module of a project at once.
     internal static IReadOnlyList<IModuleAnalyzer> ModuleAnalyzers { get; } = [
         new ImplicitBodyBindingAnalyzer(), new SeveralBodyParametersAnalyzer(), new MemberNotRoundTrippedAnalyzer(),
         new NonObjectFactoryParameterAnalyzer(), new StatusCodeOutOfRangeAnalyzer(), new MalformedKeptMachineKeyAnalyzer(),
+        new IllegalAuthorizeAnalyzer(),
     ];
 
+    internal static IReadOnlyList<IProjectModulesAnalyzer> ProjectModulesAnalyzers { get; } = [new IllegalAuthorizeInFileOfBlocksAnalyzer()];
+
     protected override IReadOnlyList<IModuleAnalyzer> Analyzers => ModuleAnalyzers;
+
+    protected override void ConfigureHandlers(IRDCoreLSPHandlerConfigurationBuilder builder)
+    {
+        base.ConfigureHandlers(builder);
+        builder.WithHandler<ProjectModulesAnalyzerDiagnosticsHandler>();
+    }
+
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        base.ConfigureServices(services);
+        foreach (var analyzer in ProjectModulesAnalyzers)
+        {
+            services.AddSingleton(analyzer);
+        }
+    }
 }

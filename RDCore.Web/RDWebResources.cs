@@ -53,6 +53,11 @@ internal static class RDWebResources
     public static string NonObjectFactoryParameter_Message => Get(nameof(NonObjectFactoryParameter_Message));
     public static string StatusCodeOutOfRange_Message => Get(nameof(StatusCodeOutOfRange_Message));
     public static string MalformedKeptMachineKey_Message => Get(nameof(MalformedKeptMachineKey_Message));
+    public static string MalformedKeptMachineKey_NamesAnnotation => Get(nameof(MalformedKeptMachineKey_NamesAnnotation));
+    public static string IllegalAuthorize_PolicyLeftOut => Get(nameof(IllegalAuthorize_PolicyLeftOut));
+    public static string IllegalAuthorize_MalformedName => Get(nameof(IllegalAuthorize_MalformedName));
+    public static string IllegalAuthorize_ProtectsNothing => Get(nameof(IllegalAuthorize_ProtectsNothing));
+    public static string IllegalAuthorize_Named => Get(nameof(IllegalAuthorize_Named));
     public static string OpenApi_Value => Get(nameof(OpenApi_Value));
     public static string OpenApi_Completed => Get(nameof(OpenApi_Completed));
     public static string OpenApi_Ended => Get(nameof(OpenApi_Ended));
@@ -78,6 +83,7 @@ internal static class RDWebResources
     public static string Hosting_ImmutableFolderIsTheRoot => Get(nameof(Hosting_ImmutableFolderIsTheRoot));
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Startup_AnnotationNotRead => Get(nameof(Startup_AnnotationNotRead));
+    public static string Startup_IllegalAuthorize => Get(nameof(Startup_IllegalAuthorize));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));

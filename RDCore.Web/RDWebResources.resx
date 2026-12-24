@@ -141,6 +141,21 @@
   <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
     <value>&apos;@KeptMachine needs its key, the route parameter whose value keys the controller&apos;s machines, written as a name or a string, with a colon before any comment: &apos;@KeptMachine game : one per game.</value>
   </data>
+  <data name="MalformedKeptMachineKey_NamesAnnotation" xml:space="preserve">
+    <value>The text after this &apos;@KeptMachine names another annotation, which nothing reads there. Write that annotation on a comment line of its own.</value>
+  </data>
+  <data name="IllegalAuthorize_PolicyLeftOut" xml:space="preserve">
+    <value>This &apos;@{0} has an argument after a policy left out or blank: the argument is ignored, and any signed-in user would be let in. Write the policy first: &apos;@Authorize &quot;Admins&quot;.</value>
+  </data>
+  <data name="IllegalAuthorize_MalformedName" xml:space="preserve">
+    <value>&apos;@{0} is not read as &apos;@Authorize, because of the type character or the brackets in its name, and protects nothing. Write the name as &apos;@Authorize, and keep its arguments.</value>
+  </data>
+  <data name="IllegalAuthorize_ProtectsNothing" xml:space="preserve">
+    <value>This &apos;@{0} protects no endpoint. Write it above the action or above the header of the controller&apos;s block, with no blank line under it. For a controller that is a whole file, write it in the declarations section, with a blank line under it.</value>
+  </data>
+  <data name="IllegalAuthorize_Named" xml:space="preserve">
+    <value>The text after &apos;@{0} names &apos;@Authorize, which nothing reads there, so it protects nothing. Write &apos;@Authorize, with its policy if it has one, on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above the procedure.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>
@@ -214,7 +229,10 @@
     <value>The &apos;@{0} of {1}, on line {2}, does not match its declaration: {3}. The host serves nothing rather than read it otherwise.</value>
   </data>
   <data name="Startup_AnnotationNotRead" xml:space="preserve">
-    <value>The text after the &apos;@{0} of {1}, on line {2}, names &apos;@{3}, which nothing reads there. To give &apos;@{3} its effect, write it on a comment line of its own, in the module&apos;s declarations section or directly above its procedure; if the text is only a comment, start it with a colon. The host serves nothing until then.</value>
+    <value>The text after the &apos;@{0} of {1}, on line {2}, names &apos;@{3}, which nothing reads there. To give &apos;@{3} its effect, write it on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above its procedure; if the text is only a comment, start it with a colon. The host serves nothing until then.</value>
+  </data>
+  <data name="Startup_IllegalAuthorize" xml:space="preserve">
+    <value>{0} has an illegal &apos;@Authorize on line {1} (RDW00009). {2} The host serves nothing until then.</value>
   </data>
   <data name="Annotation_ArgumentMissing" xml:space="preserve">
     <value>its {0} is missing</value>

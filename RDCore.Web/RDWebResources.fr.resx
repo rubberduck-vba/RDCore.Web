@@ -141,6 +141,21 @@
   <data name="MalformedKeptMachineKey_Message" xml:space="preserve">
     <value>&apos;@KeptMachine demande sa clé, le paramètre de route dont la valeur sert de clé aux machines du contrôleur, écrite comme un nom ou une chaîne, avec un deux-points avant tout commentaire : &apos;@KeptMachine game : une par partie.</value>
   </data>
+  <data name="MalformedKeptMachineKey_NamesAnnotation" xml:space="preserve">
+    <value>Le texte qui suit ce &apos;@KeptMachine nomme une autre annotation, que rien ne lit à cet endroit. Écrivez cette annotation sur sa propre ligne de commentaire.</value>
+  </data>
+  <data name="IllegalAuthorize_PolicyLeftOut" xml:space="preserve">
+    <value>Ce &apos;@{0} a un argument après une stratégie omise ou vide : l&apos;argument est ignoré, et tout utilisateur connecté serait admis. Écrivez d&apos;abord la stratégie : &apos;@Authorize &quot;Admins&quot;.</value>
+  </data>
+  <data name="IllegalAuthorize_MalformedName" xml:space="preserve">
+    <value>&apos;@{0} n&apos;est pas lu comme &apos;@Authorize, à cause du caractère de type ou des crochets dans son nom, et ne protège rien. Écrivez le nom sous la forme &apos;@Authorize, et gardez ses arguments.</value>
+  </data>
+  <data name="IllegalAuthorize_ProtectsNothing" xml:space="preserve">
+    <value>Ce &apos;@{0} ne protège aucun point de terminaison. Écrivez-le au-dessus de l&apos;action ou de l&apos;en-tête du bloc du contrôleur, sans ligne vide en dessous. Pour un contrôleur qui est un fichier entier, écrivez-le dans la section des déclarations, avec une ligne vide en dessous.</value>
+  </data>
+  <data name="IllegalAuthorize_Named" xml:space="preserve">
+    <value>Le texte qui suit &apos;@{0} nomme &apos;@Authorize, que rien ne lit à cet endroit : il ne protège donc rien. Écrivez &apos;@Authorize, avec sa stratégie s&apos;il en a une, sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de la procédure.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
   </data>
@@ -214,7 +229,10 @@
     <value>Le &apos;@{0} de {1}, à la ligne {2}, ne correspond pas à sa déclaration : {3}. L&apos;hôte ne sert rien plutôt que de le lire autrement.</value>
   </data>
   <data name="Startup_AnnotationNotRead" xml:space="preserve">
-    <value>Le texte qui suit le &apos;@{0} de {1}, à la ligne {2}, nomme &apos;@{3}, que rien ne lit à cet endroit. Pour que &apos;@{3} ait son effet, écrivez-le sur sa propre ligne de commentaire, dans la section des déclarations du module ou directement au-dessus de sa procédure; si le texte n&apos;est qu&apos;un commentaire, commencez-le par un deux-points. L&apos;hôte ne sert rien d&apos;ici là.</value>
+    <value>Le texte qui suit le &apos;@{0} de {1}, à la ligne {2}, nomme &apos;@{3}, que rien ne lit à cet endroit. Pour que &apos;@{3} ait son effet, écrivez-le sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de sa procédure; si le texte n&apos;est qu&apos;un commentaire, commencez-le par un deux-points. L&apos;hôte ne sert rien d&apos;ici là.</value>
+  </data>
+  <data name="Startup_IllegalAuthorize" xml:space="preserve">
+    <value>{0} a un &apos;@Authorize illégal à la ligne {1} (RDW00009). {2} L&apos;hôte ne sert rien d&apos;ici là.</value>
   </data>
   <data name="Annotation_ArgumentMissing" xml:space="preserve">
     <value>son {0} manque</value>

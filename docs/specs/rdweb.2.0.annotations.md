@@ -22,8 +22,8 @@ expression, and on one that other text follows without the colon ([§7.3](rdweb.
 Nothing reads an annotation written in such text: `'@Description "The orders" needs @Authorize "Admins"` would leave an endpoint open. In a module that
 serves an endpoint, the host refuses to start when the text names one of the annotations below, on any line of the module and after any annotation,
 another extension's included. In a file of blocks, each block is a module of its own. In a class that serves none, only the text after its `'@Service` is
-checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section or directly above the procedure. A colon is for
-a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
+checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section with a blank line under it, or directly above the
+procedure. A colon is for a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|
@@ -36,8 +36,8 @@ a comment only: it makes a comment of the whole rest of the line, and an annotat
 |`'@NewMachine`|Member annotation|Immediately above the procedure, with its HTTP method annotations.|None ([§2.6](#26-newmachine)).|
 |`'@Service`|Module annotation|In the declarations section of a class module.|The service's name, then its lifetime. Both optional ([§2.7](#27-service)).|
 |`'@ControllerFactory`|Module annotation|In the declarations section of a controller class module with a default instance.|The factory's name ([§2.8](#28-controllerfactory)).|
-|`'@Authorize`|Module or member annotation|With `'@Controller`, or immediately above the procedure.|A policy's name. Optional ([§2.9](#29-authorize-and-allowanonymous)).|
-|`'@AllowAnonymous`|Module or member annotation|With `'@Controller`, or immediately above the procedure.|None ([§2.9](#29-authorize-and-allowanonymous)).|
+|`'@Authorize`|Module or member annotation|With `'@Controller`, above the header of a block or with a blank line under them, or immediately above the procedure.|A policy's name. Optional ([§2.9](#29-authorize-and-allowanonymous)).|
+|`'@AllowAnonymous`|Module or member annotation|With `'@Controller`, above the header of a block or with a blank line under them, or immediately above the procedure.|None ([§2.9](#29-authorize-and-allowanonymous)).|
 
 Annotation names are compared without regard to case, as RD-VBA names are: `'@httpget` is `'@HttpGet`. A `'@Controller` below the first procedure of a
 module is not in its declarations section, and does not make it a controller.
@@ -361,6 +361,19 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 `'@Authorize` is ASP.NET Core's [`[Authorize]`](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/simple), with the policy it names,
 and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answers for both.
 
+Directly above the module's first procedure, with no blank line between, an `'@Authorize` or an `'@AllowAnonymous` is that procedure's alone, even when
+it is written with `'@Controller`: the controller's other endpoints do not have it. For the whole controller, leave a blank line under it:
+
+```vb
+'@Controller "api/orders"
+'@Authorize "Admins"
+
+'@HttpGet
+Public Function List() As String
+```
+
+Above the header of a controller's block, it is the whole controller's, with no blank line under it.
+
 |Case|Effect|
 |---|---|
 |`'@Authorize` with no policy|A signed-in user: of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)), or of the schemes the endpoint's other policies name.|
@@ -368,6 +381,22 @@ and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answe
 |Policies of two schemes on one endpoint|The schemes add up: a token of either is tried against every policy, as in ASP.NET Core.|
 |`'@AllowAnonymous` on the controller or the action|Any request reaches the action, even when the controller has `'@Authorize`.|
 |An endpoint mapped without the host, by `MapRDWebEndpoints`|The schemes and the policies are those of the application it is mapped into. In an application without `UseAuthorization`, a request to an endpoint with `'@Authorize` fails and runs nothing.|
+
+In a module that serves an endpoint, an `'@Authorize` that is malformed or protects no endpoint is [RDW00009](../diagnostics/rdw00009.md), an error, and the
+host does not start:
+
+|Case|Example|
+|---|---|
+|An argument after a policy left out or blank|`'@Authorize , "Admins"`|
+|A type character or brackets in the name|`'@Authorize$`, `'@[Authorize]`|
+|Attached to nothing|`'@Authorize` below the first procedure, with a blank line under it|
+|Attached to a declaration that serves no endpoint: a `Declare`, an `Event`, a `Property`, a `Private` or `Friend` procedure, or a public one with no HTTP method annotation|`'@Authorize`, then `Private Sub Class_Initialize()`|
+|On the header line of a block that serves an endpoint|`Module Orders '@Authorize`|
+|Outside the blocks of a file, when a block serves an endpoint and the file's own module serves none|`'@Authorize`, a blank line, then `Module Orders`|
+|Named in the text after another annotation|`'@Description "The orders" needs @Authorize`|
+
+In a file whose own module is a controller too, an `'@Authorize` in that module's declarations section is legal, and does not protect the endpoints of the
+block below it. An annotation of any other name, such as `'@Authorise`, is unknown: the host starts, and the endpoint has no `'@Authorize`.
 
 On a controller with `'@KeptMachine` ([§2.5](#25-keptmachine)), authorization decides who may call the controller. It does not decide whose kept
 program a caller reaches: any signed-in user who meets the policies and knows or guesses another visitor's key reaches that program.
@@ -387,6 +416,9 @@ ends. What the program's code stores of a user stays for the next caller of that
 |---|---|
 |[`RDWebAnnotations.Authorize`](xref:RDCore.Web.Endpoints.RDWebAnnotations.Authorize)|The annotation's name.|
 |[`RDWebAnnotations.AllowAnonymous`](xref:RDCore.Web.Endpoints.RDWebAnnotations.AllowAnonymous)|The annotation's name.|
+|[`IllegalAuthorizeAnalyzer`](xref:RDCore.Web.Diagnostics.IllegalAuthorizeAnalyzer)|Reports each illegal `'@Authorize` of a module in the editor.|
+|[`IllegalAuthorizeInFileOfBlocksAnalyzer`](xref:RDCore.Web.Diagnostics.IllegalAuthorizeInFileOfBlocksAnalyzer)|Reports, in the editor, each one written outside a file's blocks that is illegal because a block serves an endpoint.|
+|[`RDWebEndpointReader.Read`](xref:RDCore.Web.Endpoints.RDWebEndpointReader.Read*)|Refuses the program on the first one.|
 
 ---
 ## Other annotations
@@ -434,3 +466,11 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |An endpoint's policies are its controller's `'@Authorize`, then its own, in the order written; `'@AllowAnonymous` is either's|`RDWebEndpointReaderTests.AnEndpointsPolicies_AreItsControllersAuthorize_ThenItsActions_InTheOrderWritten_AndAllowAnonymousIsEithers`|
 |An argument written as a name is its text, and one past the last parameter is not read|`RDWebEndpointReaderTests.AnArgumentWrittenAsAName_IsReadAsItsText_AndOneMoreThanTheAnnotationTakes_IsNotRead`|
 |A `'@KeptMachine` key left out or written as a number is `RDW00008`; a string or a name is not|`MalformedKeptMachineKeyTests.AKeyLeftOutOrWrittenAsANumber_IsReportedAsAnError`, `MalformedKeptMachineKeyTests.AKeyWrittenAsAStringOrAName_IsNotReported_NorAnArgumentPastIt`|
+|The message of `RDW00008` says to write a colon, except at text that names an annotation|`MalformedKeptMachineKeyTests.TheMessage_SaysToWriteAColon_ExceptAtTextThatNamesAnAnnotation`|
+|An illegal `'@Authorize` is `RDW00009` and refuses the start, only in a module that serves an endpoint|`RDWebIllegalAuthorizeTests.AnIllegalAuthorize_IsAnErrorInTheEditor_AndRefusesTheStart`, `RDWebIllegalAuthorizeTests.EachTypeCharacter_MakesTheNameMalformed_InBracketsToo`, `RDWebIllegalAuthorizeTests.OfTwoAuthorizesWrittenAlike_OnlyTheUnattachedOneIsIllegal`, `RDWebIllegalAuthorizeTests.InAModuleThatServesNoEndpoint_NoAuthorizeIsIllegal`|
+|An `'@Authorize` attached to a declaration that serves no endpoint is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeOfADeclarationThatServesNoEndpoint_IsIllegal`|
+|A legal `'@Authorize` protects what it is written on; an annotation of another name is none|`RDWebIllegalAuthorizeTests.ALegalAuthorize_ProtectsWhatItIsWrittenOn_AndIsNotReported`, `RDWebIllegalAuthorizeTests.AnAuthorizeOfTheModule_AboveADeclaration_ProtectsEachEndpoint`, `RDWebIllegalAuthorizeTests.AnAnnotationOfAnotherName_IsNoAuthorize_AndIsNotReported`|
+|Text that names `'@Authorize` is `RDW00009`, once for its line|`RDWebIllegalAuthorizeTests.TextThatNamesAuthorize_IsAnErrorInTheEditor_AtTheText`, `RDWebIllegalAuthorizeTests.TextAfterTwoAnnotationsOfALine_IsReportedOnce`|
+|In a file of blocks, an `'@Authorize` outside the blocks is illegal when a block serves an endpoint and the file's own module serves none|`RDWebIllegalAuthorizeTests.InAFileOfBlocksWhoseOwnModuleServesNoEndpoint_AnAuthorizeOutsideTheBlocks_IsAnError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocksWhoseOwnModuleServesNoEndpoint_AnAuthorizeWithCodeOfThatModule_IsAnError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocksThatServesNoEndpoint_NoAuthorizeIsIllegal`, `RDWebExtensionTests.TheExtensionsHandler_ReportsAnAuthorizeAboveABlocksHeader_InTheFilesOwnModule`|
+|A block's `'@Authorize` is the block's|`RDWebIllegalAuthorizeTests.InAFileOfBlocks_AnAuthorizeOfABlock_OrInOneThatServesNoEndpoint_IsNoError`, `RDWebIllegalAuthorizeTests.InABlockThatServesAnEndpoint_AnIllegalAuthorize_IsAnError_ThatNamesTheBlock`|
+|The `'@Authorize` of a file's own controller is legal, except on the header line of a block that serves an endpoint|`RDWebIllegalAuthorizeTests.InAFileOfBlocks_TheAuthorizeOfTheFilesOwnController_IsLegal`, `RDWebIllegalAuthorizeTests.InAFileOfBlocks_AnIllegalAuthorizeOfTheFilesOwnController_IsReportedOnce`|
