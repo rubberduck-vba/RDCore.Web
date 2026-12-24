@@ -74,7 +74,8 @@ public static class RDWebEndpointReader
     /// An annotation declares an endpoint that cannot be served (<see cref="RDWebEndpoint.FromAnnotation"/>).
     /// </exception>
     /// <exception cref="Hosting.RDWebStartupException">
-    /// An annotation's arguments do not match its declaration (<see cref="Read(ModuleParseResult, string)"/>).
+    /// An annotation's arguments do not match its declaration, or the text left over after one names one of RDWeb's
+    /// (<see cref="Read(ModuleParseResult, string)"/>).
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
