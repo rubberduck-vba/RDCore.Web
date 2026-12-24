@@ -74,8 +74,8 @@ a program that cannot be served makes none. A controller module that declares an
 ([§2.0](rdweb.2.0.annotations.md)), and so does a startup error ([§7.3](#73-the-request-dispatch)).
 
 Each request runs its action in RD-VBA, on a machine of the program: the action's value is the response's body
-([§5.1](rdweb.5.0.responses.md#51-returned-values)), and a run-time error is a `500` with problem details that give its number
-([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
+([§5.1](rdweb.5.0.responses.md#51-returned-values)), and a run-time error is a `500` with problem details, which give its number in the Development
+environment only ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
 
 ```
 RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroot web/dist --urls http://localhost:5000
@@ -240,7 +240,7 @@ The host runs the request through these steps, in this order:
 |The host serves the page's script|`RDWebHostApplicationTests.ThePagesScript_IsServed`|
 |Without a composition, the host loads no program and serves no endpoint|`RDWebHostApplicationTests.WithoutAComposition_TheHostLoadsNoProgram_AndServesNoEndpoint`|
 |A composed RD-VBA project's actions run in RD-VBA: a `GET` with its route and query arguments, a `POST` with its JSON body as an object of its class, each value as the response|`RDWebHostedControllerTests.AGetAction_RunsInRDVBA_WithItsRouteAndQueryArguments_AndItsValueIsTheResponse`, `RDWebHostedControllerTests.APostAction_RunsInRDVBA_WithItsBodyAsAnObjectOfItsClass_AndTheObjectItReturnsIsTheResponse`|
-|A run-time error of a composed project's action answers `500`, with its number|`RDWebHostedControllerTests.ARunTimeErrorOfAnAction_IsA500_WithTheErrorsNumberInItsProblemDetails`|
+|A run-time error of a composed project's action answers `500`, with its number in Development|`RDWebHostedControllerTests.ARunTimeErrorOfAnAction_IsA500_WithTheErrorsNumberInItsProblemDetails`|
 |A composition is loaded from its full path, with the host as its machines' external host, and its endpoints are served|`RDWebHostApplicationTests.AComposition_IsLoadedFromItsFullPath_WithTheHostAsItsMachinesExternalHost_AndItsControllersEndpointsAreServed`|
 |The host's own settings apply wherever it is started from, and the application's file and the command line win over them|`RDWebHostApplicationTests.TheHostsOwnSettings_ApplyWhereverItIsStartedFrom_UnderTheApplicationsFile_WhichIsUnderTheCommandLine`|
 |The pool's options are read from `RDWeb:Pool`|`RDWebHostApplicationTests.ThePoolsOptions_AreReadFromTheirSection`|

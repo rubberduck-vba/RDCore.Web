@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
@@ -93,8 +96,8 @@ internal static class RDWebRequests
         }
 
         await (dispatch is not null && result is { Outcome: ExecutionOutcome.Completed, HasValue: true }
-            ? AnswerOf(endpoint, result.Value)
-            : ResponseOf(endpoint, result)).ExecuteAsync(context);
+            ? AnswerOf(context, endpoint, result)
+            : ResponseOf(context, endpoint, result)).ExecuteAsync(context);
     }
 
     // the JSON the body holds, read whole: every key and string of it is decoded here, before the program runs. IsRead is false for a body that cannot be
@@ -183,12 +186,12 @@ internal static class RDWebRequests
 
     // what RDWeb.Requests.ResponseOf made of the run's value, an RDWeb.Response, as JSON by its members: an RDWeb.Result's status, location, detail and
     // body, or, for any other value, that value as the body of a Function's 200, and a Sub's 204.
-    internal static IResult AnswerOf(RDWebEndpoint endpoint, JsonNode? response)
+    internal static IResult AnswerOf(HttpContext context, RDWebEndpoint endpoint, ProgramInvocationResult result)
     {
-        if (response is not JsonObject answered || answered["IsResult"]?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+        if (result.Value is not JsonObject answered || answered["IsResult"]?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
         {
-            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError,
-                title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_ResponseUnreadable, endpoint.ModuleName, endpoint.ProcedureName));
+            return Failure(context, endpoint, result, Results.Problem(statusCode: StatusCodes.Status500InternalServerError,
+                title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_ResponseUnreadable, endpoint.ModuleName, endpoint.ProcedureName)));
         }
 
         var body = answered["Body"];
@@ -226,30 +229,50 @@ internal static class RDWebRequests
         }
     }
 
-    private static IResult ResponseOf(RDWebEndpoint endpoint, ProgramInvocationResult result) => result switch
+    // the category of the log of the requests RDWeb answers with a 500 of its own.
+    private const string LogCategory = "RDCore.Web.Requests";
+
+    // a 500 of RDWeb's own, not one the program chose: it is logged, and only Development is answered with what happened. An error's description can hold
+    // the program's data: it is in no log line, and in no response outside Development.
+    private static IResult Failure(HttpContext context, RDWebEndpoint endpoint, ProgramInvocationResult result, IResult inDevelopment)
+    {
+        // a visitor who left interrupted the run, which is not an error of the site.
+        if (result.Outcome is not ExecutionOutcome.Interrupted || !context.RequestAborted.IsCancellationRequested)
+        {
+            context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(LogCategory).LogError(
+                "{Module}.{Procedure} answered 500: {Outcome}, error {Number}.",
+                endpoint.ModuleName, endpoint.ProcedureName, result.Outcome, result.ErrorNumber);
+        }
+
+        return context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment()
+            ? inDevelopment
+            : Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+    }
+
+    private static IResult ResponseOf(HttpContext context, RDWebEndpoint endpoint, ProgramInvocationResult result) => result switch
     {
         { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", JsonContentType),
         { Outcome: ExecutionOutcome.Completed } => Results.NoContent(),
-        { Outcome: ExecutionOutcome.RuntimeError } => Results.Problem(
+        { Outcome: ExecutionOutcome.RuntimeError } => Failure(context, endpoint, result, Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status500InternalServerError,
             title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_RuntimeError, result.ErrorNumber),
-            extensions: new Dictionary<string, object?> { ["errorNumber"] = result.ErrorNumber, ["errorCode"] = result.ErrorCode }),
+            extensions: new Dictionary<string, object?> { ["errorNumber"] = result.ErrorNumber, ["errorCode"] = result.ErrorCode })),
         { Outcome: ExecutionOutcome.Refused } => Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: RDWebResources.Problem_Refused),
         // an End statement ends a kept machine, which is what the request asked for.
         { Outcome: ExecutionOutcome.Halted } when endpoint.KeptMachineKey is not null => Results.NoContent(),
-        { Outcome: ExecutionOutcome.NotFound } => Results.Problem(
+        { Outcome: ExecutionOutcome.NotFound } => Failure(context, endpoint, result, Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status500InternalServerError,
-            title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_NotFound, endpoint.ModuleName, endpoint.ProcedureName)),
-        _ => Results.Problem(
+            title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_NotFound, endpoint.ModuleName, endpoint.ProcedureName))),
+        _ => Failure(context, endpoint, result, Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status500InternalServerError,
             title: string.Format(
-                CultureInfo.CurrentUICulture, RDWebResources.Problem_DidNotComplete, endpoint.ModuleName, endpoint.ProcedureName, result.Outcome)),
+                CultureInfo.CurrentUICulture, RDWebResources.Problem_DidNotComplete, endpoint.ModuleName, endpoint.ProcedureName, result.Outcome))),
     };
 
     // a request that reached no kept machine.

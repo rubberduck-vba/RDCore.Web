@@ -29,7 +29,7 @@ public sealed class RDWebHttpClientEndToEndTests
         var host = await RDWebHostApplication.CreateAsync(
             new WebApplicationOptions
             {
-                Args = ["--RDWeb:Composition", Composition, .. args], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Production",
+                Args = ["--RDWeb:Composition", Composition, .. args], ContentRootPath = AppContext.BaseDirectory, EnvironmentName = "Development",
             },
             (path, options, token) => ComposedProgramFile.LoadAsync(path, options with { Policy = policy }, token),
             TestContext.CancellationToken, new InMemoryFileProvider());
