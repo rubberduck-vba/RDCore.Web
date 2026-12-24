@@ -6,7 +6,7 @@ Rewrites the compositions the hosted tests serve, from the RD-VBA projects of Sa
 RDCore.Web.Host loads a program from the composition `rdc compose` wrote, with no parser. The hosted tests serve a composition of each project, written
 here as <project>.rdcomposition: RDWebHosted (RDWebHostedControllerTests), RDWebPlain (RDWebPlainControllerTests), RDWebHooks
 (RDWebHooksControllerTests), RDWebRecords (RDWebRecordsControllerIntegrationTests), RDWebHttp (RDWebHttpClientEndToEndTests),
-RDWebDates (RDWebDateParametersIntegrationTests), RDWebData (RDWebDatabaseEndToEndTests) and RDWebServices (RDWebServicesIntegrationTests). All but
+RDWebDates (RDWebDateParametersIntegrationTests), RDWebServices (RDWebServicesIntegrationTests) and RDWebData (RDWebDatabaseEndToEndTests). All but
 RDWebRecords and RDWebDates reference the RDWeb library by name, so the rdc that composes them is the rdc of a platform where the RDWeb extension is
 published (PublishExtension.ps1). Run this after changing a project or the library's description, or after moving to an RDCore.Runtime.Hosting version
 whose composition format differs, with the rdc of the RDCore version that published that package.
@@ -24,7 +24,8 @@ param(
 $ErrorActionPreference = "Stop"
 $samples = Resolve-Path (Join-Path $PSScriptRoot "../Samples")
 
-foreach ($project in "RDWebHosted", "RDWebPlain", "RDWebHooks", "RDWebRecords", "RDWebHttp", "RDWebDates", "RDWebData", "RDWebServices")
+# each compose empties the Symbols folder beside its output, and RDWebData alone references both RDWeb and RDJson: it goes last
+foreach ($project in "RDWebHosted", "RDWebPlain", "RDWebHooks", "RDWebRecords", "RDWebHttp", "RDWebDates", "RDWebServices", "RDWebData")
 {
     & $Rdc compose (Join-Path $samples $project) --output (Join-Path $PSScriptRoot "$project.rdcomposition")
     if ($LASTEXITCODE -ne 0)
