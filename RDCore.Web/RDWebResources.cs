@@ -94,5 +94,5 @@ internal static class RDWebResources
     public static string ServiceRegistration_ClassNotItsType => Get(nameof(ServiceRegistration_ClassNotItsType));
     public static string ServiceRegistration_FunctionNotItsType => Get(nameof(ServiceRegistration_FunctionNotItsType));
     public static string ServiceRegistration_InstanceState => Get(nameof(ServiceRegistration_InstanceState));
-    public static string ServiceRegistration_Closest => Get(nameof(ServiceRegistration_Closest));
+    public static string ServiceRegistration_FunctionWithModule => Get(nameof(ServiceRegistration_FunctionWithModule));
 }

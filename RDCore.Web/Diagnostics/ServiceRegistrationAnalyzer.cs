@@ -103,8 +103,7 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
             {
                 if (!program.HasProjectReferences)
                 {
-                    yield return Finding(factory!, WithClosest(AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoFunction, made),
-                        ClosestOf(made, program.Functions)));
+                    yield return Finding(factory!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoFunction, made));
                 }
             }
             else if (service is not null && RDWebServiceNames.ReturnedClassOf(program.Modules, found.Module, found.Function) is { } returned
@@ -133,18 +132,16 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
         }
         else if (named is not null && !program.HasProjectReferences)
         {
-            // a function written without its module is the closest name there is.
-            var functions = program.Functions.Where(each => Is(RDWebServiceNames.LastPartOf(each), named)).ToArray();
-            yield return Finding(factory!, WithClosest(AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoClass, named),
-                functions.Length == 0 ? ClosestOf(named, program.Classes) : functions.Length == 1 ? functions[0] : null));
+            // it may be a function written without its module.
+            var message = AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoClass, named);
+            yield return Finding(factory!, program.FunctionsNamed(named).Take(2).ToArray() is [var function]
+                ? $"{message} {AnalyzerMessages.Format(RDWebResources.ServiceRegistration_FunctionWithModule, function)}"
+                : message);
         }
     }
 
     private static AnalyzerFinding Finding(ExpressionNode at, string message)
         => new(RDWebDiagnostics.UnmakeableServiceRegistration, at.SourceLocation.Range, DiagnosticSeverity.Warning, message);
-
-    private static string WithClosest(string message, string? closest)
-        => closest is null ? message : $"{message} {AnalyzerMessages.Format(RDWebResources.ServiceRegistration_Closest, closest)}";
 
     private static bool Is(string name, string expected) => string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
 
@@ -164,37 +161,7 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
     private static string? TextOf(ExpressionNode? argument)
         => argument is LiteralExpressionNode { StaticValue: VBStringValue { Value: { Length: > 0 } text } } ? text : null;
 
-    // the name that differs the least from what is written, by a quarter of its characters at most; none when two are as close.
-    private static string? ClosestOf(string written, IEnumerable<string> names)
-    {
-        var close = names.Select(name => (Name: name, Edits: EditsBetween(written.ToUpperInvariant(), name.ToUpperInvariant())))
-            .Where(each => each.Edits <= Math.Max(1, written.Length / 4))
-            .OrderBy(each => each.Edits)
-            .Take(2)
-            .ToArray();
-        return close is [var only] ? only.Name : close is [var first, var second] && first.Edits < second.Edits ? first.Name : null;
-    }
-
-    // how many characters are added, removed or replaced to write one name as the other (the Levenshtein distance).
-    private static int EditsBetween(string one, string other)
-    {
-        var edits = Enumerable.Range(0, other.Length + 1).ToArray();
-        for (var row = 1; row <= one.Length; row++)
-        {
-            var diagonal = edits[0];
-            edits[0] = row;
-            for (var column = 1; column <= other.Length; column++)
-            {
-                var replaced = diagonal + (one[row - 1] == other[column - 1] ? 0 : 1);
-                diagonal = edits[column];
-                edits[column] = Math.Min(replaced, Math.Min(edits[column], edits[column - 1]) + 1);
-            }
-        }
-
-        return edits[^1];
-    }
-
-    // the modules of the program, and the names a registration may give: its classes', and each public function of a standard module, as Module.Function.
+    // the modules of the program, and what a call may name in them.
     private sealed class ProgramNames(ImmutableArray<RDWebProgramModule> modules, bool hasProjectReferences)
     {
         private readonly HashSet<string> _moduleNames = modules.Select(module => module.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -204,14 +171,13 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
         // whether a name the program does not have may be one of another project's.
         public bool HasProjectReferences { get; } = hasProjectReferences;
 
-        public IEnumerable<string> Classes => Modules.Where(module => module.IsClass).Select(module => module.Name);
-
-        public IEnumerable<string> Functions
+        // each public function of a standard module that has the name, as Module.Function.
+        public IEnumerable<string> FunctionsNamed(string name)
             => from module in Modules
                where !module.IsClass
-               from member in module.SyntaxTree!.Children.OfType<MemberDeclarationNode>()
-               where module.PublicFunction(member.Name) == member
-               select $"{module.Name}.{member.Name}";
+               let function = module.PublicFunction(name)
+               where function is not null
+               select $"{module.Name}.{function.Name}";
 
         public bool HasModule(string name) => _moduleNames.Contains(name);
     }

@@ -264,7 +264,7 @@
   <data name="ServiceRegistration_InstanceState" xml:space="preserve">
     <value>La classe « {0} » a ses propres variables, donc l&apos;hôte en refuse un objet au démarrage. Écrivez &quot;{0}&quot;, entre guillemets, ou nommez une fonction qui crée l&apos;objet.</value>
   </data>
-  <data name="ServiceRegistration_Closest" xml:space="preserve">
-    <value>Le nom le plus proche est « {0} ».</value>
+  <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
+    <value>Une fonction est nommée avec son module : « {0} ».</value>
   </data>
 </root>

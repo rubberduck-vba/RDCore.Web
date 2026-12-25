@@ -108,9 +108,9 @@ public sealed class ServiceRegistrationTests
     private static AnalyzerFinding[] Findings(params SyntaxNode[] body) => Findings(Program([], body));
 
     [TestMethod]
-    [DataRow("\"SystemClok\"", "SystemClock", DisplayName = "no class: the closest name")]
+    [DataRow("\"SystemClok\"", "SystemClok", DisplayName = "no class")]
     [DataRow("\"Clock\"", "Factories.Clock", DisplayName = "a function without its module: its full name")]
-    [DataRow("\"Factories.Clok\"", "Factories.Clock", DisplayName = "no function: the closest name")]
+    [DataRow("\"Factories.Clok\"", "Factories.Clok", DisplayName = "no function")]
     [DataRow("\"Factories.Start\"", "Factories.Start", DisplayName = "a Sub")]
     [DataRow("\"SystemClock.Create\"", "SystemClock.Create", DisplayName = "a function of a class")]
     [DataRow("\"FileAudit\"", "FileAudit", DisplayName = "a class that is not the service")]
