@@ -139,8 +139,8 @@ internal sealed class RDWebConfiguration(IReadOnlyDictionary<string, string> val
     }
 }
 
-// the services Program.Run registers, each a name, a lifetime and what makes one, a Module.Function or a class (IsClass), in the order they were
-// registered.
+// the services Program.Run registers, each a name, a lifetime and what makes one, the text of a class or a Module.Function, or the class of a
+// default instance (IsClass), in the order they were registered.
 internal sealed class RDWebServiceCollection
 {
     public List<(string Name, string Lifetime, string Factory, bool IsClass)> Registrations { get; } = [];

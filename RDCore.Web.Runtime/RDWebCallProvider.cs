@@ -12,6 +12,7 @@ using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.Web.Runtime.Data;
 using RDCore.Web.Runtime.Http;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime;
@@ -34,6 +35,9 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
     // VBA's error 18, User interrupt occurred: what a call that the run's cancellation ends returns, with the session's break requested, so that no
     // handler runs.
     private const int UserInterrupt = 18;
+
+    // VBA's error 5, Invalid procedure call or argument, for an error whose description says what to write.
+    private const int InvalidProcedureCallOrArgument = 5;
 
     // VBA's error 9, Subscript out of range: a row the rows do not have.
     private const int SubscriptOutOfRange = 9;
@@ -371,9 +375,9 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         };
     }
 
-    // a service is a name, the type a parameter declares, and a factory, a Module.Function or the class that is made: both are required. A parameter names
-    // the type of a service by its last part, so a service has the class's own name; a class that is made is the program's, so one of a project it
-    // references keeps its project's name (Shop.Prices), which no class of the program has.
+    // a service is a name, the text of the type a parameter declares, and a factory, the text of a class or a Module.Function, or a class's default
+    // instance: both are required. A class that is made is the program's, so the default instance of one of a project it references keeps its project's
+    // name (Shop.Prices), which no class of the program has.
     private RuntimeSemanticsEvaluationResult Registered(ExtensionCall call, RDWebServiceCollection services, string lifetime)
     {
         if (TextOrClass(call, 1, out var name, out var type) is { } noName)
@@ -381,14 +385,15 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             return noName;
         }
 
+        if (type is not null)
+        {
+            return runtime.Error(InvalidProcedureCallOrArgument, string.Format(CultureInfo.CurrentUICulture, RDWebCallResources.Service_NotText, type.Name),
+                Library, call.Request.CallSite, call.Request.Describe());
+        }
+
         if (TextOrClass(call, 2, out var factory, out var made) is { } noFactory)
         {
             return noFactory;
-        }
-
-        if (type is not null)
-        {
-            name = type.Name;
         }
 
         if (made is not null)
@@ -403,7 +408,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             }
             else
             {
-                return call.InvalidArgument($"the factory is an object of {made.Name}, and a service is made of the class: name the class itself");
+                return call.InvalidArgument($"the factory is an object of {made.Name}, and a service is made of the class: write \"{made.Name}\", in quotes");
             }
         }
 
