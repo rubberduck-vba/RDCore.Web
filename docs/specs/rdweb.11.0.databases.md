@@ -249,6 +249,9 @@ End If
 A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 for a column, `dataTooManyRows`, or
 `dataCommandFailed` for a second result set.
 
+`dataUnavailable` can come after the command was sent, when the connection is lost: what it wrote may have been kept. The library never sends a command
+twice.
+
 ---
 ## 11.7 Host Options
 
@@ -274,6 +277,10 @@ never its value. The host starts when a server is down: nothing connects until `
 The library sets `Timezone=UTC`, `Include Error Detail=false`, `Log Parameters=false`, `Persist Security Info=false`, `Enlist=false` and
 the UTF-8 encoding (`Encoding`, `Client Encoding`), whatever the connection string says, and `Application Name=RDWeb` unless the string gives one. The
 command's time limit is the string's `Command Timeout`, 30 seconds unless given. TLS is required only when the string asks for it (`SSL Mode`).
+
+The pool keeps connections open between commands. After the server restarts, the first command on such a connection raises `dataUnavailable`. The pool
+then drops the others, and the next command opens a new one. `Keepalive=10` in the connection string finds closed connections within ten seconds, for one
+small query on each idle connection at that interval.
 
 > [!NOTE]
 > **Not implemented.** A program built as an executable has no databases: `Databases.Item` raises error 5.
@@ -362,6 +369,7 @@ These tests run on a PostgreSQL server, which the environment variable `RDWEB_TE
 |Each failure is its `DataError`, and its verbose text has no value|`RDWebDatabaseIntegrationTests.AnErrorTheServerRaisesForAValue_IsItsDataError_AndItsVerboseTextHasNoValue`, `RDWebDatabaseIntegrationTests.AMistakeInTheSql_IsToldInTheServersWords_WithTheParametersByTheirNames`|
 |A timeout, a lock, and a server that is not there|`RDWebDatabaseIntegrationTests.ACommandPastItsTimeLimit_AndALockThatIsHeld_AreTimeouts`, `RDWebDatabaseIntegrationTests.AServerThatCannotBeReached_OrLeaves_IsUnavailable_AndIsNamedByNoText`|
 |`MaxRows`, and the settings the library makes|`RDWebDatabaseIntegrationTests.MoreRowsThanMaxRows_IsAnError_AndTheRestIsNotRead`, `RDWebDatabaseIntegrationTests.TheLibrarysSettings_WinOverTheConnectionStrings_ItsOptionsIncluded`|
+|Connections the server ended while idle cost one command|`RDWebDatabaseIntegrationTests.ConnectionsTheServerEndedWhileIdle_CostOneCommand_WhichIsNotSentAgain`|
 |What a command leaves on its connection|`RDWebDatabaseIntegrationTests.WhatACommandLeavesInItsSession_IsGoneForTheNext_AndALockIsHeldUntilThen`|
 |The examples of this page|`RDWebDatabaseEndToEndTests.TheExamplesOfThePage_Run`, `RDWebDatabaseEndToEndTests.ANote_IsTheSignedInUsers_WhateverItsBodySays_AndAUserWithNoIdHasNone`|
 |A call that is not sent changes nothing, and arguments can be named|`RDWebDatabaseEndToEndTests.ACallThatIsNotSent_IsItsError_AndNoRowChanges`|
