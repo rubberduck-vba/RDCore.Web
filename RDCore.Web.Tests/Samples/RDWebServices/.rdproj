@@ -5,9 +5,6 @@
     "Name": "RDWebServices",
     "Modules": [
       {
-        "RelativeUri": "Factories.bas"
-      },
-      {
         "RelativeUri": "IPriceList.cls"
       },
       {

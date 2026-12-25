@@ -150,37 +150,33 @@ serves the document and the page in the Development environment, which its launc
 [`RDWebServices`](https://github.com/rubberduck-vba/RDCore.Web/tree/main/RDCore.Web.Tests/Samples/RDWebServices) answers what an order would cost. Its
 standard module `Program` registers its services.
 
-The short form of a registration names the interface and the class:
-
-```vb
-    builder.Services.AddScoped IPriceList, ShopPrices
-    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
-```
-
-RDWeb calls the class's own `Create`, and gives it the services its parameters name; a class with no `Create` is made with `New`. The interface and the
-class both have `VB_PredeclaredId = True`, which makes their names values. Under `Option Explicit`, a mistyped name is a compile error. RDWeb takes the
-class only: where ASP.NET Core's `AddSingleton` also takes an object, RDWeb refuses one such as `New ShopPrices`, so what a service needs goes in its
-`Create`.
-
-The sample registers each service with two strings, which name a function that makes it:
+A registration names the interface and the class in quotes:
 
 ```vb
 Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
-    ' the type a parameter asks for, then the function that makes one.
-    builder.Services.AddScoped "IPriceList", "Factories.PriceList"
-    builder.Services.AddScoped "IQuoteNotes", "Factories.RequestNotes"
-    builder.Services.AddScoped "IQuoteCalculator", "Factories.Calculator"
+    ' the type a parameter asks for, then the class that provides it.
+    builder.Services.AddScoped "IPriceList", "ShopPrices"
+    builder.Services.AddScoped "IQuoteNotes", "QuoteNotes"
+    builder.Services.AddScoped "IQuoteCalculator", "QuoteCalculator"
 End Sub
 ```
 
-The first string is a type, an interface or a class of the project. The second is a public function of a standard module that returns one. A service that
-needs others declares them as the parameters of its function:
+The first string is a type, an interface or a class of the project. The second is the class that provides it. RDWeb calls the class's own `Create`, on its
+default instance, and gives it the services its parameters name; a class with no `Create` is made with `New`. The calculator needs the two others:
 
 ```vb
-Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
-    Set Calculator = QuoteCalculator.Create(prices, notes)
+Public Function Create(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
+    Dim made As QuoteCalculator
+    Set made = New QuoteCalculator
+    made.Inject prices, notes
+    Set Create = made
 End Function
 ```
+
+The editor warns of a name that the project does not have, and of a class that is not the service's type ([RDW00011](diagnostics/rdw00011.md)).
+
+The second string may name a function instead, with its module: `"Factories.Mailer"`. It is a public function of a standard module that returns the service,
+and its parameters are given services too. [Read a setting](#read-a-setting) has one.
 
 A controller declares them as the parameters of its `Create`, which makes the controller of each request:
 
@@ -199,8 +195,8 @@ the class has `VB_PredeclaredId = True`.
 |RDCore.Web|ASP.NET Core|
 |---|---|
 |`Program.Run`, given the `builder`|`Program.cs`, after `WebApplication.CreateBuilder(args)`|
-|`AddScoped IPriceList, ShopPrices`|`AddScoped<IPriceList, ShopPrices>()`|
-|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
+|`AddScoped "IPriceList", "ShopPrices"`|`AddScoped<IPriceList, ShopPrices>()`|
+|`AddScoped "IMailer", "Factories.Mailer"`|`AddScoped<IMailer>(services => Factories.Mailer(settings))`|
 |A controller's `Create`|A controller's constructor|
 |`Run` returns|`app.Run()`|
 
@@ -210,7 +206,8 @@ a parameter asks for a service that is not registered, the host stops and says w
 ### Read a setting
 
 A service's function, a controller's `Create`, a filter or an action that declares a parameter `As RDWeb.Configuration` is given every setting of the host, as
-ASP.NET Core gives an `IConfiguration`. Nothing registers it:
+ASP.NET Core gives an `IConfiguration`. Nothing registers it. This function of the module `Factories` makes the service that
+`AddScoped "IMailer", "Factories.Mailer"` registers:
 
 ```vb
 Public Function Mailer(ByVal settings As RDWeb.Configuration) As IMailer

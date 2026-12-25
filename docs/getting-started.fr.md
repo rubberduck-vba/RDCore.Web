@@ -155,37 +155,34 @@ ASP.NET Core avec l'[injection de dépendances](https://learn.microsoft.com/fr-f
 [`RDWebServices`](https://github.com/rubberduck-vba/RDCore.Web/tree/main/RDCore.Web.Tests/Samples/RDWebServices) répond ce que coûterait une
 commande. Son module standard `Program` inscrit ses services.
 
-La forme courte d'une inscription nomme l'interface et la classe :
-
-```vb
-    builder.Services.AddScoped IPriceList, ShopPrices
-    builder.Services.AddScoped IQuoteCalculator, QuoteCalculator
-```
-
-RDWeb appelle le `Create` de la classe, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`. L'interface
-et la classe ont toutes deux `VB_PredeclaredId = True`, qui fait de leurs noms des valeurs. Sous `Option Explicit`, un nom mal tapé est une erreur de
-compilation. RDWeb ne prend que la classe : là où le `AddSingleton` d'ASP.NET Core prend aussi un objet, RDWeb en refuse un comme `New ShopPrices`; ce
-dont un service a besoin va donc dans son `Create`.
-
-L'exemple inscrit chaque service avec deux chaînes, qui nomment une fonction qui le crée :
+Une inscription nomme l'interface et la classe entre guillemets :
 
 ```vb
 Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
-    ' the type a parameter asks for, then the function that makes one.
-    builder.Services.AddScoped "IPriceList", "Factories.PriceList"
-    builder.Services.AddScoped "IQuoteNotes", "Factories.RequestNotes"
-    builder.Services.AddScoped "IQuoteCalculator", "Factories.Calculator"
+    ' the type a parameter asks for, then the class that provides it.
+    builder.Services.AddScoped "IPriceList", "ShopPrices"
+    builder.Services.AddScoped "IQuoteNotes", "QuoteNotes"
+    builder.Services.AddScoped "IQuoteCalculator", "QuoteCalculator"
 End Sub
 ```
 
-La première chaîne est un type, une interface ou une classe du projet. La seconde est une fonction publique d'un module standard qui en retourne un. Un
-service qui a besoin d'autres services les déclare comme paramètres de sa fonction :
+La première chaîne est un type, une interface ou une classe du projet. La seconde est la classe qui le fournit. RDWeb appelle le `Create` de la classe, sur
+son instance par défaut, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`. Le calculateur a besoin des
+deux autres :
 
 ```vb
-Public Function Calculator(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
-    Set Calculator = QuoteCalculator.Create(prices, notes)
+Public Function Create(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
+    Dim made As QuoteCalculator
+    Set made = New QuoteCalculator
+    made.Inject prices, notes
+    Set Create = made
 End Function
 ```
+
+L'éditeur signale un nom que le projet n'a pas, et une classe qui n'est pas du type du service ([RDW00011](diagnostics/rdw00011.md)).
+
+La seconde chaîne peut plutôt nommer une fonction, avec son module : `"Factories.Mailer"`. C'est une fonction publique d'un module standard qui retourne le
+service, et ses paramètres reçoivent eux aussi des services. [Lire un paramètre de configuration](#lire-un-paramètre-de-configuration) en montre une.
 
 Un contrôleur les déclare comme paramètres de son `Create`, qui crée le contrôleur de chaque requête :
 
@@ -204,8 +201,8 @@ classe : la classe a donc `VB_PredeclaredId = True`.
 |RDCore.Web|ASP.NET Core|
 |---|---|
 |`Program.Run`, qui reçoit le `builder`|`Program.cs`, après `WebApplication.CreateBuilder(args)`|
-|`AddScoped IPriceList, ShopPrices`|`AddScoped<IPriceList, ShopPrices>()`|
-|`AddScoped "IPriceList", "Factories.PriceList"`|`AddScoped<IPriceList>(services => new ShopPrices())`|
+|`AddScoped "IPriceList", "ShopPrices"`|`AddScoped<IPriceList, ShopPrices>()`|
+|`AddScoped "IMailer", "Factories.Mailer"`|`AddScoped<IMailer>(services => Factories.Mailer(settings))`|
 |Le `Create` d'un contrôleur|Le constructeur d'un contrôleur|
 |`Run` se termine|`app.Run()`|
 
@@ -215,7 +212,8 @@ Il n'y a pas de `app.Run()` à appeler. L'hôte exécute `Program.Run` une fois,
 ### Lire un paramètre de configuration
 
 La fonction d'un service, le `Create` d'un contrôleur, un filtre ou une action qui déclare un paramètre `As RDWeb.Configuration` reçoit toute la configuration
-de l'hôte, comme ASP.NET Core donne un `IConfiguration`. Rien ne l'inscrit :
+de l'hôte, comme ASP.NET Core donne un `IConfiguration`. Rien ne l'inscrit. Cette fonction du module `Factories` crée le service qu'inscrit
+`AddScoped "IMailer", "Factories.Mailer"` :
 
 ```vb
 Public Function Mailer(ByVal settings As RDWeb.Configuration) As IMailer
