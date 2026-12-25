@@ -109,7 +109,7 @@ An application that maps the endpoints of such a controller gives `MapRDWebEndpo
 A machine ends by a reset with a deadline, then it is disposed: the reset lets go of the objects its module-level variables hold, and their `Class_Terminate` runs. One that has not ended within `ResetTimeout` is cut short, and a machine that has not stopped `StopTimeout` later is abandoned and disposed if it ever ends. An `End` statement, or a run-time error
 that nothing handles, ends the program instead: it lets go of everything the program holds in memory (module-level variables, `Static` locals and objects),
 and no `Class_Terminate` runs. What the program saved elsewhere stays. The machine is then disposed, and its key has none. A program that must outlive its
-errors handles them, with `On Error` or an `IErrorHook` ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+errors handles them, with `On Error` or an `IErrorHook` that returns a result ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
 The deadlines are those of the pool ([§6.1](#deadlines)), without a reset: a request that waits for its machine past `RequestTimeout` is refused and never
 runs, one that runs past it is interrupted and its machine disposed, and a machine that has not stopped `StopTimeout` later is abandoned. A client that
