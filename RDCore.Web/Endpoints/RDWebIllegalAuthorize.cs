@@ -8,9 +8,9 @@ using System.Globalization;
 namespace RDCore.Web.Endpoints;
 
 // an '@Authorize that is malformed, that protects no endpoint or less than it reads, that the controller's '@AllowAnonymous cancels, or that is named where
-// nothing reads it, in a module that serves an endpoint (RDW00009): the module it is written in, where, and why it is illegal. The host refuses to start on one (RDWebEndpointReader.Read), and the editor reports each
-// (IllegalAuthorizeAnalyzer, IllegalAuthorizeInFileOfBlocksAnalyzer): all ask here. A name that is not '@Authorize's, such as '@Authorise, is another
-// annotation's, and none of this.
+// nothing reads it, in a module that serves an endpoint (RDW00009): the module it is written in, where, and why it is illegal. The host refuses to start on
+// one (RDWebEndpointReader.Read), and the editor reports each (IllegalAuthorizeAnalyzer, IllegalAuthorizeInFileOfBlocksAnalyzer): all ask here. A name that
+// is not '@Authorize's, such as '@Authorise, is another annotation's, and none of this.
 internal sealed record class RDWebIllegalAuthorize(string ModuleName, SourceRange Range, string Reason)
 {
     // the startup error of the annotation: the module, the line and the reason, which has the annotation as it is written.
