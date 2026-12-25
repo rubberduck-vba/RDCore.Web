@@ -43,6 +43,9 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
     public IReadOnlyList<RDCoreDiagnosticCode> Codes => [RDWebDiagnostics.UnmakeableServiceRegistration];
 
     /// <inheritdoc/>
+    public bool ReadsSemantics => false;
+
+    /// <inheritdoc/>
     public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context)
     {
         // the modules of a project it references are not among the context's: a class or a function may be one of theirs, and so may an AddScoped.
