@@ -133,36 +133,52 @@ internal sealed class RDWebDispatchPlanner
 
         foreach (var registration in configuration.Services)
         {
-            makers[registration.Name] = MakerOf(modules, registration);
+            // a parameter names a service by the last part of its type, so that part is the service's name.
+            var service = RDWebServiceNames.LastPartOf(registration.Name);
+            makers[service] = MakerOf(modules, registration with { Name = service });
         }
 
         return new RDWebDispatchPlanner(modules, configuration, makers, policies, defaultScheme,
             schemes.ToFrozenDictionary(scheme => scheme.Name, scheme => scheme.Claims, StringComparer.Ordinal));
     }
 
-    // how a service Program.Run registers is made: by the function it names, or, for a class, by the class's Create, on its default instance, or with New when
-    // the class has no Create.
+    // how a service Program.Run registers is made: by the function it names, Module.Function, or, for a class, by the class's Create, on its default
+    // instance, or with New when the class has no Create that makes its object. A class is named by its default instance or in text. An object that is the
+    // service is one of a class that holds no state: the object of Run's machine reaches no other, and New makes one like it.
     private static Maker MakerOf(IReadOnlyList<RDWebProgramModule> modules, RDWebRegistration registration)
     {
-        if (!registration.IsClass)
+        if (registration.Kind is RDWebFactoryKind.Text && RDWebServiceNames.IsOfFunction(registration.Factory))
         {
             var (standard, named) = StandardFunctionOf(modules, registration.Factory);
             return new Maker(registration.Name, registration.Lifetime, standard.Name, named.Name);
         }
 
         const string Run = $"{RDWebStartup.ProgramModule}.{RDWebStartup.RunProcedure}";
-        if (ModuleOf(modules, registration.Factory) is not { IsClass: true } module)
+        if (RDWebServiceNames.ClassOf(modules, registration.Factory) is not { } module)
         {
-            throw Refused(RDWebResources.Startup_NoFunction, $"{registration.Factory}.{RDWebServiceReader.DefaultFactory}", Run);
+            throw Refused(RDWebResources.Startup_NoFunction, registration.Factory, Run);
         }
 
-        if (!RDWebServiceReader.IsOfType(module.SyntaxTree!, module.Name, registration.Name))
+        if (!RDWebServiceNames.IsOfType(module.SyntaxTree!, module.Name, registration.Name))
         {
             throw Refused(RDWebResources.Service_NotItsType, module.Name, registration.Name);
         }
 
+        var isInstance = registration.Kind is RDWebFactoryKind.Instance;
+        if (isInstance && module.SyntaxTree!.IsStateful())
+        {
+            throw Refused(RDWebResources.Startup_InstanceState, module.Name);
+        }
+
+        if (!isInstance && RDWebServiceNames.HasCreateWithoutInstance(module))
+        {
+            throw Refused(RDWebResources.Startup_CreateWithoutInstance, module.Name);
+        }
+
         return new Maker(registration.Name, registration.Lifetime, module.Name,
-            module.HasProcedure(RDWebServiceReader.DefaultFactory) ? FunctionOf(module, RDWebServiceReader.DefaultFactory, Run).Name : null);
+            !isInstance && module.SyntaxTree!.IsPredeclared() && module.HasProcedure(RDWebServiceReader.DefaultFactory)
+                ? FunctionOf(module, RDWebServiceReader.DefaultFactory, Run).Name
+                : null);
     }
 
     private static RDWebScheme? SchemeOf(ImmutableArray<RDWebScheme> schemes, string name)
@@ -344,15 +360,8 @@ internal sealed class RDWebDispatchPlanner
 
     // the public function of a standard module that a registration or a filter names as Module.Function.
     private static (RDWebProgramModule Module, MemberDeclarationNode Function) StandardFunctionOf(IEnumerable<RDWebProgramModule> modules, string named)
-    {
-        var dot = named.LastIndexOf('.');
-        if (dot <= 0 || ModuleOf(modules, named[..dot]) is not { IsClass: false } module || module.PublicFunction(named[(dot + 1)..]) is not { } function)
-        {
-            throw Refused(RDWebResources.Startup_NoFunction, named, $"{RDWebStartup.ProgramModule}.{RDWebStartup.RunProcedure}");
-        }
-
-        return (module, function);
-    }
+        => RDWebServiceNames.FunctionOf(modules, named)
+            ?? throw Refused(RDWebResources.Startup_NoFunction, named, $"{RDWebStartup.ProgramModule}.{RDWebStartup.RunProcedure}");
 
     private static RDWebStartupException Refused(string format, params object[] arguments)
         => new(string.Format(CultureInfo.CurrentUICulture, format, arguments));

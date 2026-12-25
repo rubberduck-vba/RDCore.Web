@@ -14,3 +14,5 @@
   href: rdw00008.md
 - name: "RDW00009: Illegal '@Authorize"
   href: rdw00009.md
+- name: "RDW00011: Service registration that provides nothing"
+  href: rdw00011.md

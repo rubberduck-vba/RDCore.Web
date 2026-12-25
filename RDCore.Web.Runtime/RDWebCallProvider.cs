@@ -12,6 +12,7 @@ using RDCore.SDK.Runtime.Libraries;
 using RDCore.SDK.Runtime.Shared;
 using RDCore.Web.Runtime.Data;
 using RDCore.Web.Runtime.Http;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Runtime;
@@ -31,9 +32,14 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 {
     internal const string Library = "RDWeb";
 
+    private const string Singleton = "Singleton";
+
     // VBA's error 18, User interrupt occurred: what a call that the run's cancellation ends returns, with the session's break requested, so that no
     // handler runs.
     private const int UserInterrupt = 18;
+
+    // VBA's error 5, Invalid procedure call or argument, for an error whose description says what to write.
+    private const int InvalidProcedureCallOrArgument = 5;
 
     // VBA's error 9, Subscript out of range: a row the rows do not have.
     private const int SubscriptOutOfRange = 9;
@@ -358,7 +364,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
             (RDWebServiceCollection services, "ADDTRANSIENT") => Registered(call, services, "Transient"),
             (RDWebServiceCollection services, "ADDSCOPED") => Registered(call, services, "Scoped"),
-            (RDWebServiceCollection services, "ADDSINGLETON") => Registered(call, services, "Singleton"),
+            (RDWebServiceCollection services, "ADDSINGLETON") => Registered(call, services, Singleton),
 
             (RDWebAuthenticationBuilder authentication, "OPENIDCONNECT")
                 => Recorded(call, String(call, 1), name => authentication.Schemes.Add(("OpenIdConnect", name))),
@@ -371,9 +377,10 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         };
     }
 
-    // a service is a name, the type a parameter declares, and a factory, a Module.Function or the class that is made: both are required. A parameter names
-    // the type of a service by its last part, so a service has the class's own name; a class that is made is the program's, so one of a project it
-    // references keeps its project's name (Shop.Prices), which no class of the program has.
+    // a service is a name, the text of the type a parameter declares, and a factory, the text of a class or a Module.Function, or an object: both are
+    // required. A scoped or transient service takes a class's default instance, which stands for its class. A singleton takes any object, which is the
+    // service: the host refuses one whose class can hold state. A class that is made is the program's, so an object of one of a project it references
+    // keeps its project's name (Shop.Prices), which no class of the program has.
     private RuntimeSemanticsEvaluationResult Registered(ExtensionCall call, RDWebServiceCollection services, string lifetime)
     {
         if (TextOrClass(call, 1, out var name, out var type) is { } noName)
@@ -381,29 +388,31 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             return noName;
         }
 
+        if (type is not null)
+        {
+            return runtime.Error(InvalidProcedureCallOrArgument, string.Format(CultureInfo.CurrentUICulture, RDWebCallResources.Service_NotText, type.Name),
+                Library, call.Request.CallSite, call.Request.Describe());
+        }
+
         if (TextOrClass(call, 2, out var factory, out var made) is { } noFactory)
         {
             return noFactory;
         }
 
-        if (type is not null)
-        {
-            name = type.Name;
-        }
-
+        var isSingleton = lifetime == Singleton;
         if (made is not null)
         {
             if (made.GetProperty(SymbolProperties.Library) is { Length: > 0 } project)
             {
                 factory = $"{project}.{made.Name}";
             }
-            else if (IsDefaultInstance(call.Value(2), made))
+            else if (isSingleton || IsDefaultInstance(call.Value(2), made))
             {
                 factory = made.Name;
             }
             else
             {
-                return call.InvalidArgument($"the factory is an object of {made.Name}, and a service is made of the class: name the class itself");
+                return call.InvalidArgument($"the factory is an object of {made.Name}, and a service is made of the class: write \"{made.Name}\", in quotes");
             }
         }
 
@@ -412,7 +421,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             return call.InvalidArgument("a service needs a name and a factory");
         }
 
-        services.Registrations.Add((name, lifetime, factory, made is not null));
+        services.Registrations.Add((name, lifetime, factory, made is null ? "factory" : isSingleton ? "instance" : "class"));
         return Success(VBVoidValue.Void);
     }
 

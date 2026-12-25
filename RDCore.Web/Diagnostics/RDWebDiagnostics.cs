@@ -66,4 +66,11 @@ public static class RDWebDiagnostics
     /// The host refuses the program at startup.
     /// </summary>
     public static RDCoreDiagnosticCode IllegalAuthorize { get; } = new(Prefix, 9);
+
+    /// <summary>
+    /// <c>RDW00011</c>: a call of <c>AddScoped</c>, <c>AddTransient</c> or <c>AddSingleton</c> names a class or a function that the program does not have or
+    /// that does not give the service, or a class whose <c>Create</c> has no default instance to run on, does not name the service with text, or gives
+    /// <c>AddSingleton</c> an object of a class with variables of its own (<see cref="ServiceRegistrationAnalyzer"/>).
+    /// </summary>
+    public static RDCoreDiagnosticCode UnmakeableServiceRegistration { get; } = new(Prefix, 11);
 }

@@ -124,7 +124,7 @@ that has a value, as a string), and records the application with it. A `Run` tha
 
 |With the builder|`Program.Run` records|
 |---|---|
-|`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the class or the `Module.Function` that makes one ([Registering a Service](#registering-a-service)). It wins over a `'@Service` class of its name.|
+|`Services.AddScoped`, `Services.AddTransient`, `Services.AddSingleton`|A service: its name, the type a parameter declares, and the class or the `Module.Function` that makes one, each in text ([Registering a Service](#registering-a-service)). It wins over a `'@Service` class of its name.|
 |`UseFilter`|A filter: a `Module.Function` that runs before each controller, in the order the filters are added.|
 |`Authentication.JwtBearer(Name)`, `Authentication.OpenIdConnect(Name)`|A scheme the host's configuration declares, by its name and its kind ([§7.4](#74-authentication)).|
 |`Authorization.AddPolicy(Name, [RequiredRole], [RequiredClaim], [ClaimValue], [Scheme])`|A policy that `'@Authorize` names ([§2.9](rdweb.2.0.annotations.md#29-authorize-and-allowanonymous)): a user signed in by its scheme or one another policy of the endpoint names, or, when none names one, by the default scheme, who has the role and the claim, of the value when one is given. A policy needs a name, and a role, a claim or a scheme; a value needs its claim. Otherwise, error 5.|
@@ -133,30 +133,42 @@ that has a value, as a string), and records the application with it. A `Run` tha
 #### Registering a Service
 
 ```vb
-services.AddScoped IClock, SystemClock
+services.AddScoped "IClock", "SystemClock"
 services.AddScoped "IClock", "Factories.Clock"
 ```
 
-`AddScoped`, `AddTransient` and `AddSingleton` each require two arguments, the service's name and what makes it. Each argument is a class or a string,
-whatever the other one is.
+`AddScoped`, `AddTransient` and `AddSingleton` each require two arguments: `Name`, the service, and `Factory`, what makes it.
 
-|Argument|A class|A string|
+`Name` is text: the type that a parameter declares. A parameter names a service by the last part of its type, so `"Shop.IPrices"` is the service
+`IPrices`. An object as `Name`, such as `AddScoped IClock, "SystemClock"`, is error 5.
+
+|`Factory`|`AddScoped`, `AddTransient`|`AddSingleton`|
 |---|---|---|
-|`Name`|The service has the class's name.|The service's name.|
-|`Factory`|The class is made for the service: a class of the program that is the class `Name` names, or names it in an `Implements` statement.|A public `Function` of a standard module, as `Module.Function`.|
+|`"SystemClock"`, a class|RDWeb makes each object with the class's `Create`, or with `New` when it has none.|The same, one object for as long as [Lifetimes](#lifetimes) says.|
+|`"Factories.Clock"`, a function|The function makes each object.|The same, one object for as long as [Lifetimes](#lifetimes) says.|
+|`SystemClock`, a class's default instance|RDWeb reads its class, as if it were named in text. Values that `Run` set on it are not kept.|The service is an object of its class, which each machine makes with `New`. The class has no variables of its own; otherwise the host refuses to start.|
+|`New SystemClock`, or any other object|Error 5: values set on the object would be lost.|The same, under the same condition.|
 
-The name of a class is a value when the class has a default instance (`VB_PredeclaredId = True`,
-[**MS-VBAL §5.2.4.1.2** Default Instance Variables Static Semantics](https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/189fb41b-cc3a-4999-a6d2-ba89f72d2870)),
-so an interface registered by its name has one too. Without it, the name does not compile under `Option Explicit`. RDWeb takes the class only: it
-reads neither the state of the default instance nor its default member, so what a service needs goes in its `Create`. Any other object of a class of the
-program, such as `New Cache`, is refused as `Factory` with error 5. ASP.NET Core's `AddSingleton` also takes an object that the program made; no RDWeb
-registration keeps one.
+`Program.Run` runs on a machine of its own, and its objects end with that machine. A class with no variables behaves the same on every machine, so each
+machine makes an object of its own, with `New`: `Create` is not called. A module-level variable, `WithEvents` included, a `Static` local variable and a
+`Static` procedure are variables of the class.
 
-A registered class is made by its public `Create` function, run on its default instance. The parameters of `Create` are given services, as those of any
-factory are. A class with no `Create` is made with `New`.
+The class is a class module of the program that is the class `Name` names, or names it in an `Implements` statement. The function is a public `Function`
+of a standard module, named with its module.
 
-Naming a class or an interface in `Program.Run` makes its default instance on the machine that runs `Run`, and its `Class_Initialize` runs the first time
-`Run` names it. The host lets go of these objects with that machine, before it serves a request. A registration makes no other object.
+A class named in text is made by its public `Create` function, run on its default instance (`VB_PredeclaredId = True`,
+[**MS-VBAL §5.2.4.1.2** Default Instance Variables Static Semantics](https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/189fb41b-cc3a-4999-a6d2-ba89f72d2870)).
+The parameters of `Create` are given services, as those of any factory are. A class with no `Create` is made with `New`.
+
+When the class has no default instance, the return type of `Create` decides. The host refuses to start when `Create` is a public `Function` declared as the
+class or as an interface it implements: it makes the object, and it cannot run. With any other `Create`, a `Sub` or a `Function` of another type, the class
+is made with `New`.
+
+A class written without quotes makes its default instance on the machine that runs `Run`, and its `Class_Initialize` runs the first time `Run` names it.
+The host lets go of that object with the machine, before it serves a request.
+
+The editor reports a registration that provides nothing ([RDW00011](../diagnostics/rdw00011.md)): a class or a function that the program does not have,
+one that does not give the service, a class whose `Create` has no default instance to run on, or an object that `AddSingleton` cannot take.
 
 When two registrations have one name, the last one is the service.
 
@@ -212,8 +224,11 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A parameter of a factory, a filter or a service is not of an object type ([RDW00006](../diagnostics/rdw00006.md)).|Declare it as the service's class or interface.|
 |Services need each other, so none of them can be made first.|Break the cycle.|
 |A `Singleton` is given a `Scoped` or a `Transient` service.|Make that service a `Singleton`, or the singleton shorter-lived.|
-|A factory is not a public `Function` of its class, or a filter or a registration's string names no public `Function` of a standard module.|Name a public `Function`.|
+|A factory is not a public `Function` of its class, or a filter or a registration names no public `Function` of a standard module.|Name a public `Function`, with its module: `"Factories.Clock"`.|
 |A registration names a class that is not a class module of the program, such as one of a project it references.|Register a class of the program, or a function of a standard module that makes the object.|
+|A registration names its service with an object: `AddScoped IClock, "SystemClock"`.|Write the name in quotes: `"IClock"`.|
+|`AddSingleton` is given an object of a class with variables of its own.|Write the class's name in quotes, or name a function that makes the object.|
+|A registration names, in text, a class with no default instance whose `Create` makes its object.|Set `VB_PredeclaredId = True` in the class, or name a function that makes the object.|
 |A registration names a class that is not of the service's type.|Add `Implements` and the interface to the class, or register the class under its own name.|
 |`Program.Run` names an authentication scheme that the host's configuration does not declare, or declares as another kind.|Declare it in `RDWeb:Authentication` ([§7.4](#74-authentication)), with its kind.|
 |The host's configuration declares a scheme that `Program.Run` does not name, or the program has no `Program.Run`.|Name it in `Program.Run`, or remove its section.|
@@ -421,6 +436,11 @@ Every answer has them, except these:
 |The next request of a machine is given a new object of a scoped service; a singleton's object is the same only on a kept machine|`RDWebServicesIntegrationTests.TheNextRequestOfAMachine_IsGivenTheSameObject_OnlyOfASingleton_OnAKeptMachine`|
 |A service class is made by its `Create` on its default instance, or by `New`; a registration of its name wins|`RDWebHostDispatchTests.AServiceClass_IsMadeByItsCreate_OnItsDefaultInstance_OrByNew_AndARegistrationOfItsNameWins`|
 |A class that `Program.Run` registers is made by its `Create`, or by `New`; the last registration of a name wins|`RDWebHostDispatchTests.AClassProgramRunRegisters_IsMadeByItsCreate_GivenItsServices_OrByNew_AndTheLastRegistrationOfANameWins`|
+|A class that a registration names in text is made as its default instance's is, and a service's name is its last part|`RDWebHostDispatchTests.AClassProgramRunRegistersAsText_IsMadeByItsCreate_GivenItsServices_OrByNew_AndAServiceIsItsNamesLastPart`|
+|A class named in text whose `Create` makes its object and has no default instance is a startup error, which the editor reports|`RDWebHostDispatchTests.AClassRegisteredAsText_WhoseCreateHasNoDefaultInstance_IsAStartupError_NamingTheAttribute`, `ServiceRegistrationTests.AClassWhoseCreateHasNoDefaultInstance_IsReported_WhenItIsNamedInText`|
+|An object that `AddSingleton` is given is made with `New` on each machine; one whose class has variables of its own is a startup error|`RDWebHostDispatchTests.AnObjectThatIsASingleton_IsMadeWithNew_AndItsClassesCreateIsNotCalled`, `RDWebHostDispatchTests.AnObjectThatIsASingleton_WhoseClassHoldsState_IsAStartupError_NamingTheTextToWrite`|
+|The editor reports an object that `AddSingleton` cannot take, and none that it can|`ServiceRegistrationTests.AnObjectGivenToAddSingleton_IsReported_WhenItsClassHoldsState_OrIsNotTheService`|
+|The editor reports a registration that provides nothing, at the argument that is wrong, and none that may provide its service|`ServiceRegistrationTests.ARegistrationThatProvidesNoService_IsAWarning_AtItsSecondArgument_ThatNamesWhatIsWrong`, `ServiceRegistrationTests.AServiceNamedByItsClass_IsReportedAtTheFirstArgument_WithTheTextToWrite`, `ServiceRegistrationTests.ARegistrationThatMayProvideItsService_IsNotReported`|
 |What `ResponseOf` returns is the response|`RDWebHostDispatchTests.WhatResponseOfReturns_IsTheResponse`|
 |A `Sub` that returns no result answers `204`|`RDWebHostDispatchTests.ASubsValueThatIsNoResult_IsAnswered204`|
 |A program with no entry point, service or factory is served as each procedure's run alone|`RDWebHostDispatchTests.AProgramWithNoEntryPointServiceOrFactory_IsServedAsEachProceduresRunAlone`|
@@ -434,8 +454,10 @@ Every answer has them, except these:
 |A request hook's result is the response, and its `Nothing` lets the action run; an error hook's result answers the action's run-time error|`RDWebHooksControllerTests.ARequestHookThatGivesAResult_IsTheResponse`, `RDWebHooksControllerTests.ARequestHookThatGivesNothing_LetsTheActionAnswer`, `RDWebHooksControllerTests.AnErrorHook_AnswersTheActionsRunTimeError`, `RDWebHostedControllerTests.ARequestHookThatGivesAResult_IsTheResponse_AndTheActionDoesNotRun`, `RDWebHostedControllerTests.AnErrorHook_AnswersTheActionsRunTimeError_WithItsNumberAndTheRequestsPath`|
 |The context has the request's method, path, headers by name in any case, and user, which is one object|`RDWebCallProviderTests.TheContext_HasTheRequestsMethodPath_AndHeadersByNameInAnyCase`, `RDWebCallProviderTests.TheUser_HasTheClaimsTheHostGave_AndIsOneObject`, `RDWebCallProviderTests.ARequestWithNoUser_IsNotAuthenticated_AndHasNoClaim`|
 |The builder records services, schemes, policies and filters in order, and reads the configuration by key in any case|`RDWebCallProviderTests.ServicesSchemesPoliciesAndFilters_AreRecorded_EachInTheOrderItWasAdded`, `RDWebCallProviderTests.TheConfiguration_ReadsAKeyInAnyCase_AndIsEmptyForAKeyItHasNot`|
-|A registration takes two arguments, each a class or a string, and nothing is asked of a class's default instance|`RDWebCallProviderTests.ARegistration_RequiresItsTwoArguments_EachAVariantByValue`, `RDWebCallProviderTests.AServiceNamedByItsClasses_IsRecordedByThem_WithNothingAskedOfTheirObjects`|
-|A service given an object that is not its class's default instance raises error 5 and is not recorded|`RDWebCallProviderTests.AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded`|
+|A registration takes two arguments, and nothing is asked of a class's default instance|`RDWebCallProviderTests.ARegistration_RequiresItsTwoArguments_EachAVariantByValue`, `RDWebCallProviderTests.AServiceMadeByAClass_IsRecordedByIt_WithNothingAskedOfItsObject`|
+|A service named by an object raises error 5, whose description names the text to write, and is not recorded|`RDWebCallProviderTests.AServiceNamedByAnObject_IsError5_WhoseDescriptionNamesTheTextToWrite_AndIsNotRecorded`|
+|A scoped or transient service given an object that is not its class's default instance raises error 5 and is not recorded|`RDWebCallProviderTests.AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded`|
+|A singleton given an object, a default instance or a new one, is recorded as an instance of its class|`RDWebCallProviderTests.ASingletonGivenAnObject_IsRecordedAsAnInstanceOfItsClass`|
 |A service's argument that is neither raises the error of its coercion to a `String`|`RDWebCallProviderTests.AServiceArgumentThatIsNoClassAndNoText_IsItsCoercionsError`|
 |A service, a policy, a filter or a scheme the builder cannot record raises error 5|`RDWebCallProviderTests.AServiceWithNoNameOrNoFactory_IsError5`, `RDWebCallProviderTests.APolicyItCannotMeet_IsError5`, `RDWebCallProviderTests.AFilterOrASchemeWithNoName_IsError5`|
 |A member an object of the library does not have raises error 438|`RDWebCallProviderTests.AMemberAnObjectDoesNotHave_IsError438`|

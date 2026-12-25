@@ -388,11 +388,11 @@
     },
     {
       "name": "ServiceCollection",
-      "description": "The services Program.Run registers: each one a type, a lifetime, and the class or the function that makes one.",
+      "description": "The services Program.Run registers: each one the name of a type, in text, what makes one, and a lifetime.",
       "members": [
         {
           "name": "AddTransient",
-          "description": "Registers a service made for each parameter that needs it: name is a parameter's type, factory the class that provides it: AddTransient IClock, SystemClock. Or, as strings, the type and a Module.Function.",
+          "description": "Registers a service made for each parameter that needs it. Name is the text of a parameter's type. Factory is the text of the class that provides it, AddTransient \"IClock\", \"SystemClock\", or of a public function that makes one, \"Factories.Clock\".",
           "parameters": [
             {
               "name": "Name",
@@ -408,7 +408,7 @@
         },
         {
           "name": "AddScoped",
-          "description": "Registers a service made once per request: name is the type a parameter declares, factory the class that provides it: AddScoped IClock, SystemClock. Or, as strings, the type and a Module.Function.",
+          "description": "Registers a service made once per request. Name is the text of a parameter's type. Factory is the text of the class that provides it, AddScoped \"IClock\", \"SystemClock\", or of a public function that makes one, \"Factories.Clock\".",
           "parameters": [
             {
               "name": "Name",
@@ -424,7 +424,7 @@
         },
         {
           "name": "AddSingleton",
-          "description": "Registers a service made once per machine: on the pool it lasts one request, and only a kept machine keeps it. Name is a parameter's type, factory the class that provides it: AddSingleton IClock, SystemClock. Or, as strings, the type and a Module.Function.",
+          "description": "Registers a service made once per machine: on the pool it lasts one request, and only a kept machine keeps it. Name is the text of a parameter's type. Factory is the text of the class that provides it, AddSingleton \"IClock\", \"SystemClock\", or of a public function that makes one, \"Factories.Clock\". It is also an object of a class with no variables of its own, New SystemClock: each machine makes its own with New.",
           "parameters": [
             {
               "name": "Name",

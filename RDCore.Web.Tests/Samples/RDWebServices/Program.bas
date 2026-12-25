@@ -4,8 +4,8 @@ Option Explicit
 
 '@Description("Registers the services. The host runs this once, when it starts, and serves requests once it returns.")
 Public Sub Run(ByVal builder As RDWeb.WebApplicationBuilder)
-    ' the type a parameter asks for, then the function that makes one.
-    builder.Services.AddScoped "IPriceList", "Factories.PriceList"
-    builder.Services.AddScoped "IQuoteNotes", "Factories.RequestNotes"
-    builder.Services.AddScoped "IQuoteCalculator", "Factories.Calculator"
+    ' the type a parameter asks for, then the class that provides it.
+    builder.Services.AddScoped "IPriceList", "ShopPrices"
+    builder.Services.AddScoped "IQuoteNotes", "QuoteNotes"
+    builder.Services.AddScoped "IQuoteCalculator", "QuoteCalculator"
 End Sub

@@ -545,43 +545,75 @@ public sealed class RDWebCallProviderTests
         => IsError5("RDWeb.ServiceCollection.AddScoped/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(Builder()))), Text(name),
             Text(factory));
 
-    // AddScoped IClock, SystemClock: each name is a class's default instance, an object, which stands for its class. Nothing is asked of the object: this
-    // runtime fails a test that let-coerces one, which is what reads a default member. Each argument is a class or a text, whatever the other one is.
+    // AddScoped "IClock", SystemClock: a class's name is its default instance, an object, which stands for its class. Nothing is asked of the object: this
+    // runtime fails a test that let-coerces one, which is what reads a default member. A class named in text is recorded as the text it is.
     [TestMethod]
-    public void AServiceNamedByItsClasses_IsRecordedByThem_WithNothingAskedOfTheirObjects()
+    public void AServiceMadeByAClass_IsRecordedByIt_WithNothingAskedOfItsObject()
     {
         var builder = Builder();
         var services = ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder));
 
-        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), ClassNamed("IClock"), ClassNamed("SystemClock"));
+        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), Text("IClock"), ClassNamed("SystemClock"));
         Value("RDWeb.ServiceCollection.AddTransient/method", O(services), Text("IAudit"), ClassNamed("FileAudit"));
-        Value("RDWeb.ServiceCollection.AddSingleton/method", O(services), ClassNamed("IOrders"), Text("Services.MakeOrders"));
-        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), ClassNamed("IPrices", "Shop"), ClassNamed("ListPrices", "Shop"));
+        Value("RDWeb.ServiceCollection.AddSingleton/method", O(services), Text("IOrders"), Text("SqlOrders"));
+        Value("RDWeb.ServiceCollection.AddScoped/method", O(services), Text("IPrices"), ClassNamed("ListPrices", "Shop"));
 
         Assert.AreEqual(
             """[{"name":"IClock","lifetime":"Scoped","class":"SystemClock"},"""
             + """{"name":"IAudit","lifetime":"Transient","class":"FileAudit"},"""
-            + """{"name":"IOrders","lifetime":"Singleton","factory":"Services.MakeOrders"},"""
+            + """{"name":"IOrders","lifetime":"Singleton","factory":"SqlOrders"},"""
             + """{"name":"IPrices","lifetime":"Scoped","class":"Shop.ListPrices"}]""", RecordedBy(builder)["services"]!.ToJsonString());
     }
 
-    // Set cache = New Cache: cache.Size = 10: services.AddSingleton ICache, cache. A machine that serves makes the service itself, so the object is refused
-    // rather than its state lost; the class's own default instance is another object, and is accepted.
+    // AddScoped IClock, SystemClock: the service's name is a class's default instance, and not text. The host shows the error's description, which names
+    // what to write.
     [TestMethod]
     [DataRow("AddTransient")]
     [DataRow("AddScoped")]
     [DataRow("AddSingleton")]
+    public void AServiceNamedByAnObject_IsError5_WhoseDescriptionNamesTheTextToWrite_AndIsNotRecorded(string method)
+    {
+        var builder = Builder();
+        var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)));
+
+        var error = ErrorOf($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("IClock"), Text("SystemClock"));
+
+        Assert.AreEqual(5, error.ErrorId);
+        StringAssert.Contains(error.Description, "\"IClock\"");
+        Assert.IsEmpty(RecordedBy(builder)["services"]!.AsArray());
+    }
+
+    // Set cache = New Cache: cache.Size = 10: services.AddScoped "ICache", cache. A machine that serves makes the service itself, so the object is refused
+    // rather than its state lost; the class's own default instance is another object, and is accepted.
+    [TestMethod]
+    [DataRow("AddTransient")]
+    [DataRow("AddScoped")]
     public void AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded(string method)
     {
         var builder = Builder();
         var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)));
         var named = ClassNamed("Cache");
 
-        IsError5($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("ICache"), ObjectOfClass("Cache").Value);
+        IsError5($"RDWeb.ServiceCollection.{method}/method", services, Text("ICache"), ObjectOfClass("Cache").Value);
 
         Assert.IsEmpty(RecordedBy(builder)["services"]!.AsArray());
-        Value($"RDWeb.ServiceCollection.{method}/method", services, ClassNamed("ICache"), named);
+        Value($"RDWeb.ServiceCollection.{method}/method", services, Text("ICache"), named);
         Assert.HasCount(1, RecordedBy(builder)["services"]!.AsArray());
+    }
+
+    // AddSingleton "IClock", SystemClock and AddSingleton "IClock", New SystemClock: the object is the service, and nothing is asked of it.
+    [TestMethod]
+    [DataRow(true, DisplayName = "a default instance")]
+    [DataRow(false, DisplayName = "New")]
+    public void ASingletonGivenAnObject_IsRecordedAsAnInstanceOfItsClass(bool isDefaultInstance)
+    {
+        var builder = Builder();
+        var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)));
+
+        Value("RDWeb.ServiceCollection.AddSingleton/method", services, Text("IClock"),
+            isDefaultInstance ? ClassNamed("SystemClock") : ObjectOfClass("SystemClock").Value);
+
+        Assert.AreEqual("""[{"name":"IClock","lifetime":"Singleton","instance":"SystemClock"}]""", RecordedBy(builder)["services"]!.ToJsonString());
     }
 
     // Nothing is an object of no class: it is let-coerced to a String, as an argument of a String parameter is, and the error is the coercion's own.
@@ -600,7 +632,7 @@ public sealed class RDWebCallProviderTests
         Assert.AreEqual(91, error.ErrorId);
     }
 
-    // a name and a factory are both required, so a class alone does not compile, as a string alone does not; and a Variant takes the one and the other.
+    // a name and a factory are both required, so one alone does not compile; and a Variant takes a text and an object, so that an object is this library's error.
     [TestMethod]
     public void ARegistration_RequiresItsTwoArguments_EachAVariantByValue()
     {

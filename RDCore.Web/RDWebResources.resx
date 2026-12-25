@@ -93,6 +93,12 @@
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration names a class of the program or a public Function of a standard module, and a filter names a public Function of a standard module.</value>
   </data>
+  <data name="Startup_InstanceState" xml:space="preserve">
+    <value>Program.Run gives AddSingleton an object of &apos;{0}&apos;, a class with variables of its own. The object does not reach the machines that serve requests, and neither does what its variables hold. Register the class as text, &quot;{0}&quot;, or name a function that makes the object.</value>
+  </data>
+  <data name="Startup_CreateWithoutInstance" xml:space="preserve">
+    <value>Program.Run registers the class &apos;{0}&apos;, whose Create makes the object, but the class has no default instance to run Create on. Set VB_PredeclaredId = True in the class, or name a public function of a standard module that makes the object.</value>
+  </data>
   <data name="Startup_NonObjectParameter" xml:space="preserve">
     <value>The parameter &apos;{0}&apos; of {1} is not of an object type: it is given a service, and a service is an object. Declare it as the service&apos;s class or interface.</value>
   </data>
@@ -242,5 +248,29 @@
   </data>
   <data name="Annotation_LeftoverText" xml:space="preserve">
     <value>text that is neither an argument nor another annotation follows it; a comment after an annotation starts with a colon, which makes a comment of the whole rest of the line, any annotation in it included</value>
+  </data>
+  <data name="ServiceRegistration_NotText" xml:space="preserve">
+    <value>The service is named with text: write &quot;{0}&quot;, in quotes. An object raises error 5 here, so the host does not start.</value>
+  </data>
+  <data name="ServiceRegistration_NoClass" xml:space="preserve">
+    <value>The program has no class named &apos;{0}&apos;, so the host refuses this registration when it starts.</value>
+  </data>
+  <data name="ServiceRegistration_NoFunction" xml:space="preserve">
+    <value>&apos;{0}&apos; is not a public function of a standard module of the program, so the host refuses this registration when it starts.</value>
+  </data>
+  <data name="ServiceRegistration_ClassNotItsType" xml:space="preserve">
+    <value>The class &apos;{0}&apos; is not &apos;{1}&apos; and does not implement it, so it cannot provide that service.</value>
+  </data>
+  <data name="ServiceRegistration_FunctionNotItsType" xml:space="preserve">
+    <value>&apos;{0}&apos; returns &apos;{1}&apos;, which is not &apos;{2}&apos; and does not implement it, so it cannot provide that service.</value>
+  </data>
+  <data name="ServiceRegistration_InstanceState" xml:space="preserve">
+    <value>The class &apos;{0}&apos; has variables of its own, so the host refuses an object of it when it starts. Write &quot;{0}&quot;, in quotes, or name a function that makes the object.</value>
+  </data>
+  <data name="ServiceRegistration_CreateWithoutInstance" xml:space="preserve">
+    <value>The class &apos;{0}&apos; has no default instance to run its Create on, so the host refuses this registration when it starts. Set VB_PredeclaredId = True in the class, or name a function that makes the object.</value>
+  </data>
+  <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
+    <value>A function is named with its module: &apos;{0}&apos;.</value>
   </data>
 </root>

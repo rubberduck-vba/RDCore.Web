@@ -20,6 +20,8 @@ internal static class RDWebResources
     public static string Startup_RunFailed => Get(nameof(Startup_RunFailed));
     public static string Startup_RecordedUnreadable => Get(nameof(Startup_RecordedUnreadable));
     public static string Startup_NoFunction => Get(nameof(Startup_NoFunction));
+    public static string Startup_InstanceState => Get(nameof(Startup_InstanceState));
+    public static string Startup_CreateWithoutInstance => Get(nameof(Startup_CreateWithoutInstance));
     public static string Startup_NonObjectParameter => Get(nameof(Startup_NonObjectParameter));
     public static string Startup_NoService => Get(nameof(Startup_NoService));
     public static string Startup_ServiceCycle => Get(nameof(Startup_ServiceCycle));
@@ -87,4 +89,12 @@ internal static class RDWebResources
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));
+    public static string ServiceRegistration_NotText => Get(nameof(ServiceRegistration_NotText));
+    public static string ServiceRegistration_NoClass => Get(nameof(ServiceRegistration_NoClass));
+    public static string ServiceRegistration_NoFunction => Get(nameof(ServiceRegistration_NoFunction));
+    public static string ServiceRegistration_ClassNotItsType => Get(nameof(ServiceRegistration_ClassNotItsType));
+    public static string ServiceRegistration_FunctionNotItsType => Get(nameof(ServiceRegistration_FunctionNotItsType));
+    public static string ServiceRegistration_InstanceState => Get(nameof(ServiceRegistration_InstanceState));
+    public static string ServiceRegistration_CreateWithoutInstance => Get(nameof(ServiceRegistration_CreateWithoutInstance));
+    public static string ServiceRegistration_FunctionWithModule => Get(nameof(ServiceRegistration_FunctionWithModule));
 }

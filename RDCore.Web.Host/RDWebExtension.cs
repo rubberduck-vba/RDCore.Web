@@ -31,7 +31,9 @@ internal sealed class RDWebExtensionApp(
         new IllegalAuthorizeAnalyzer(),
     ];
 
-    internal static IReadOnlyList<IProjectModulesAnalyzer> ProjectModulesAnalyzers { get; } = [new IllegalAuthorizeInFileOfBlocksAnalyzer()];
+    internal static IReadOnlyList<IProjectModulesAnalyzer> ProjectModulesAnalyzers { get; } = [
+        new IllegalAuthorizeInFileOfBlocksAnalyzer(), new ServiceRegistrationAnalyzer(),
+    ];
 
     protected override IReadOnlyList<IModuleAnalyzer> Analyzers => ModuleAnalyzers;
 

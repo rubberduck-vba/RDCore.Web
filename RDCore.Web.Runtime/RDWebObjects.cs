@@ -139,11 +139,11 @@ internal sealed class RDWebConfiguration(IReadOnlyDictionary<string, string> val
     }
 }
 
-// the services Program.Run registers, each a name, a lifetime and what makes one, a Module.Function or a class (IsClass), in the order they were
-// registered.
+// the services Program.Run registers, each a name, a lifetime and what makes one, the text of a class or a Module.Function, or the class of the
+// object given, in the order they were registered. MadeBy is the name the host reads that text or class by: factory, class or instance.
 internal sealed class RDWebServiceCollection
 {
-    public List<(string Name, string Lifetime, string Factory, bool IsClass)> Registrations { get; } = [];
+    public List<(string Name, string Lifetime, string Factory, string MadeBy)> Registrations { get; } = [];
 }
 
 // the authentication schemes Program.Run turns on, each a scheme and a name, in the order they were turned on.
@@ -171,7 +171,7 @@ internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
 
     public List<string> Filters { get; } = [];
 
-    // what was recorded, as the host reads it: { services: [{ name, lifetime, factory or class }], authentication: [{ scheme, name }],
+    // what was recorded, as the host reads it: { services: [{ name, lifetime, factory, class or instance }], authentication: [{ scheme, name }],
     // policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }], filters: [...] }.
     public string Recorded() => new JsonObject
     {
@@ -179,7 +179,7 @@ internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
         {
             ["name"] = registration.Name,
             ["lifetime"] = registration.Lifetime,
-            [registration.IsClass ? "class" : "factory"] = registration.Factory,
+            [registration.MadeBy] = registration.Factory,
         })]),
         ["authentication"] = new JsonArray([.. Authentication.Schemes.Select(scheme => (JsonNode)new JsonObject
         {

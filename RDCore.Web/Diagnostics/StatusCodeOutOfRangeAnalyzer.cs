@@ -46,7 +46,8 @@ public sealed class StatusCodeOutOfRangeAnalyzer : IModuleAnalyzer
 
         foreach (var call in SyntaxNodeWalk.Descendants(module).OfType<IndexExpressionNode>().Where(call => IsStatus(call.Callee)))
         {
-            if (CodeOf(call) is { StaticValue: VBNumericTypedValue value } literal && value.AsDouble is < LeastCode or > GreatestCode)
+            if (IndexExpressionNode.ArgumentFor(call.Arguments, 0, CodeParameter) is LiteralExpressionNode { StaticValue: VBNumericTypedValue value } literal
+                && value.AsDouble is < LeastCode or > GreatestCode)
             {
                 var written = literal.Spelling ?? value.AsDouble.ToString(CultureInfo.InvariantCulture);
                 yield return new AnalyzerFinding(RDWebDiagnostics.StatusCodeOutOfRange, literal.SourceLocation.Range, DiagnosticSeverity.Error,
@@ -67,13 +68,4 @@ public sealed class StatusCodeOutOfRangeAnalyzer : IModuleAnalyzer
 
     private static bool Is(SimpleNameExpressionNode name, string expected)
         => string.Equals(name.IdentifierName, expected, StringComparison.OrdinalIgnoreCase);
-
-    // the code's argument when it is a literal: the first positional one, or the one named code.
-    private static LiteralExpressionNode? CodeOf(IndexExpressionNode call)
-    {
-        var named = call.Arguments.OfType<NamedArgumentNode>()
-            .FirstOrDefault(argument => string.Equals(argument.Name, CodeParameter, StringComparison.OrdinalIgnoreCase));
-        var argument = named?.Value ?? call.Arguments.FirstOrDefault(argument => argument is not NamedArgumentNode);
-        return (argument is ByValArgumentExpressionNode byVal ? byVal.Operand : argument) as LiteralExpressionNode;
-    }
 }

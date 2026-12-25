@@ -8,8 +8,16 @@ using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Hosting;
 
-// a service Program.Run registers: its name, its lifetime, and the Module.Function that makes one, or the class that is made (IsClass).
-internal sealed record class RDWebRegistration(string Name, RDWebServiceLifetime Lifetime, string Factory, bool IsClass);
+// what a registration's factory was given as: a text, the default instance of a class, which stands for its class, or an object that is the service.
+internal enum RDWebFactoryKind
+{
+    Text,
+    Class,
+    Instance,
+}
+
+// a service Program.Run registers: its name, its lifetime, and what makes one: the text of a class or a Module.Function, or the class of the object given.
+internal sealed record class RDWebRegistration(string Name, RDWebServiceLifetime Lifetime, string Factory, RDWebFactoryKind Kind);
 
 // an authentication scheme Program.Run names: its kind, as the builder names it (RDWebAuthenticationKind), and its name.
 internal sealed record class RDWebNamedScheme(string Kind, string Name);
@@ -82,8 +90,8 @@ internal static class RDWebStartup
         return Read(result.Value);
     }
 
-    // what RDWeb.Startup.Recorded returned, the text of its JSON: { services: [{ name, lifetime, factory or class }], filters: [...],
-    // authentication: [{ scheme, name }], policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }] }.
+    // what RDWeb.Startup.Recorded returned, the text of its JSON: { services: [{ name, lifetime, factory, class or instance }],
+    // filters: [...], authentication: [{ scheme, name }], policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }] }.
     public static RDWebApplicationConfiguration Read(JsonNode? recorded)
     {
         if (recorded is not JsonValue text || !text.TryGetValue<string>(out var json) || ParsedOrNull(json) is not JsonObject configured)
@@ -96,8 +104,11 @@ internal static class RDWebStartup
         {
             var name = StringOf(entry, "name");
             var lifetime = Enum.TryParse<RDWebServiceLifetime>(StringOf(entry, "lifetime"), ignoreCase: true, out var parsed) ? parsed : throw Unreadable();
-            var isClass = entry is JsonObject registered && registered.ContainsKey("class");
-            services.Add(new RDWebRegistration(name, lifetime, StringOf(entry, isClass ? "class" : "factory"), isClass));
+            var registered = entry!.AsObject();
+            var (factory, kind) = registered.ContainsKey("instance") ? ("instance", RDWebFactoryKind.Instance)
+                : registered.ContainsKey("class") ? ("class", RDWebFactoryKind.Class)
+                : ("factory", RDWebFactoryKind.Text);
+            services.Add(new RDWebRegistration(name, lifetime, StringOf(entry, factory), kind));
         }
 
         return new RDWebApplicationConfiguration(services.ToImmutable(),

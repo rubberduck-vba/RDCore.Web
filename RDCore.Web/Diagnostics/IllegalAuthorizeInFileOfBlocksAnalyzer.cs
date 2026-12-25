@@ -20,6 +20,9 @@ public sealed class IllegalAuthorizeInFileOfBlocksAnalyzer : IProjectModulesAnal
     public IReadOnlyList<RDCoreDiagnosticCode> Codes => [RDWebDiagnostics.IllegalAuthorize];
 
     /// <inheritdoc/>
+    public bool ReadsSemantics => false;
+
+    /// <inheritdoc/>
     public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context)
         => from file in context.Modules.GroupBy(module => RDCoreDocument.FileOf(module.Document))
            from own in file.Where(module => !module.ParseResult.BlockLines.IsEmpty)
