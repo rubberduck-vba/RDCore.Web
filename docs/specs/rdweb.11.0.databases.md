@@ -370,7 +370,7 @@ These tests run on a PostgreSQL server, which the environment variable `RDWEB_TE
 |A timeout, a lock, and a server that is not there|`RDWebDatabaseIntegrationTests.ACommandPastItsTimeLimit_AndALockThatIsHeld_AreTimeouts`, `RDWebDatabaseIntegrationTests.AServerThatCannotBeReached_OrLeaves_IsUnavailable_AndIsNamedByNoText`|
 |`MaxRows`, and the settings the library makes|`RDWebDatabaseIntegrationTests.MoreRowsThanMaxRows_IsAnError_AndTheRestIsNotRead`, `RDWebDatabaseIntegrationTests.TheLibrarysSettings_WinOverTheConnectionStrings_ItsOptionsIncluded`|
 |Connections the server ended while idle cost one command|`RDWebDatabaseIntegrationTests.ConnectionsTheServerEndedWhileIdle_CostOneCommand_WhichIsNotSentAgain`|
-|Commands that run at the same time have each their own values and rows|`RDWebDatabaseIntegrationTests.TwoCommandsAtTheSameTime_HaveEachItsOwnValuesAndRows`|
+|Commands that run at the same time each have their own values and rows|`RDWebDatabaseIntegrationTests.TwoCommandsAtTheSameTime_HaveEachItsOwnValuesAndRows`|
 |What a command leaves on its connection|`RDWebDatabaseIntegrationTests.WhatACommandLeavesInItsSession_IsGoneForTheNext_AndALockIsHeldUntilThen`|
 |The examples of this page|`RDWebDatabaseEndToEndTests.TheExamplesOfThePage_Run`, `RDWebDatabaseEndToEndTests.ANote_IsTheSignedInUsers_WhateverItsBodySays_AndAUserWithNoIdHasNone`|
 |A call that is not sent changes nothing, and arguments can be named|`RDWebDatabaseEndToEndTests.ACallThatIsNotSent_IsItsError_AndNoRowChanges`|
