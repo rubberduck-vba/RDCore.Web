@@ -222,66 +222,59 @@ public sealed class ServiceRegistrationTests
     }
 
     [TestMethod]
-    [DataRow("a parameter")]
     [DataRow("AddTransient")]
     [DataRow("AddSingleton")]
-    [DataRow("a local variable")]
-    [DataRow("a variable of the module")]
     [DataRow("the builder's Services")]
     [DataRow("With services")]
-    [DataRow("With builder")]
     [DataRow("With builder.Services")]
-    [DataRow("With .Services in With builder")]
     [DataRow("Call")]
     [DataRow("named arguments")]
-    [DataRow("a type without RDWeb")]
-    public void ACallOnTheServices_IsRead_HoweverItIsWritten(string written)
+    [DataRow("a local variable declared As ServiceCollection")]
+    [DataRow("a name its procedure does not declare")]
+    public void ARegistration_IsKnownByItsName_HoweverItIsWritten(string written)
     {
         const string Missing = "\"SystemClok\"";
         var findings = written switch
         {
-            "a parameter" => Findings(Registration(Clock, Missing)),
             "AddTransient" or "AddSingleton" => Findings(Registration(Clock, Missing, $"services.{written}")),
-            "a local variable" => Findings(Variable("made", "ServiceCollection", "RDWeb"), Registration(Clock, Missing, "made.AddScoped")),
-            "a variable of the module" => Findings(Program([Variable("made", "ServiceCollection", "RDWeb")],
-                Registration(Clock, Missing, "made.AddScoped"))),
             "the builder's Services" => Findings(Registration(Clock, Missing, "builder.Services.AddScoped")),
             "With services" => Findings(With("services", Registration(Clock, Missing, ".AddScoped"))),
-            "With builder" => Findings(With("builder", Registration(Clock, Missing, ".Services.AddScoped"))),
             "With builder.Services" => Findings(With("builder.Services", Registration(Clock, Missing, ".AddScoped"))),
-            "With .Services in With builder" => Findings(With("builder", With(".Services", Registration(Clock, Missing, ".AddScoped")))),
             "Call" => Findings(new CallStatementNode(Id(), Line(6), new IndexExpressionNode(Id(), Line(6), Expression("services.AddScoped")!,
                 [Argument(Clock, ServiceRange), Argument(Missing, FactoryRange)]), [], true)),
             "named arguments" => Findings(Call("services.AddScoped",
                 new NamedArgumentNode(Id(), Line(6), "Factory", Argument(Missing, FactoryRange)),
                 new NamedArgumentNode(Id(), Line(6), "Name", Argument(Clock, ServiceRange)))),
-            _ => Findings(Variable("made", "ServiceCollection"), Registration(Clock, Missing, "made.AddScoped")),
+            "a local variable declared As ServiceCollection" => Findings(Variable("made", "ServiceCollection"), Registration(Clock, Missing, "made.AddScoped")),
+            _ => Findings(Registration(Clock, Missing, "made.AddScoped")),
         };
 
         Assert.AreEqual(FactoryRange, findings.Single().Range);
     }
 
+    // a call that may be one of something else is left alone: a warning may be missing, and is never wrong.
     [TestMethod]
-    [DataRow("a variable of another type")]
-    [DataRow("a name nothing declares")]
-    [DataRow("a class of the program named ServiceCollection")]
+    [DataRow("the program has an AddScoped of its own")]
+    [DataRow("a local variable of another type")]
+    [DataRow("a parameter of another type")]
+    [DataRow("one argument")]
+    [DataRow("three arguments")]
+    [DataRow("no object")]
     [DataRow("another member")]
-    [DataRow("a local variable that hides the module's")]
-    [DataRow("With of something else in With services")]
-    public void ACallOnAnythingElse_IsNotRead(string written)
+    public void ACallThatMayBeSomethingElses_IsNotReported(string written)
     {
         const string Missing = "\"SystemClok\"";
         var onMade = Registration(Clock, Missing, "made.AddScoped");
         var findings = written switch
         {
-            "a variable of another type" => Findings(Variable("made", "Registry"), onMade),
-            "a name nothing declares" => Findings(onMade),
-            "a class of the program named ServiceCollection" => Findings(Program([], Variable("made", "ServiceCollection"), onMade),
-                [.. Others(), ModuleDocument.Class("ServiceCollection")]),
-            "another member" => Findings(Registration(Clock, Missing, "services.AddPolicy")),
-            "a local variable that hides the module's" => Findings(Program([Variable("made", "ServiceCollection", "RDWeb")],
-                Variable("made", "Registry"), onMade)),
-            _ => Findings(With("services", With("other", Registration(Clock, Missing, ".AddScoped")))),
+            "the program has an AddScoped of its own" => Findings(Program([], Registration(Clock, Missing)),
+                [.. Others(), ModuleDocument.Class("Registry").Sub("AddScoped")]),
+            "a local variable of another type" => Findings(Variable("made", "Registry"), onMade),
+            "a parameter of another type" => Findings(Parameter("made", "Registry", null), onMade),
+            "one argument" => Findings(Call("services.AddScoped", Argument(Missing, FactoryRange))),
+            "three arguments" => Findings(Call("services.AddScoped", Argument(Clock, ServiceRange), Argument(Missing, FactoryRange), Name("scope"))),
+            "no object" => Findings(Registration(Clock, Missing, "AddScoped")),
+            _ => Findings(Registration(Clock, Missing, "services.AddPolicy")),
         };
 
         Assert.IsEmpty(findings);
@@ -312,13 +305,12 @@ public sealed class ServiceRegistrationTests
         }));
     }
 
-    // a name the program does not have may be another project's; a class it has is its own.
+    // the modules of the other project are not read: a name, or an AddScoped, may be one of theirs.
     [TestMethod]
     [DataRow("\"SystemClok\"", true, false)]
-    [DataRow("\"Factories.Clok\"", true, false)]
-    [DataRow("\"FileAudit\"", true, true)]
-    [DataRow("\"SystemClok\"", false, true)]
-    public void AMissingName_IsNotReported_WhenTheProjectReferencesAnother(string factory, bool isProject, bool reported)
+    [DataRow("\"FileAudit\"", true, false, DisplayName = "a class of the program that is not the service")]
+    [DataRow("\"SystemClok\"", false, true, DisplayName = "a reference to a library")]
+    public void AProjectThatReferencesAnother_IsNotReported(string factory, bool isProject, bool reported)
         => Assert.HasCount(reported ? 1 : 0, Findings(Program([], Registration(Clock, factory)), null,
             new RDCoreReference { Name = "Shop", IsProject = isProject }));
 }

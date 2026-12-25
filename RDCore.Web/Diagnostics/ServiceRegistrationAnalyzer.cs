@@ -6,7 +6,6 @@ using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.AST.Statements;
 using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Semantics;
-using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Services;
 using System.Collections.Immutable;
@@ -20,21 +19,19 @@ namespace RDCore.Web.Diagnostics;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The call is one on a variable or a parameter declared <c>As RDWeb.ServiceCollection</c>, on the <c>Services</c> of one declared
-/// <c>As RDWeb.WebApplicationBuilder</c>, or on either through a <c>With</c> block. It is reported as a warning at the argument that is wrong.
+/// The call is known by its name: a call statement with two arguments, on an object or in a <c>With</c> block, of one of the three methods, in a program that
+/// declares no member with one of their names. It is reported as a warning at the argument that is wrong.
 /// </para>
 /// <para>
-/// What the declarations of the program do not settle is not reported: a name that is not one string literal, a function that returns <c>Object</c>,
-/// <c>Variant</c> or a type the program does not declare, a call in a branch of an <c>#If</c> block, a project with a module that has a syntax error, and a
-/// name the program does not have when its project references another project.
+/// What the declarations of the program do not settle is not reported: a call on a variable or a parameter that its procedure declares as something other than a
+/// <c>ServiceCollection</c>, a name that is not one string literal, a function that returns <c>Object</c>, <c>Variant</c> or a type the program does not
+/// declare, a call in a branch of an <c>#If</c> block, and anything in a project that references another project or has a module with a syntax error.
 /// </para>
 /// </remarks>
 public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
 {
-    // the library's classes a registration is made on: ServiceCollection, and WebApplicationBuilder, whose Services is one.
+    // the library's class a registration is made on.
     private const string CollectionClass = "ServiceCollection";
-    private const string BuilderClass = "WebApplicationBuilder";
-    private const string CollectionProperty = "Services";
 
     private const string Singleton = "AddSingleton";
 
@@ -46,70 +43,69 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
     /// <inheritdoc/>
     public IEnumerable<AnalyzerFinding> Analyze(ProjectModulesAnalysisContext context)
     {
-        if (context.Modules.Any(module => !module.ParseResult.IsSuccess))
+        // the modules of a project it references are not among the context's: a class or a function may be one of theirs, and so may an AddScoped.
+        if (context.Project.ProjectReferences.Any() || context.Modules.Any(module => !module.ParseResult.IsSuccess))
         {
             return [];
         }
 
-        var program = new ProgramNames([.. context.Modules.Select(module => new RDWebProgramModule(module.ModuleName, module.ModuleKind, module.ParseResult))],
-            context.Project.ProjectReferences.Any());
-        return program.Modules.Zip(context.Modules)
+        ImmutableArray<RDWebProgramModule> program =
+            [.. context.Modules.Select(module => new RDWebProgramModule(module.ModuleName, module.ModuleKind, module.ParseResult))];
+        if (program.SelectMany(module => module.SyntaxTree!.Children.OfType<MemberDeclarationNode>()).Any(member => Registrations.Contains(member.Name)))
+        {
+            return [];
+        }
+
+        return program.Zip(context.Modules)
             .SelectMany(each => FindingsOf(each.First, program), (each, finding) => finding with { Document = each.Second.Document });
     }
 
-    private static IEnumerable<AnalyzerFinding> FindingsOf(RDWebProgramModule module, ProgramNames program)
+    private static IEnumerable<AnalyzerFinding> FindingsOf(RDWebProgramModule module, ImmutableArray<RDWebProgramModule> program)
     {
-        var tree = module.SyntaxTree!;
-        var calls = tree.Descendants().OfType<CallStatementNode>().Select(call => (Statement: call, Written: CallOf(call)))
-            .Where(call => call.Written.Callee is MemberAccessExpressionNode { Member.IdentifierName: var name } && Registrations.Contains(name))
-            .ToArray();
-        if (calls.Length == 0)
-        {
-            yield break;
-        }
-
-        var parents = tree.WrittenParents();
         var branches = ConditionalCompilationBlocks.Of(module.Parse.PrecompilerTrivia);
-        foreach (var (statement, (callee, arguments)) in calls)
+        foreach (var procedure in module.SyntaxTree!.Children.OfType<MemberDeclarationNode>())
         {
-            var scope = new Scope(program, tree, parents, statement);
-            var method = (MemberAccessExpressionNode)callee;
-            if (branches.IsConditional(statement.SourceLocation) || scope.LibraryClassOf(method.Owner, statement) != CollectionClass)
+            foreach (var statement in procedure.Descendants().OfType<CallStatementNode>())
             {
-                continue;
-            }
+                if (statement.GetCall() is not (MemberAccessExpressionNode { Member.IdentifierName: var method } callee, { Length: 2 } arguments)
+                    || !Registrations.Contains(method)
+                    || IndexExpressionNode.ArgumentFor(arguments, 0, "Name") is not { } name
+                    || IndexExpressionNode.ArgumentFor(arguments, 1, "Factory") is not { } factory
+                    || callee.Owner is SimpleNameExpressionNode { IdentifierName: var receiver } && IsSomethingElse(procedure, receiver)
+                    || branches.IsConditional(statement.SourceLocation))
+                {
+                    continue;
+                }
 
-            foreach (var finding in FindingsOf(ArgumentOf(arguments, 0, "Name"), ArgumentOf(arguments, 1, "Factory"),
-                Is(method.Member.IdentifierName, Singleton), scope, program))
-            {
-                yield return finding;
+                foreach (var finding in FindingsOf(name, factory, Is(method, Singleton), module, program))
+                {
+                    yield return finding;
+                }
             }
         }
     }
 
     // the findings of one registration, whose arguments are the service and what makes it.
-    private static IEnumerable<AnalyzerFinding> FindingsOf(ExpressionNode? name, ExpressionNode? factory, bool isSingleton, Scope scope, ProgramNames program)
+    private static IEnumerable<AnalyzerFinding> FindingsOf(ExpressionNode name, ExpressionNode factory, bool isSingleton, RDWebProgramModule module,
+        ImmutableArray<RDWebProgramModule> program)
     {
         var service = TextOf(name) is { } text ? RDWebServiceNames.LastPartOf(text) : null;
-        if (scope.ClassNamedBy(name) is { } type)
+        if (ClassNamedBy(name, module, program) is { } type)
         {
             service = type.Name;
-            yield return Finding(name!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NotText, type.Name));
+            yield return Finding(name, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NotText, type.Name));
         }
 
         if (TextOf(factory) is { } made && RDWebServiceNames.IsOfFunction(made))
         {
-            if (RDWebServiceNames.FunctionOf(program.Modules, made) is not { } found)
+            if (RDWebServiceNames.FunctionOf(program, made) is not { } found)
             {
-                if (!program.HasProjectReferences)
-                {
-                    yield return Finding(factory!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoFunction, made));
-                }
+                yield return Finding(factory, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoFunction, made));
             }
-            else if (service is not null && RDWebServiceNames.ReturnedClassOf(program.Modules, found.Module, found.Function) is { } returned
-                && RDWebServiceNames.FitOf(program.Modules, returned, service) is RDWebServiceFit.DoesNotFit)
+            else if (service is not null && RDWebServiceNames.ReturnedClassOf(program, found.Module, found.Function) is { } returned
+                && RDWebServiceNames.FitOf(program, returned, service) is RDWebServiceFit.DoesNotFit)
             {
-                yield return Finding(factory!,
+                yield return Finding(factory,
                     AnalyzerMessages.Format(RDWebResources.ServiceRegistration_FunctionNotItsType, made, returned.Name, service));
             }
 
@@ -119,22 +115,22 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
         // only a singleton takes a new object: for the other two it is error 5, whatever its class.
         var named = TextOf(factory);
         var written = named ?? (isSingleton && factory is NewExpressionNode { TypeExpression: SimpleNameExpressionNode of } ? of.IdentifierName : null);
-        if ((written is null ? scope.ClassNamedBy(factory) : RDWebServiceNames.ClassOf(program.Modules, written)) is { } provider)
+        if ((written is null ? ClassNamedBy(factory, module, program) : RDWebServiceNames.ClassOf(program, written)) is { } provider)
         {
             if (service is not null && !RDWebServiceNames.IsOfType(provider.SyntaxTree!, provider.Name, service))
             {
-                yield return Finding(factory!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_ClassNotItsType, provider.Name, service));
+                yield return Finding(factory, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_ClassNotItsType, provider.Name, service));
             }
-            else if (isSingleton && named is null && RDWebServiceNames.HoldsState(provider.SyntaxTree!))
+            else if (isSingleton && named is null && provider.SyntaxTree!.IsStateful())
             {
-                yield return Finding(factory!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_InstanceState, provider.Name));
+                yield return Finding(factory, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_InstanceState, provider.Name));
             }
         }
-        else if (named is not null && !program.HasProjectReferences)
+        else if (named is not null)
         {
             // it may be a function written without its module.
             var message = AnalyzerMessages.Format(RDWebResources.ServiceRegistration_NoClass, named);
-            yield return Finding(factory!, program.FunctionsNamed(named).Take(2).ToArray() is [var function]
+            yield return Finding(factory, FunctionsNamed(named, program).Take(2).ToArray() is [var function]
                 ? $"{message} {AnalyzerMessages.Format(RDWebResources.ServiceRegistration_FunctionWithModule, function)}"
                 : message);
         }
@@ -145,116 +141,45 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
 
     private static bool Is(string name, string expected) => string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
 
-    // what a call statement calls, and its arguments: with Call, they are written in the parentheses after the name (MS-VBAL §5.4.2.1).
-    private static (ExpressionNode Callee, ImmutableArray<ExpressionNode> Arguments) CallOf(CallStatementNode call)
-        => call is { Callee: IndexExpressionNode index, Arguments.IsEmpty: true } ? (index.Callee, index.Arguments) : (call.Callee, call.Arguments);
-
-    // the argument of a parameter: the one that names it, or the one at its position.
-    private static ExpressionNode? ArgumentOf(ImmutableArray<ExpressionNode> arguments, int position, string parameter)
-    {
-        var argument = arguments.OfType<NamedArgumentNode>().FirstOrDefault(named => Is(named.Name, parameter))?.Value
-            ?? (arguments.ElementAtOrDefault(position) is { } positional and not NamedArgumentNode ? positional : null);
-        return argument is ByValArgumentExpressionNode byVal ? byVal.Operand : argument;
-    }
-
     // the text an argument is, when it is one string literal.
     private static string? TextOf(ExpressionNode? argument)
         => argument is LiteralExpressionNode { StaticValue: VBStringValue { Value: { Length: > 0 } text } } ? text : null;
 
-    // the modules of the program, and what a call may name in them.
-    private sealed class ProgramNames(ImmutableArray<RDWebProgramModule> modules, bool hasProjectReferences)
-    {
-        private readonly HashSet<string> _moduleNames = modules.Select(module => module.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    // whether a procedure declares a name as a variable or a parameter of a type that is no ServiceCollection.
+    private static bool IsSomethingElse(MemberDeclarationNode procedure, string name)
+        => procedure.WrittenDescendants().Any(declared => declared is VariableDeclarationNode or ParameterDeclarationNode && IsNamed(declared, name)
+            && declared.Children.OfType<AsTypeExpressionNode>().Any(type => !Is(type.TypeName, CollectionClass)));
 
-        public ImmutableArray<RDWebProgramModule> Modules { get; } = modules;
-
-        // whether a name the program does not have may be one of another project's.
-        public bool HasProjectReferences { get; } = hasProjectReferences;
-
-        // each public function of a standard module that has the name, as Module.Function.
-        public IEnumerable<string> FunctionsNamed(string name)
-            => from module in Modules
-               where !module.IsClass
-               let function = module.PublicFunction(name)
-               where function is not null
-               select $"{module.Name}.{function.Name}";
-
-        public bool HasModule(string name) => _moduleNames.Contains(name);
-    }
-
-    // the names a call may use where it is written: those of its procedure, then its module's, then those of the other standard modules.
-    private sealed class Scope(ProgramNames program, ModuleNode module, IReadOnlyDictionary<SyntaxNode, SyntaxNode> parents, CallStatementNode call)
-    {
-        // the class of the RDWeb library an expression is declared as, ServiceCollection or WebApplicationBuilder; none for any other expression. One with
-        // no owner is a member of the With block around the statement (MS-VBAL §5.4.2.21).
-        public string? LibraryClassOf(ExpressionNode? written, SyntaxNode statement)
-            => written switch
-            {
-                null => WithAround(statement) is { } with ? LibraryClassOf(with.WithExpression, with) : null,
-                SimpleNameExpressionNode name => DeclaredClassOf(name.IdentifierName),
-                MemberAccessExpressionNode { Member.IdentifierName: var member, Owner: var owner } when Is(member, CollectionProperty)
-                    && LibraryClassOf(owner, statement) == BuilderClass => CollectionClass,
-                _ => null,
-            };
-
-        // the class of the program an expression names, its default instance: a class's name that nothing else the call sees has.
-        public RDWebProgramModule? ClassNamedBy(ExpressionNode? written)
-            => written is SimpleNameExpressionNode { TypeHint: null, IdentifierName: var name }
-                && RDWebServiceNames.ClassOf(program.Modules, name) is { } named
-                && DeclarationsOf(name).Length == 0
-                && !program.Modules.Any(other => !other.IsClass && DeclaredIn(other.SyntaxTree!, name).Any())
-                    ? named
-                    : null;
-
-        private WithStatementNode? WithAround(SyntaxNode statement)
-        {
-            // the expression of a With is outside its block: a statement is never in one, and a With is asked for the one around it.
-            var node = parents.GetValueOrDefault(statement);
-            while (node is not (null or WithStatementNode))
-            {
-                node = parents.GetValueOrDefault(node);
-            }
-
-            return node as WithStatementNode;
-        }
-
-        private string? DeclaredClassOf(string name)
-        {
-            var declared = DeclarationsOf(name) is [VariableDeclarationNode or ParameterDeclarationNode] only
-                ? only[0].Children.OfType<AsTypeExpressionNode>().FirstOrDefault()
+    // the class of the program an expression names, its default instance: a class's name that nothing else has, in the module of the call or as a member of
+    // a standard module.
+    private static RDWebProgramModule? ClassNamedBy(ExpressionNode? written, RDWebProgramModule module, ImmutableArray<RDWebProgramModule> program)
+        => written is SimpleNameExpressionNode { TypeHint: null, IdentifierName: var name }
+            && RDWebServiceNames.ClassOf(program, name) is { } named
+            && !module.SyntaxTree!.WrittenDescendants().Any(declared => IsNamed(declared, name))
+            && !program.Where(other => !other.IsClass).SelectMany(other => MembersOf(other.SyntaxTree!)).Any(declared => IsNamed(declared, name))
+                ? named
                 : null;
-            return declared is null ? null
-                : RDWebParameters.IsLibraryClass(declared, CollectionClass, program.HasModule) ? CollectionClass
-                : RDWebParameters.IsLibraryClass(declared, BuilderClass, program.HasModule) ? BuilderClass
-                : null;
-        }
 
-        // the declarations of a name in the call's procedure, or, when it has none, in its module.
-        private SyntaxNode[] DeclarationsOf(string name)
+    // what a module declares at its own level, the constants of its enumerations included.
+    private static IEnumerable<SyntaxNode> MembersOf(ModuleNode module)
+        => module.Children.Concat(module.Children.OfType<MemberDeclarationNode>().Where(member => member.MemberKind is MemberKind.Enum)
+            .SelectMany(member => member.Children));
+
+    // each public function of a standard module that has the name, as Module.Function.
+    private static IEnumerable<string> FunctionsNamed(string name, ImmutableArray<RDWebProgramModule> program)
+        => from module in program
+           where !module.IsClass
+           let function = module.PublicFunction(name)
+           where function is not null
+           select $"{module.Name}.{function.Name}";
+
+    private static bool IsNamed(SyntaxNode node, string name)
+        => node switch
         {
-            SyntaxNode node = call;
-            while (node is not MemberDeclarationNode && parents.TryGetValue(node, out var parent))
-            {
-                node = parent;
-            }
-
-            var own = node.WrittenDescendants().Where(declared => IsNamed(declared, name)).ToArray();
-            return own.Length > 0 ? own : [.. DeclaredIn(module, name)];
-        }
-
-        // the declarations of a name in a module's own scope, the constants of its enumerations included.
-        private static IEnumerable<SyntaxNode> DeclaredIn(ModuleNode module, string name)
-            => module.Children.Concat(module.Children.OfType<MemberDeclarationNode>().Where(member => member.MemberKind is MemberKind.Enum)
-                .SelectMany(member => member.Children)).Where(declared => IsNamed(declared, name));
-
-        private static bool IsNamed(SyntaxNode node, string name)
-            => node switch
-            {
-                VariableDeclarationNode variable => Is(variable.Name, name),
-                ParameterDeclarationNode parameter => Is(parameter.Name, name),
-                ConstantDeclarationNode constant => Is(constant.Name, name),
-                MemberDeclarationNode member => Is(member.Name, name),
-                _ => false,
-            };
-    }
+            VariableDeclarationNode variable => Is(variable.Name, name),
+            ParameterDeclarationNode parameter => Is(parameter.Name, name),
+            ConstantDeclarationNode constant => Is(constant.Name, name),
+            MemberDeclarationNode member => Is(member.Name, name),
+            _ => false,
+        };
 }

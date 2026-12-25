@@ -59,7 +59,7 @@ internal static class RDWebParameters
     public const string Result = "Result";
 
     // whether a type is written as a class of the library: with the library's name, or alone when the program has no module of that name of its own.
-    public static bool IsLibraryClass(AsTypeExpressionNode declared, string name, Func<string, bool> isProgramModule)
+    private static bool IsLibraryClass(AsTypeExpressionNode declared, string name, Func<string, bool> isProgramModule)
         => string.Equals(declared.TypeName, name, StringComparison.OrdinalIgnoreCase)
             && (declared.QualifierName is null
                 ? !isProgramModule(declared.TypeName)

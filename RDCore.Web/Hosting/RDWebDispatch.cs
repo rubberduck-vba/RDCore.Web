@@ -165,7 +165,7 @@ internal sealed class RDWebDispatchPlanner
         }
 
         var isInstance = registration.Kind is RDWebFactoryKind.Instance;
-        if (isInstance && RDWebServiceNames.HoldsState(module.SyntaxTree!))
+        if (isInstance && module.SyntaxTree!.IsStateful())
         {
             throw Refused(RDWebResources.Startup_InstanceState, module.Name);
         }
