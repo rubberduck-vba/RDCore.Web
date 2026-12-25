@@ -222,7 +222,8 @@ public sealed class RDWebHostApplication : IAsyncDisposable
 
             pool = await RDWebMachinePool.StartAsync(program, app.Configuration.GetSection(PoolSection).Get<RDWebMachinePoolOptions>() ?? new(),
                 cancellationToken, logger: app.Services.GetRequiredService<ILogger<RDWebMachinePool>>());
-            var kept = new RDWebKeptMachines(program, app.Configuration.GetSection(KeptMachinesSection).Get<RDWebKeptMachinesOptions>() ?? new());
+            var kept = new RDWebKeptMachines(program, app.Configuration.GetSection(KeptMachinesSection).Get<RDWebKeptMachinesOptions>() ?? new(),
+                logger: app.Services.GetRequiredService<ILogger<RDWebKeptMachines>>());
             RDWebMetrics.Register(app.Services.GetRequiredService<IMeterFactory>(), pool, kept);
             app.MapRDWebEndpoints(endpoints, pool, kept, dispatches);
             if (app.Configuration.GetValue(OpenApiKey, defaultValue: app.Environment.IsDevelopment()))

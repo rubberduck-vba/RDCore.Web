@@ -1,0 +1,24 @@
+{
+  "Version": "0.1.0",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebKept",
+    "Modules": [
+      {
+        "RelativeUri": "Game.bas"
+      },
+      {
+        "RelativeUri": "GamesController.cls"
+      }
+    ],
+    "References": [
+      {
+        "Name": "RDWeb",
+        "IsUnremovable": false
+      }
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {}
+  }
+}

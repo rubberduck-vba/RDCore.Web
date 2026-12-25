@@ -98,16 +98,18 @@ An application that maps the endpoints of such a controller gives `MapRDWebEndpo
 |The same, and `MaxMachines` machines are kept|Runs nothing, and keeps every machine.|`503 Service Unavailable`, with problem details and a `Retry-After` of one second.|
 |A request to another endpoint, and its key has no machine|Runs nothing.|`404 Not Found`, with problem details.|
 |A request to another endpoint, and its key has a machine|Runs the procedure on it once it is free: one request at a time, in the order they arrive. A request waits without holding a thread.|As [§5.0](rdweb.5.0.responses.md) describes.|
-|The procedure completed, raised a run-time error, or was not found|Keeps the machine.|As [§5.0](rdweb.5.0.responses.md) describes.|
+|The procedure completed, was not found, or the request had a run-time error that ends nothing, such as an argument that does not convert or is missing, or an error that `Class_Initialize` leaves unhandled as the request's objects are made|Keeps the machine.|As [§5.0](rdweb.5.0.responses.md) describes.|
 |The procedure ran an `End` statement|Disposes the machine: its key has none afterwards.|`204 No Content`.|
+|A run-time error that nothing handles ended the program|Disposes the machine: its key has none afterwards, and a `'@NewMachine` request makes a new one.|`500`, as [§5.2](rdweb.5.0.responses.md#52-run-time-errors) describes; the key's next request, `404 Not Found`.|
 |The procedure ended any other way, or the machine failed|Disposes the machine.|As [§5.3](rdweb.5.0.responses.md#53-other-outcomes) describes.|
 |A request waits for a machine that is then disposed|Runs nothing.|`404 Not Found`.|
 |A machine has had no request for `IdleTimeout`|Disposes it. A request that holds its machine stops its idle time, and its answer starts it again.|None.|
 |It is disposed|Takes no more requests. It disposes each free machine at once, and each other machine when its request ends.|None.|
 
 A machine ends by a reset with a deadline, then it is disposed: the reset lets go of the objects its module-level variables hold, and their `Class_Terminate` runs. One that has not ended within `ResetTimeout` is cut short, and a machine that has not stopped `StopTimeout` later is abandoned and disposed if it ever ends. An `End` statement, or a run-time error
-that nothing handles, ends the program instead: it lets go of everything the machine holds, and no `Class_Terminate` runs. After such an error the machine is
-kept, and its next request finds the state the program was composed in.
+that nothing handles, ends the program instead: it lets go of everything the program holds in memory (module-level variables, `Static` locals and objects),
+and no `Class_Terminate` runs. What the program saved elsewhere stays. The machine is then disposed, and its key has none. A program that must outlive its
+errors handles them, with `On Error` or an `IErrorHook` that returns a result ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
 The deadlines are those of the pool ([§6.1](#deadlines)), without a reset: a request that waits for its machine past `RequestTimeout` is refused and never
 runs, one that runs past it is interrupted and its machine disposed, and a machine that has not stopped `StopTimeout` later is abandoned. A client that
@@ -175,7 +177,10 @@ machine was replacing one the pool let go, or its request waits for another mach
 |A key with no machine, or one that has one already, runs nothing|`RDWebKeptMachinesTests.ARequestForAKeyWithNoMachine_ReachesNone`, `RDWebKeptMachinesTests.ARequestThatMakesAMachineForAKeyThatHasOne_IsNotRun`, `RDWebKeptMachinesHostingTests.ARequestOfAKeyWithNoMachine_AnswersNotFound_AndMakesNone`, `RDWebKeptMachinesHostingTests.ARequestThatMakesAMachineForAKeyThatHasOne_AnswersConflict_AndRunsNothing`|
 |A machine more than `MaxMachines` is refused, and no machine is evicted|`RDWebKeptMachinesTests.ARequestThatWouldMakeOneMachineMoreThanTheMaximum_IsRefused_AndTheKeptMachinesStay`, `RDWebKeptMachinesHostingTests.ARequestThatWouldMakeOneMachineMoreThanTheMaximum_AnswersServiceUnavailable_WithWhenToRetry`|
 |A key's requests run one at a time, in the order they arrive|`RDWebKeptMachinesTests.TwoRequestsOfOneKey_RunOneAtATime_InTheOrderTheyArrive`, `RDWebKeptMachinesTests.ARequestOfAKeyWhoseMachineIsBeingMade_WaitsForIt_AndRunsOnIt`|
-|Completed, a run-time error and not found keep the machine; anything else disposes it|`RDWebKeptMachinesTests.AMachineWhoseRequestEndedAsARunEnds_IsKept`, `RDWebKeptMachinesTests.AMachineWhoseRequestEndedAnyOtherWay_IsDisposed_AndItsKeyHasNoMachine`, `RDWebKeptMachinesTests.AMachineWhoseInvocationThrows_IsDisposed_AndItsKeyHasNoMachine`, `RDWebKeptMachinesTests.AMachineThatCannotBeMade_LeavesItsKeyFree`|
+|Completed, not found and a run-time error that ends nothing keep the machine; anything else disposes it|`RDWebKeptMachinesTests.AMachineWhoseRequestEndedAsARunEnds_IsKept`, `RDWebKeptMachinesTests.AMachineWhoseRequestEndedAnyOtherWay_IsDisposed_AndItsKeyHasNoMachine`, `RDWebKeptMachinesTests.AMachineWhoseInvocationThrows_IsDisposed_AndItsKeyHasNoMachine`, `RDWebKeptMachinesTests.AMachineThatCannotBeMade_LeavesItsKeyFree`|
+|A run-time error that nothing handles disposes the machine and answers `500`, and the key can be made again; a refused argument keeps the program|`RDWebKeptMachinesTests.AMachineWhoseProgramAnErrorEnded_IsDisposed_AndItsKeyCanMakeAnother`, `RDWebKeptMachinesHostingTests.AnErrorThatEndsAKeptProgram_AnswersInternalServerError_ThenNotFound_AndTheKeyCanBeMadeAgain`, `RDWebKeptProgramIntegrationTests.AnErrorNothingHandlesEndsTheProgram_AndARefusedArgumentKeepsIt`|
+|A runtime that does not say whether an error ended the program leaves the machine kept, with one warning|`RDWebKeptMachinesTests.AMachineThatDoesNotSayWhetherItsProgramEnded_IsKept_AndTheLogSaysSoOnce`|
+|A request of a kept program is given its own caller's user, after a request that completed and after one that failed|`RDWebKeptProgramIntegrationTests.ARequestOfAKeptProgram_IsGivenItsOwnCallersUser`|
 |`End` disposes the machine and answers `204`|`RDWebKeptMachinesHostingTests.AProcedureThatEndsItsMachine_AnswersNoContent_AndItsKeyHasNoMachineAfterwards`|
 |A request that waits for a machine then disposed reaches none|`RDWebKeptMachinesTests.ARequestThatWaitsForAMachineThatThenEnds_ReachesNone`|
 |A machine idle for `IdleTimeout` is disposed; a busy one is not idle|`RDWebKeptMachinesTests.AMachineWithNoRequestForItsIdleTimeout_IsDisposed_AndEachRequestRestartsTheTimeout`, `RDWebKeptMachinesTests.AnIdleTimeoutThatPassedBeforeARequest_DoesNotEndTheMachine_WhenItIsHandledAfterIt`, `RDWebKeptMachinesTests.AMachineServingARequest_IsNotIdle`|

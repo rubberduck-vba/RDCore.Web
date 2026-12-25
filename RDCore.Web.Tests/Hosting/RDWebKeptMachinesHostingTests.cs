@@ -144,6 +144,24 @@ public sealed class RDWebKeptMachinesHostingTests
     }
 
     [TestMethod]
+    public async Task AnErrorThatEndsAKeptProgram_AnswersInternalServerError_ThenNotFound_AndTheKeyCanBeMadeAgain()
+    {
+        await using var served = await ServeAsync(invocation => invocation.Procedure == "Events"
+            ? ProgramInvocationResult.RuntimeError(5, "Invalid procedure call or argument", "VBR00005") with { EndedProgram = true }
+            : ProgramInvocationResult.Completed());
+        using var made = await served.Client.PostAsync("api/games/g1/new", null, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.NoContent, made.StatusCode, "the key's machine is made");
+
+        using var failed = await served.Client.GetAsync("api/games/g1/events", TestContext.CancellationToken);
+        using var after = await served.Client.GetAsync("api/games/g1/events", TestContext.CancellationToken);
+        using var again = await served.Client.PostAsync("api/games/g1/new", null, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, after.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NoContent, again.StatusCode);
+    }
+
+    [TestMethod]
     public async Task EndpointsThatKeepMachines_MappedWithNoKeptMachines_AreAnArgumentException()
     {
         await using var pool = await RDWebMachinePool.StartAsync(new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed())),
