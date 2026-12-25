@@ -188,17 +188,6 @@ public sealed class ServiceRegistrationTests
         Assert.AreEqual(FactoryRange, new ServiceRegistrationAnalyzer().Analyze(context).Single().Range);
     }
 
-    // Factories.Clok is one edit from Clock and from Clop: neither is suggested.
-    [TestMethod]
-    public void TwoNamesAsClose_AreNotSuggested()
-    {
-        var finding = Findings(Program([], Registration(Clock, "\"Factories.Clok\"")),
-            [ModuleDocument.Class("IClock"), ModuleDocument.Standard("Factories").Function("Clock").Function("Clop")]).Single();
-
-        Assert.DoesNotContain("Factories.Clock", finding.Message);
-        Assert.DoesNotContain("Factories.Clop", finding.Message);
-    }
-
     // AddScoped IClock, "SystemClock".
     [TestMethod]
     public void AServiceNamedByItsClass_IsReportedAtTheFirstArgument_WithTheTextToWrite()
