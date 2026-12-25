@@ -94,7 +94,7 @@
     <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration names a class of the program or a public Function of a standard module, and a filter names a public Function of a standard module.</value>
   </data>
   <data name="Startup_InstanceState" xml:space="preserve">
-    <value>Program.Run gives AddSingleton an object of &apos;{0}&apos;, a class with variables of its own. The object does not reach the machines that serve requests, and neither do their values. Register the class as text, &quot;{0}&quot;, or name a function that makes the object.</value>
+    <value>Program.Run gives AddSingleton an object of &apos;{0}&apos;, a class with variables of its own. The object does not reach the machines that serve requests, and neither does what its variables hold. Register the class as text, &quot;{0}&quot;, or name a function that makes the object.</value>
   </data>
   <data name="Startup_CreateWithoutInstance" xml:space="preserve">
     <value>Program.Run registers the class &apos;{0}&apos;, whose Create makes the object, but the class has no default instance to run Create on. Set VB_PredeclaredId = True in the class, or name a public function of a standard module that makes the object.</value>

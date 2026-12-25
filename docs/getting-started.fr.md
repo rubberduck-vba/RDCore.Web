@@ -167,7 +167,7 @@ End Sub
 ```
 
 La première chaîne est un type, une interface ou une classe du projet. La seconde est la classe qui le fournit. RDWeb appelle le `Create` de la classe, sur
-son instance par défaut, et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`. Le calculateur a besoin des
+son instance par défaut (`VB_PredeclaredId = True`), et lui donne les services que nomment ses paramètres; une classe sans `Create` est créée avec `New`. Le calculateur a besoin des
 deux autres :
 
 ```vb
@@ -179,7 +179,7 @@ Public Function Create(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) A
 End Function
 ```
 
-L'éditeur signale un nom que le projet n'a pas, et une classe qui n'est pas du type du service ([RDW00011](diagnostics/rdw00011.md)).
+L'éditeur signale une classe ou une fonction que le projet n'a pas, et une classe qui n'est pas du type du service ([RDW00011](diagnostics/rdw00011.md)).
 
 La seconde chaîne peut plutôt nommer une fonction, avec son module : `"Factories.Mailer"`. C'est une fonction publique d'un module standard qui retourne le
 service, et ses paramètres reçoivent eux aussi des services. [Lire un paramètre de configuration](#lire-un-paramètre-de-configuration) en montre une.

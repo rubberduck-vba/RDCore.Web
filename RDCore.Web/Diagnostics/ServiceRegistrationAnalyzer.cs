@@ -25,8 +25,9 @@ namespace RDCore.Web.Diagnostics;
 /// </para>
 /// <para>
 /// What the declarations of the program do not settle is not reported: a call on a variable or a parameter that its procedure declares as something other than a
-/// <c>ServiceCollection</c>, a name that is not one string literal, a function that returns <c>Object</c>, <c>Variant</c> or a type the program does not
-/// declare, a call in a branch of an <c>#If</c> block, and anything in a project that references another project or has a module with a syntax error.
+/// <c>ServiceCollection</c>; a name or a factory that is neither one string literal, nor the name of a class, nor, for <c>AddSingleton</c>, <c>New</c> and a
+/// class; a function that returns <c>Object</c>, <c>Variant</c>, a type the program does not declare, or an interface that a class implements along with the
+/// service; a call in a branch of an <c>#If</c> block; and anything in a project that references another project or has a module with a syntax error.
 /// </para>
 /// </remarks>
 public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer

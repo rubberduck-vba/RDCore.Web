@@ -146,8 +146,8 @@ services.AddScoped "IClock", "Factories.Clock"
 |---|---|---|
 |`"SystemClock"`, a class|RDWeb makes each object with the class's `Create`, or with `New` when it has none.|The same, one object for as long as [Lifetimes](#lifetimes) says.|
 |`"Factories.Clock"`, a function|The function makes each object.|The same, one object for as long as [Lifetimes](#lifetimes) says.|
-|`SystemClock`, a class's default instance|RDWeb reads its class, as if it were named in text. Values that `Run` set on it are not kept.|The service is the instance. Its class has no variables of its own; otherwise the host refuses to start.|
-|`New SystemClock`, or any other object|Error 5: values set on the object would be lost.|The service is the object, under the same condition.|
+|`SystemClock`, a class's default instance|RDWeb reads its class, as if it were named in text. Values that `Run` set on it are not kept.|The service is an object of its class, which each machine makes with `New`. The class has no variables of its own; otherwise the host refuses to start.|
+|`New SystemClock`, or any other object|Error 5: values set on the object would be lost.|The same, under the same condition.|
 
 `Program.Run` runs on a machine of its own, and its objects end with that machine. A class with no variables behaves the same on every machine, so each
 machine makes an object of its own, with `New`: `Create` is not called. A module-level variable, `WithEvents` included, a `Static` local variable and a
@@ -225,7 +225,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |Services need each other, so none of them can be made first.|Break the cycle.|
 |A `Singleton` is given a `Scoped` or a `Transient` service.|Make that service a `Singleton`, or the singleton shorter-lived.|
 |A factory is not a public `Function` of its class, or a filter or a registration names no public `Function` of a standard module.|Name a public `Function`, with its module: `"Factories.Clock"`.|
-|A registration names a class that is not a class module of the program, such as one of a project it references ([RDW00011](../diagnostics/rdw00011.md)).|Register a class of the program, or a function of a standard module that makes the object.|
+|A registration names a class that is not a class module of the program, such as one of a project it references.|Register a class of the program, or a function of a standard module that makes the object.|
 |A registration names its service with an object: `AddScoped IClock, "SystemClock"`.|Write the name in quotes: `"IClock"`.|
 |`AddSingleton` is given an object of a class with variables of its own.|Write the class's name in quotes, or name a function that makes the object.|
 |A registration names, in text, a class with no default instance whose `Create` makes its object.|Set `VB_PredeclaredId = True` in the class, or name a function that makes the object.|

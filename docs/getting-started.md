@@ -162,7 +162,7 @@ End Sub
 ```
 
 The first string is a type, an interface or a class of the project. The second is the class that provides it. RDWeb calls the class's own `Create`, on its
-default instance, and gives it the services its parameters name; a class with no `Create` is made with `New`. The calculator needs the two others:
+default instance (`VB_PredeclaredId = True`), and gives it the services its parameters name; a class with no `Create` is made with `New`. The calculator needs the two others:
 
 ```vb
 Public Function Create(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) As IQuoteCalculator
@@ -173,7 +173,7 @@ Public Function Create(ByVal prices As IPriceList, ByVal notes As IQuoteNotes) A
 End Function
 ```
 
-The editor warns of a name that the project does not have, and of a class that is not the service's type ([RDW00011](diagnostics/rdw00011.md)).
+The editor warns of a class or a function that the project does not have, and of a class that is not the service's type ([RDW00011](diagnostics/rdw00011.md)).
 
 The second string may name a function instead, with its module: `"Factories.Mailer"`. It is a public function of a standard module that returns the service,
 and its parameters are given services too. [Read a setting](#read-a-setting) has one.
