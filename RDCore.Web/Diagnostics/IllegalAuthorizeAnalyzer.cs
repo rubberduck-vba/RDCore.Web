@@ -5,7 +5,7 @@ using RDCore.Web.Endpoints;
 namespace RDCore.Web.Diagnostics;
 
 /// <summary>
-/// <c>RDW00009</c> (<see cref="RDWebDiagnostics.IllegalAuthorize"/>): an <c>'@Authorize</c> that protects no endpoint or less than it reads, or lets more
+/// <c>RDW00009</c> (<see cref="RDWebDiagnostics.IllegalAuthorize"/>): an <c>'@Authorize</c> that protects no endpoint or less than it seems to, or lets more
 /// users in than it says, in a module that serves an endpoint.
 /// </summary>
 /// <remarks>

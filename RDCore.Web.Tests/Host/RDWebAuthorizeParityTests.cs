@@ -256,6 +256,16 @@ public sealed class RDWebAuthorizeParityTests
         }
     }
 
+    [TestMethod]
+    [DataRow("none")]
+    [DataRow("Other Reader")]
+    public async Task WithTwoSchemes_AnAllowAnonymousAction_UnderABareAuthorize_IsServed_AsAspNetCoreServesIt(string credential)
+    {
+        var program = RDWebAuthenticationTests.Program(Recorded(TwoSchemes), EntryPoint(),
+            Controller("Bare", "api/bare", [Authorize()], ("open/{id}", [Anonymous()])));
+
+        await AssertParityAsync(program, 2, "GET", "api/bare/open/7", credential, 200);
+    }
 
     [TestMethod]
     public async Task AnAllowAnonymousAction_UnderAPolicyOfAScheme_KnowsItsUser_AsAspNetCoresDoes()
