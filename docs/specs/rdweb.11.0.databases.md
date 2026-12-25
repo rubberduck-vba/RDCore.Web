@@ -359,17 +359,18 @@ These tests run on a PostgreSQL server, which the environment variable `RDWEB_TE
 
 |Rule|Test|
 |---|---|
-|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
+|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseEndToEndTests.ATimestampBeforeTheYear100_OrMinusInfinity_IsError6`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
 |Each value is sent as its type|`RDWebDatabaseIntegrationTests.EachValue_IsSentAsItsType_AndComesBackEqual`, `RDWebDatabaseEndToEndTests.EachValueOfRDVBA_IsSentAsItsType_AndReadBack`|
 |A value in a place of another type, and `NULL`|`RDWebDatabaseIntegrationTests.AValue_InAPlaceOfAnotherType_IsConvertedOrRefusedByTheServer`, `RDWebDatabaseIntegrationTests.Null_IsStoredByAColumnOfAnyType_AndIsEqualToNoRow`|
 |A `Date` keeps its digits, whatever the machine's time zone|`RDWebDatabaseEndToEndTests.ADate_IsStoredWithItsOwnDigits_FromAMachineThatIsNotInUtc`|
 |A name with no value is not sent, and a text is never read as SQL|`RDWebDatabaseIntegrationTests.ANameWithNoValue_IsNotSent_AndATextIsStoredAsItIs_WhateverSqlItHas`|
 |The names are found where the server finds them|`RDWebDatabaseIntegrationTests.TheNames_AreFoundWhereTheServerFindsThem_WhateverItsSettingForStrings`|
 |Several statements, and the rows a command changed|`RDWebDatabaseIntegrationTests.SeveralStatements_MayReturnOneResultSet_AndUseNoParameter`, `RDWebDatabaseIntegrationTests.Affected_IsTheNumberOfRowsTheCommandChanged`|
-|Each failure is its `DataError`, and its verbose text has no value|`RDWebDatabaseIntegrationTests.AnErrorTheServerRaisesForAValue_IsItsDataError_AndItsVerboseTextHasNoValue`, `RDWebDatabaseIntegrationTests.AMistakeInTheSql_IsToldInTheServersWords_WithTheParametersByTheirNames`|
+|Each failure is its `DataError`, and its verbose text has no value|`RDWebDatabaseIntegrationTests.AnErrorTheServerRaisesForAValue_IsItsDataError_AndItsVerboseTextHasNoValue`, `RDWebDatabaseIntegrationTests.AMistakeInTheSql_IsToldInTheServersWords_WithTheParametersByTheirNames`, `RDWebDatabaseIntegrationTests.ARoleWithoutTheRight_IsRefusedAsAFailedCommand_WithoutTheServersMessage`|
 |A timeout, a lock, and a server that is not there|`RDWebDatabaseIntegrationTests.ACommandPastItsTimeLimit_AndALockThatIsHeld_AreTimeouts`, `RDWebDatabaseIntegrationTests.AServerThatCannotBeReached_OrLeaves_IsUnavailable_AndIsNamedByNoText`|
 |`MaxRows`, and the settings the library makes|`RDWebDatabaseIntegrationTests.MoreRowsThanMaxRows_IsAnError_AndTheRestIsNotRead`, `RDWebDatabaseIntegrationTests.TheLibrarysSettings_WinOverTheConnectionStrings_ItsOptionsIncluded`|
 |Connections the server ended while idle cost one command|`RDWebDatabaseIntegrationTests.ConnectionsTheServerEndedWhileIdle_CostOneCommand_WhichIsNotSentAgain`|
+|Commands that run at the same time have each their own values and rows|`RDWebDatabaseIntegrationTests.TwoCommandsAtTheSameTime_HaveEachItsOwnValuesAndRows`|
 |What a command leaves on its connection|`RDWebDatabaseIntegrationTests.WhatACommandLeavesInItsSession_IsGoneForTheNext_AndALockIsHeldUntilThen`|
 |The examples of this page|`RDWebDatabaseEndToEndTests.TheExamplesOfThePage_Run`, `RDWebDatabaseEndToEndTests.ANote_IsTheSignedInUsers_WhateverItsBodySays_AndAUserWithNoIdHasNone`|
 |A call that is not sent changes nothing, and arguments can be named|`RDWebDatabaseEndToEndTests.ACallThatIsNotSent_IsItsError_AndNoRowChanges`|

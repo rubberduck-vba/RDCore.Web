@@ -69,6 +69,8 @@ internal sealed class PostgreSqlSchema : IAsyncDisposable
         }
     }
 
+    public string Name => _name;
+
     public async Task<NpgsqlConnection> OpenAsync(CancellationToken token)
     {
         try
