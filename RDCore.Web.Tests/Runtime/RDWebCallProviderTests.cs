@@ -536,7 +536,20 @@ public sealed class RDWebCallProviderTests
 
     [TestMethod]
     public void ABuilderThatRecordsNothing_RecordsEmptyLists()
-        => Assert.AreEqual("""{"services":[],"authentication":[],"policies":[],"filters":[]}""", RecordedBy(Builder()).ToJsonString());
+        => Assert.AreEqual("""{"services":[],"authentication":[],"policies":[],"filters":[],"exceptionHandler":""}""",
+            RecordedBy(Builder()).ToJsonString());
+
+    [TestMethod]
+    public void AnExceptionHandler_IsRecorded_AndAnEmptyNameOrASecondOne_IsError5()
+    {
+        var builder = Builder();
+        IsError5("RDWeb.WebApplicationBuilder.UseExceptionHandler/method", O(builder), S(string.Empty));
+
+        Value("RDWeb.WebApplicationBuilder.UseExceptionHandler/method", O(builder), S("Errors.AnswerTo"));
+        IsError5("RDWeb.WebApplicationBuilder.UseExceptionHandler/method", O(builder), S("Errors.Other"));
+
+        Assert.AreEqual("Errors.AnswerTo", (string?)RecordedBy(builder)["exceptionHandler"], "the first one stays");
+    }
 
     [TestMethod]
     [DataRow("", "Services.MakeClock", DisplayName = "no name")]

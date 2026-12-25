@@ -39,7 +39,7 @@ End Function
 |Les réponses : la valeur de la procédure en JSON (`200`), aucune valeur (`204`), une erreur d'exécution en `500` avec un corps « problem details », et les [résultats](specs/rdweb.5.0.responses.md#54-results) de `RDWeb.Results`, comme `Status(404, "No order 7.")`|Fonctionne.|
 |Un bassin de machines, chacune n'exécutant qu'une requête à la fois : il croît jusqu'à son maximum, réinitialise chaque machine après chaque requête, et recycle une machine après un nombre fixé de requêtes|Fonctionne.|
 |Les machines gardées : une machine pour chaque clé d'un contrôleur qui a `'@KeptMachine`, créée par `'@NewMachine` et jamais réinitialisée entre ses requêtes|Fonctionne.|
-|Les services et le démarrage : `Program.Run`, les classes `'@Service`, les fabriques des contrôleurs qui ont une instance par défaut, et les filtres|Fonctionne.|
+|Les services et le démarrage : `Program.Run`, les classes `'@Service`, les fabriques des contrôleurs qui ont une instance par défaut, les filtres, et une seule fonction pour les erreurs de tous les contrôleurs|Fonctionne.|
 |Les valeurs JSON : les objets des classes de l'espace de travail, les tableaux typés et `Collection`, et la bibliothèque `RDJson` pour le code VBA|Fonctionne, dans les arguments et la valeur d'un point de terminaison, et dans le code VBA.|
 |Les bases de données : du SQL constant sur une base PostgreSQL de la configuration de l'hôte, ses valeurs données par `@Nom`, au moyen de [`RDWeb.Databases`](specs/rdweb.11.0.databases.md)|Fonctionne.|
 |Le [document OpenAPI](specs/rdweb.9.0.openapi.md) à `/openapi/v1.json`, et sa page Swagger UI à `/swagger`|Fonctionne, par défaut dans l'environnement Development.|

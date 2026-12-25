@@ -20,6 +20,7 @@ internal static class RDWebResources
     public static string Startup_RunFailed => Get(nameof(Startup_RunFailed));
     public static string Startup_RecordedUnreadable => Get(nameof(Startup_RecordedUnreadable));
     public static string Startup_NoFunction => Get(nameof(Startup_NoFunction));
+    public static string Startup_ExceptionHandlerShape => Get(nameof(Startup_ExceptionHandlerShape));
     public static string Startup_InstanceState => Get(nameof(Startup_InstanceState));
     public static string Startup_CreateWithoutInstance => Get(nameof(Startup_CreateWithoutInstance));
     public static string Startup_NonObjectParameter => Get(nameof(Startup_NonObjectParameter));

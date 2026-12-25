@@ -48,6 +48,13 @@ internal static class RDWebParameters
     private static bool IsDeclaredAs(ParameterDeclarationNode parameter, string name, Func<string, bool> isProgramModule)
         => ObjectTypeOf(parameter) is not null && IsLibraryClass(parameter.Children.OfType<AsTypeExpressionNode>().First(), name, isProgramModule);
 
+    // whether a parameter is declared as the intrinsic type, alone or as VBA's: no array, ParamArray or type hint.
+    public static bool IsDeclaredAs(ParameterDeclarationNode parameter, string intrinsic)
+        => !parameter.IsParamArray && !parameter.IsArray && parameter.TypeHint is null
+            && parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is { IsArrayDef: false, FixedLength: null } declared
+            && string.Equals(declared.TypeName, intrinsic, StringComparison.OrdinalIgnoreCase)
+            && (declared.QualifierName is null || string.Equals(declared.QualifierName, "VBA", StringComparison.OrdinalIgnoreCase));
+
     // whether a Function is declared as the library's Result, whose status and body are the response's when the request is dispatched: As RDWeb.Result,
     // or As Result when the program has no module of that name of its own.
     public static bool ReturnsResult(MemberDeclarationNode procedure, Func<string, bool> isProgramModule)

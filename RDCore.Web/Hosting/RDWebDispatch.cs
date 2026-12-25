@@ -11,13 +11,19 @@ using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Hosting;
 
+// the function that answers a run-time error no controller answered, and its own names of the three parameters it is given.
+internal sealed record class RDWebExceptionHandler(string Module, string Function, string Request, string Number, string Description);
+
 // a request to one endpoint as one run on one machine: the request's context, the services its factory and filters take, the filters, the controller's
 // factory, its hooks, the action, and the library's reading of the action's value. Only the request's own values change from one request to the next.
-// claims is the claim types RD-VBA reads of a user, by the name of the scheme that signed the user in.
+// claims is the claim types RD-VBA reads of a user, by the name of the scheme that signed the user in. exceptionHandler is the program's, the same for
+// every endpoint.
 internal sealed class RDWebDispatch(ProgramInvocation template, ImmutableArray<ProgramCall> calls,
-    IReadOnlyDictionary<string, FrozenSet<string>> claims)
+    IReadOnlyDictionary<string, FrozenSet<string>> claims, RDWebExceptionHandler? exceptionHandler)
 {
     public IReadOnlyDictionary<string, FrozenSet<string>> Claims { get; } = claims;
+
+    public RDWebExceptionHandler? ExceptionHandler { get; } = exceptionHandler;
 
     // the call whose value is the request's RDWeb.RequestContext, which every other call, the factory, the hooks and the action are given by this name.
     public const string RequestCall = "request";
@@ -36,9 +42,29 @@ internal sealed class RDWebDispatch(ProgramInvocation template, ImmutableArray<P
         => template with
         {
             Arguments = arguments,
-            Calls = [new ProgramCall(RequestCall, RequestsModule, "ContextOf", [new ProgramValueArgument("request", JsonValue.Create(request.ToJsonString()))]),
-                .. calls],
+            Calls = [ContextOf(request), .. calls],
         };
+
+    // the exception handler's run, one of its own: the request's context, the function given it, the error's number and its description, and the reading of
+    // the function's value. No filter, service, factory or hook.
+    public ProgramInvocation InvocationOf(RDWebExceptionHandler handler, JsonObject request, ProgramInvocationResult error)
+        => new(handler.Module, handler.Function, ImmutableDictionary<string, JsonNode?>.Empty)
+        {
+            Calls = [ContextOf(request)],
+            ProcedureArguments =
+            [
+                new ProgramCallArgument(handler.Request, RequestCall),
+                new ProgramValueArgument(handler.Number, JsonValue.Create(error.ErrorNumber)),
+                new ProgramValueArgument(handler.Description, JsonValue.Create(error.ErrorMessage)),
+            ],
+            ResultCalls = [ResponseOf()],
+        };
+
+    private static ProgramCall ContextOf(JsonObject request)
+        => new(RequestCall, RequestsModule, "ContextOf", [new ProgramValueArgument("request", JsonValue.Create(request.ToJsonString()))]);
+
+    // the library's reading of a run's value, the action's or the exception handler's.
+    internal static ProgramCall ResponseOf() => new("response", RequestsModule, "ResponseOf", [new ProgramResultArgument("value")]);
 
     // the template, for the tests: the calls after the request's.
     internal ProgramInvocation Template => template with { Calls = calls };
@@ -58,6 +84,7 @@ internal sealed class RDWebDispatchPlanner
     private readonly Dictionary<string, AuthorizationPolicy> _policies;
     private readonly string? _defaultScheme;
     private readonly FrozenDictionary<string, FrozenSet<string>> _claims;
+    private RDWebExceptionHandler? _exceptionHandler;
 
     // the policies of Program.Run by name, which the host adds to the application's authorization options.
     public IReadOnlyDictionary<string, AuthorizationPolicy> Policies => _policies;
@@ -138,8 +165,30 @@ internal sealed class RDWebDispatchPlanner
             makers[service] = MakerOf(modules, registration with { Name = service });
         }
 
-        return new RDWebDispatchPlanner(modules, configuration, makers, policies, defaultScheme,
+        var planner = new RDWebDispatchPlanner(modules, configuration, makers, policies, defaultScheme,
             schemes.ToFrozenDictionary(scheme => scheme.Name, scheme => scheme.Claims, StringComparer.Ordinal));
+        planner._exceptionHandler = planner.ExceptionHandlerOf();
+        return planner;
+    }
+
+    // the function Program.Run names as the exception handler, checked at startup, so that no error is where a wrong one is found: a public Function of a
+    // standard module As RDWeb.Result, given an RDWeb.RequestContext, a Long and a String. Its parameters' names are its own.
+    private RDWebExceptionHandler? ExceptionHandlerOf()
+    {
+        if (_configuration.ExceptionHandler is not { } named)
+        {
+            return null;
+        }
+
+        var (module, function) = StandardFunctionOf(_modules, named);
+        var parameters = function.Children.OfType<ParameterDeclarationNode>().ToArray();
+        return RDWebParameters.ReturnsResult(function, _moduleNames.Contains)
+            && parameters is [var request, var number, var description]
+            && RDWebParameters.IsRequestContext(request, _moduleNames.Contains)
+            && RDWebParameters.IsDeclaredAs(number, "Long")
+            && RDWebParameters.IsDeclaredAs(description, "String")
+                ? new RDWebExceptionHandler(module.Name, function.Name, request.Name, number.Name, description.Name)
+                : throw Refused(RDWebResources.Startup_ExceptionHandlerShape, $"{module.Name}.{function.Name}");
     }
 
     // how a service Program.Run registers is made: by the function it names, Module.Function, or, for a class, by the class's Create, on its default
@@ -262,10 +311,10 @@ internal sealed class RDWebDispatchPlanner
                     [Request("request"), new ProgramErrorArgument("number", ProgramErrorPart.Number),
                         new ProgramErrorArgument("description", ProgramErrorPart.Description)])
                 : null,
-            ResultCalls = [new ProgramCall("response", RDWebDispatch.RequestsModule, "ResponseOf", [new ProgramResultArgument("value")])],
+            ResultCalls = [RDWebDispatch.ResponseOf()],
         };
         CheckAuthorization(endpoint);
-        return new RDWebDispatch(invocation, plan.Calls.ToImmutable(), _claims);
+        return new RDWebDispatch(invocation, plan.Calls.ToImmutable(), _claims, _exceptionHandler);
 
         static ProgramCallArgument Request(string parameter) => new(parameter, RDWebDispatch.RequestCall);
     }

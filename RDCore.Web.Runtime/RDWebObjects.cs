@@ -171,8 +171,11 @@ internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
 
     public List<string> Filters { get; } = [];
 
+    // the Module.Function that answers a run-time error no controller answered; empty while none is named.
+    public string ExceptionHandler { get; set; } = string.Empty;
+
     // what was recorded, as the host reads it: { services: [{ name, lifetime, factory, class or instance }], authentication: [{ scheme, name }],
-    // policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }], filters: [...] }.
+    // policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }], filters: [...], exceptionHandler }.
     public string Recorded() => new JsonObject
     {
         ["services"] = new JsonArray([.. Services.Registrations.Select(registration => (JsonNode)new JsonObject
@@ -195,6 +198,7 @@ internal sealed class RDWebApplicationBuilder(RDWebConfiguration configuration)
             ["scheme"] = policy.Scheme,
         })]),
         ["filters"] = new JsonArray([.. Filters.Select(filter => (JsonNode)JsonValue.Create(filter))]),
+        ["exceptionHandler"] = ExceptionHandler,
     }.ToJsonString();
 }
 

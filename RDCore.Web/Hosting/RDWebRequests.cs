@@ -105,8 +105,11 @@ internal static class RDWebRequests
             arguments[body] = json;
         }
 
-        var invocation = dispatch?.InvocationOf(RequestOf(context, dispatch.Claims), arguments.ToImmutable())
-            ?? new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, arguments.ToImmutable());
+        // kept for the exception handler's run, which is given the same request.
+        var described = dispatch is null ? null : RequestOf(context, dispatch.Claims);
+        var invocation = described is null
+            ? new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, arguments.ToImmutable())
+            : dispatch!.InvocationOf(described, arguments.ToImmutable());
         ProgramInvocationResult result;
         if (endpoint.KeptMachineKey is { } keyName)
         {
@@ -136,9 +139,54 @@ internal static class RDWebRequests
             context.Response.Headers.RetryAfter = RetryAfterSeconds;
         }
 
+        // a visitor who left is owed no answer, so the handler is not run for one.
+        if (result.Outcome is ExecutionOutcome.RuntimeError && dispatch?.ExceptionHandler is { } handler && !context.RequestAborted.IsCancellationRequested)
+        {
+            var handled = await AnswerOfHandlerAsync(context, endpoint, pool, dispatch, handler, described!, result);
+            await handled.ExecuteAsync(context);
+            return;
+        }
+
         await (dispatch is not null && result is { Outcome: ExecutionOutcome.Completed, HasValue: true }
             ? AnswerOf(context, endpoint, result)
             : ResponseOf(context, endpoint, result)).ExecuteAsync(context);
+    }
+
+    // the exception handler's run for a run-time error no controller answered, on a machine of the pool, asked once: the result it returns, or else the
+    // error's own 500. It writes the error's one log line, which has no text of either run: a description can hold the program's data.
+    private static async Task<IResult> AnswerOfHandlerAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebDispatch dispatch,
+        RDWebExceptionHandler handler, JsonObject request, ProgramInvocationResult error)
+    {
+        var log = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(LogCategory);
+        var named = $"{handler.Module}.{handler.Function}";
+        try
+        {
+            var handled = await pool.InvokeAsync(dispatch.InvocationOf(handler, request, error), context.RequestAborted);
+            var answered = handled is { Outcome: ExecutionOutcome.Completed, HasValue: true } ? handled.Value as JsonObject : null;
+            switch (answered?["IsResult"]?.GetValueKind())
+            {
+                case JsonValueKind.True:
+                    var answer = AnswerOf(context, endpoint, handled);
+                    log.LogWarning("{Module}.{Procedure}: run-time error {Number} ({Code}), answered {Status} by {Handler}.",
+                        endpoint.ModuleName, endpoint.ProcedureName, error.ErrorNumber, error.ErrorCode, StatusOf(answered!), named);
+                    return answer;
+                case JsonValueKind.False:
+                    log.LogError("{Module}.{Procedure}: run-time error {Number} ({Code}), not answered by {Handler}.",
+                        endpoint.ModuleName, endpoint.ProcedureName, error.ErrorNumber, error.ErrorCode, named);
+                    break;
+                default:
+                    log.LogError("{Module}.{Procedure}: run-time error {Number} ({Code}); {Handler} did not complete: {Outcome}, error {HandlerNumber}.",
+                        endpoint.ModuleName, endpoint.ProcedureName, error.ErrorNumber, error.ErrorCode, named, handled.Outcome, handled.ErrorNumber);
+                    break;
+            }
+        }
+        catch (Exception exception)
+        {
+            log.LogError("{Module}.{Procedure}: run-time error {Number} ({Code}); {Handler} did not complete: {Exception}.",
+                endpoint.ModuleName, endpoint.ProcedureName, error.ErrorNumber, error.ErrorCode, named, exception.GetType().FullName);
+        }
+
+        return InDevelopmentOnly(context, RunTimeErrorProblem(error));
     }
 
     // the JSON the body holds, read whole: every key and string of it is decoded here, before the program runs. IsRead is false for a body that cannot be
@@ -241,13 +289,16 @@ internal static class RDWebRequests
             return endpoint.ReturnsValue ? Results.Text(body?.ToJsonString() ?? "null", JsonContentType) : Results.NoContent();
         }
 
-        var status = answered["StatusCode"]?.Deserialize<int>() ?? StatusCodes.Status200OK;
+        var status = StatusOf(answered);
         var location = answered["Location"]?.GetValue<string>() is { Length: > 0 } written ? written : null;
         var detail = answered["Detail"]?.GetValue<string>() is { Length: > 0 } said ? said : null;
         return status >= StatusCodes.Status400BadRequest && body is null
             ? Results.Problem(detail: detail, statusCode: status)
             : new Answered(status, location, body);
     }
+
+    // a result's status.
+    private static int StatusOf(JsonObject answered) => answered["StatusCode"]?.Deserialize<int>() ?? StatusCodes.Status200OK;
 
     private const string JsonContentType = "application/json; charset=utf-8";
 
@@ -290,20 +341,26 @@ internal static class RDWebRequests
                 endpoint.ModuleName, endpoint.ProcedureName, result.Outcome, result.ErrorNumber);
         }
 
-        return context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment()
+        return InDevelopmentOnly(context, inDevelopment);
+    }
+
+    // what a 500 of RDWeb's own says: what happened, in Development only.
+    private static IResult InDevelopmentOnly(HttpContext context, IResult inDevelopment)
+        => context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment()
             ? inDevelopment
             : Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
-    }
+
+    private static IResult RunTimeErrorProblem(ProgramInvocationResult result) => Results.Problem(
+        detail: result.ErrorMessage,
+        statusCode: StatusCodes.Status500InternalServerError,
+        title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_RuntimeError, result.ErrorNumber),
+        extensions: new Dictionary<string, object?> { ["errorNumber"] = result.ErrorNumber, ["errorCode"] = result.ErrorCode });
 
     private static IResult ResponseOf(HttpContext context, RDWebEndpoint endpoint, ProgramInvocationResult result) => result switch
     {
         { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", JsonContentType),
         { Outcome: ExecutionOutcome.Completed } => Results.NoContent(),
-        { Outcome: ExecutionOutcome.RuntimeError } => Failure(context, endpoint, result, Results.Problem(
-            detail: result.ErrorMessage,
-            statusCode: StatusCodes.Status500InternalServerError,
-            title: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Problem_RuntimeError, result.ErrorNumber),
-            extensions: new Dictionary<string, object?> { ["errorNumber"] = result.ErrorNumber, ["errorCode"] = result.ErrorCode })),
+        { Outcome: ExecutionOutcome.RuntimeError } => Failure(context, endpoint, result, RunTimeErrorProblem(result)),
         { Outcome: ExecutionOutcome.Refused } => Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status503ServiceUnavailable,

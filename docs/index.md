@@ -39,7 +39,7 @@ End Function
 |Responses: the procedure's value as JSON (`200`), no value (`204`), a run-time error as `500` with problem details, and the [results](specs/rdweb.5.0.responses.md#54-results) of `RDWeb.Results`, such as `Status(404, "No order 7.")`|Works.|
 |A pool of machines, each running one request at a time: it grows to its maximum, resets each machine after each request, and recycles a machine after a set number of requests|Works.|
 |Kept machines: a machine for each key of a controller with `'@KeptMachine`, made by `'@NewMachine` and never reset between its requests|Works.|
-|Services and startup: `Program.Run`, `'@Service` classes, the factories of controllers with a default instance, and filters|Works.|
+|Services and startup: `Program.Run`, `'@Service` classes, the factories of controllers with a default instance, filters, and one function for the errors of every controller|Works.|
 |JSON values: objects of the workspace's classes, typed arrays and `Collection`, and the `RDJson` library for VBA code|Works, in an endpoint's arguments and value, and in VBA code.|
 |Databases: constant SQL on a PostgreSQL database of the host's configuration, its values given by `@Name`, through [`RDWeb.Databases`](specs/rdweb.11.0.databases.md)|Works.|
 |The [OpenAPI document](specs/rdweb.9.0.openapi.md) at `/openapi/v1.json`, and its Swagger UI page at `/swagger`|Works, by default in the Development environment.|

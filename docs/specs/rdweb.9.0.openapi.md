@@ -39,6 +39,7 @@ Each error response is problem details, `application/problem+json`, of the `RDWe
 `errorNumber` and `errorCode` of a run-time error.
 A `500` of RDCore.Web's own has the `detail`, the `errorNumber` and the `errorCode` in the Development environment only
 ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
+The statuses that `OnError` and the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) answer are not in the document.
 
 ---
 ## 9.2 Schemas
