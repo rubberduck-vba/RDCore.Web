@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 
@@ -13,8 +14,10 @@ namespace RDCore.Web.Machines;
 /// the machine of its key, once its machine is free: one invocation at a time per machine, in the order they arrive. A request waits without holding a
 /// thread.</item>
 /// <item>A request that ends with <see cref="ExecutionOutcome.Completed"/>, <see cref="ExecutionOutcome.RuntimeError"/> or
-/// <see cref="ExecutionOutcome.NotFound"/> leaves its machine kept. Any other outcome, an invocation that throws, and a machine that is abandoned end it:
-/// the machine is disposed, and its key has no machine afterwards.</item>
+/// <see cref="ExecutionOutcome.NotFound"/> leaves its machine kept, unless the request ended the program
+/// (<see cref="ProgramInvocationResult.EndedProgram"/>), as a run-time error that nothing handles does. A program that ended, any other outcome, an
+/// invocation that throws, and a machine that is abandoned end the machine: it is disposed, and its key has no machine afterwards. The request is answered
+/// as its machine answered it.</item>
 /// <item>A machine that has had no request for <see cref="RDWebKeptMachinesOptions.IdleTimeout"/> is disposed.</item>
 /// <item>A request that waits for its machine past <see cref="RDWebKeptMachinesOptions.RequestTimeout"/> answers <see cref="ExecutionOutcome.Refused"/>.
 /// One that runs past it is cancelled, and a machine that has not stopped <see cref="RDWebKeptMachinesOptions.StopTimeout"/> later is abandoned: its
@@ -26,6 +29,8 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
     private readonly IComposedProgram _program;
     private readonly RDWebKeptMachinesOptions _options;
     private readonly TimeProvider _time;
+    private readonly ILogger? _logger;
+    private int _toldThatEndedProgramIsNotSaid;
     private readonly Dictionary<string, Kept> _kept = new(StringComparer.Ordinal);
     private readonly MachineWork _work;
     private readonly Lock _gate = new();
@@ -37,10 +42,13 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
     /// <param name="program">The program whose machines are kept, each a session of its own. The registry does not dispose it.</param>
     /// <param name="options">The registry's limits.</param>
     /// <param name="timeProvider">The clock of the deadlines; <see cref="TimeProvider.System"/> by default.</param>
+    /// <param name="logger">
+    /// Where the registry logs one warning when a machine answers a run-time error without saying whether it ended the program; nowhere by default.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="RDWebKeptMachinesOptions.MaxMachines"/> is less than 1, a timeout is not positive, or a timeout (the request's with the stop timeout) is more than 49 days.
     /// </exception>
-    public RDWebKeptMachines(IComposedProgram program, RDWebKeptMachinesOptions options, TimeProvider? timeProvider = null)
+    public RDWebKeptMachines(IComposedProgram program, RDWebKeptMachinesOptions options, TimeProvider? timeProvider = null, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(options);
@@ -53,6 +61,7 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
         _program = program;
         _options = options;
         _time = timeProvider ?? TimeProvider.System;
+        _logger = logger;
         _work = new MachineWork(options.ResetTimeout, options.StopTimeout, _time);
     }
 
@@ -191,10 +200,18 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
                 throw;
             }
 
-            // an outcome that leaves the session as a run leaves it keeps the machine; any other leaves it stopped part-way, or ended, and the machine goes.
-            if (result.Outcome is not (ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.NotFound))
+            // an outcome that leaves the session as a run leaves it keeps the machine, unless the program ended with it; any other leaves it stopped
+            // part-way, or ended, and the machine goes.
+            if (result.EndedProgram == true
+                || result.Outcome is not (ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.NotFound))
             {
                 End(kept);
+            }
+            else if (result.Outcome is ExecutionOutcome.RuntimeError && result.EndedProgram is null
+                && Interlocked.Exchange(ref _toldThatEndedProgramIsNotSaid, 1) == 0)
+            {
+                // a runtime that does not say: the machine is kept, as ending it would lose a program to an argument that is only refused.
+                _logger?.LogWarning(RDWebResources.KeptMachines_EndedProgramNotSaid);
             }
 
             return Served(result);

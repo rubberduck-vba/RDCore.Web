@@ -15,6 +15,7 @@ internal static class RDWebResources
     public static string Pool_InvalidSize => Get(nameof(Pool_InvalidSize));
     public static string Pool_InvalidLimit => Get(nameof(Pool_InvalidLimit));
     public static string KeptMachines_InvalidLimit => Get(nameof(KeptMachines_InvalidLimit));
+    public static string KeptMachines_EndedProgramNotSaid => Get(nameof(KeptMachines_EndedProgramNotSaid));
     public static string Endpoint_KeptMachineKeyIsNoRouteParameter => Get(nameof(Endpoint_KeptMachineKeyIsNoRouteParameter));
     public static string Endpoint_NewMachineIsNotKept => Get(nameof(Endpoint_NewMachineIsNotKept));
     public static string Startup_RunFailed => Get(nameof(Startup_RunFailed));
