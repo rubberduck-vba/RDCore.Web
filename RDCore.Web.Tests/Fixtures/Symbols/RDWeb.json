@@ -388,7 +388,7 @@
     },
     {
       "name": "ServiceCollection",
-      "description": "The services Program.Run registers: each one a type and what makes one, both named in text, and a lifetime.",
+      "description": "The services Program.Run registers: each one the name of a type, in text, what makes one, and a lifetime.",
       "members": [
         {
           "name": "AddTransient",
