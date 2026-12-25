@@ -162,6 +162,12 @@
   <data name="IllegalAuthorize_Named" xml:space="preserve">
     <value>Le texte qui suit &apos;@{0} nomme &apos;@Authorize, que rien ne lit à cet endroit : il ne protège donc rien. Écrivez &apos;@Authorize, avec sa stratégie s&apos;il en a une, sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de la procédure.</value>
   </data>
+  <data name="IllegalAuthorize_BesideController" xml:space="preserve">
+    <value>Ce &apos;@{0} est écrit avec &apos;@Controller directement au-dessus d&apos;une action : il ne protège que cette action, et non le contrôleur. Pour tout le contrôleur, laissez une ligne vide sous les deux annotations. Pour cette action seulement, écrivez &apos;@{0} sous &apos;@Controller, avec une ligne vide entre les deux.</value>
+  </data>
+  <data name="IllegalAuthorize_Cancelled" xml:space="preserve">
+    <value>Le contrôleur a &apos;@AllowAnonymous : toute requête atteint chacune de ses actions, et ce &apos;@{0} ne protège rien. N&apos;écrivez &apos;@AllowAnonymous que sur les actions que toute requête peut atteindre, ou retirez ce &apos;@{0}.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
   </data>
