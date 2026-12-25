@@ -243,4 +243,22 @@
   <data name="Annotation_LeftoverText" xml:space="preserve">
     <value>du texte qui n&apos;est ni un argument ni une autre annotation le suit; un commentaire après une annotation commence par un deux-points, qui met en commentaire tout le reste de la ligne, annotations comprises</value>
   </data>
+  <data name="ServiceRegistration_NotText" xml:space="preserve">
+    <value>Le service est nommé par un texte : écrivez &quot;{0}&quot;, entre guillemets. Un objet lève ici l&apos;erreur 5, donc l&apos;hôte ne démarre pas.</value>
+  </data>
+  <data name="ServiceRegistration_NoClass" xml:space="preserve">
+    <value>Le programme n&apos;a aucune classe nommée « {0} », donc l&apos;hôte refuse cet enregistrement au démarrage.</value>
+  </data>
+  <data name="ServiceRegistration_NoFunction" xml:space="preserve">
+    <value>« {0} » n&apos;est pas une fonction publique d&apos;un module standard du programme, donc l&apos;hôte refuse cet enregistrement au démarrage.</value>
+  </data>
+  <data name="ServiceRegistration_ClassNotItsType" xml:space="preserve">
+    <value>La classe « {0} » n&apos;est pas « {1} » et ne l&apos;implémente pas, donc elle ne peut pas fournir ce service.</value>
+  </data>
+  <data name="ServiceRegistration_FunctionNotItsType" xml:space="preserve">
+    <value>« {0} » retourne « {1} », qui n&apos;est pas « {2} » et ne l&apos;implémente pas, donc elle ne peut pas fournir ce service.</value>
+  </data>
+  <data name="ServiceRegistration_Closest" xml:space="preserve">
+    <value>Le nom le plus proche est « {0} ».</value>
+  </data>
 </root>

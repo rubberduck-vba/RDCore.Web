@@ -243,4 +243,22 @@
   <data name="Annotation_LeftoverText" xml:space="preserve">
     <value>text that is neither an argument nor another annotation follows it; a comment after an annotation starts with a colon, which makes a comment of the whole rest of the line, any annotation in it included</value>
   </data>
+  <data name="ServiceRegistration_NotText" xml:space="preserve">
+    <value>The service is named with text: write &quot;{0}&quot;, in quotes. An object raises error 5 here, so the host does not start.</value>
+  </data>
+  <data name="ServiceRegistration_NoClass" xml:space="preserve">
+    <value>The program has no class named &apos;{0}&apos;, so the host refuses this registration when it starts.</value>
+  </data>
+  <data name="ServiceRegistration_NoFunction" xml:space="preserve">
+    <value>&apos;{0}&apos; is not a public function of a standard module of the program, so the host refuses this registration when it starts.</value>
+  </data>
+  <data name="ServiceRegistration_ClassNotItsType" xml:space="preserve">
+    <value>The class &apos;{0}&apos; is not &apos;{1}&apos; and does not implement it, so it cannot provide that service.</value>
+  </data>
+  <data name="ServiceRegistration_FunctionNotItsType" xml:space="preserve">
+    <value>&apos;{0}&apos; returns &apos;{1}&apos;, which is not &apos;{2}&apos; and does not implement it, so it cannot provide that service.</value>
+  </data>
+  <data name="ServiceRegistration_Closest" xml:space="preserve">
+    <value>The closest name is &apos;{0}&apos;.</value>
+  </data>
 </root>

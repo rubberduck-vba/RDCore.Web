@@ -87,4 +87,10 @@ internal static class RDWebResources
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));
+    public static string ServiceRegistration_NotText => Get(nameof(ServiceRegistration_NotText));
+    public static string ServiceRegistration_NoClass => Get(nameof(ServiceRegistration_NoClass));
+    public static string ServiceRegistration_NoFunction => Get(nameof(ServiceRegistration_NoFunction));
+    public static string ServiceRegistration_ClassNotItsType => Get(nameof(ServiceRegistration_ClassNotItsType));
+    public static string ServiceRegistration_FunctionNotItsType => Get(nameof(ServiceRegistration_FunctionNotItsType));
+    public static string ServiceRegistration_Closest => Get(nameof(ServiceRegistration_Closest));
 }
