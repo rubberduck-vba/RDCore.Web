@@ -26,8 +26,8 @@ public sealed class RDWebHostDispatchTests
     // a parameter declared As type.
     private static ModuleDocument.Parameter P(string name, string type) => new(name, type);
 
-    // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, those of a function
-    // first and then those of a class, and the filters.
+    // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, those made by what a
+    // text names first and then those of a class's default instance, and the filters.
     private static JsonNode Recorded(IEnumerable<(string Name, string Lifetime, string Factory)>? services = null, string[]? filters = null,
         string[]? authentication = null, IEnumerable<(string Name, string Lifetime, string Class)>? classes = null)
         => JsonValue.Create(new JsonObject
@@ -214,7 +214,7 @@ public sealed class RDWebHostDispatchTests
                 .ToArray());
     }
 
-    // AddScoped IClock, SystemClock. A class with a Create is made by it, given the services its parameters name; one with none, by New. Two
+    // AddScoped "IClock", SystemClock. A class with a Create is made by it, given the services its parameters name; one with none, by New. Two
     // registrations of one name: the last one wins, whichever way each is written.
     [TestMethod]
     public async Task AClassProgramRunRegisters_IsMadeByItsCreate_GivenItsServices_OrByNew_AndTheLastRegistrationOfANameWins()
@@ -237,6 +237,38 @@ public sealed class RDWebHostDispatchTests
         var calls = RequestRun(program).Calls;
         CollectionAssert.AreEqual(
             new[] { "singleton:IClock SystemClock.(New) held", "scoped:IOrders SqlOrders.Create" },
+            calls.Skip(1).Select(call => $"{call.Name} {call.Module}.{call.Procedure ?? "(New)"}{(call.MachineHeld ? " held" : "")}").ToArray());
+        Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
+    }
+
+    // AddScoped "Shop.IOrders", "SqlOrders". A class named in text is made as its default instance's class is. FileAudit has a Create and no default
+    // instance to run it on. Factories.MakePrices is a function's name, and a service named with its project's name is the one its parameter's type names.
+    [TestMethod]
+    public async Task AClassProgramRunRegistersAsText_IsMadeByItsCreate_GivenItsServices_OrByNew_AndAServiceIsItsNamesLastPart()
+    {
+        var program = Program(_ => Body(null),
+            Recorded(
+            [
+                ("IClock", "Singleton", "SystemClock"), ("Shop.IOrders", "Scoped", "sqlorders"), ("IAudit", "Scoped", "FileAudit"),
+                ("IPrices", "Scoped", "Factories.MakePrices"),
+            ]), EntryPoint(),
+            ModuleDocument.Standard("Factories").Function("MakePrices"),
+            ModuleDocument.Class("SystemClock").Implements("IClock"),
+            ModuleDocument.Class("FileAudit").Implements("IAudit").Function("Create"),
+            ModuleDocument.Class("SqlOrders").Predeclared().Implements("IOrders").Function("Create", P("clock", "IClock")),
+            OrdersController(P("orders", "IOrders"), P("audit", "IAudit"), P("prices", "IPrices")));
+        await using var host = await CreateAsync(program);
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync("api/orders/1", TestContext.CancellationToken);
+
+        var calls = RequestRun(program).Calls;
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "singleton:IClock SystemClock.(New) held", "scoped:IOrders SqlOrders.Create", "scoped:IAudit FileAudit.(New)",
+                "scoped:IPrices Factories.MakePrices",
+            },
             calls.Skip(1).Select(call => $"{call.Name} {call.Module}.{call.Procedure ?? "(New)"}{(call.MachineHeld ? " held" : "")}").ToArray());
         Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
     }
@@ -395,8 +427,10 @@ public sealed class RDWebHostDispatchTests
     [DataRow("no filter", "Filters.Nope")]
     [DataRow("class of another type", "Implements IClock")]
     [DataRow("class whose Create is a Sub", "SystemClock.Create")]
-    [DataRow("class of a referenced project", "Shop.SystemClock.Create")]
-    [DataRow("module that is no class", "Clocks.Create")]
+    [DataRow("class of a referenced project", "Shop.SystemClock")]
+    [DataRow("module that is no class", "Clocks")]
+    [DataRow("text of another type", "Implements IClock")]
+    [DataRow("text of no class", "SystemClok")]
     [DataRow("authentication", "Default")]
     [DataRow("authorize", "OrdersController")]
     public async Task AProgramTheDispatchCannotServe_IsAStartupError_NamingWhy(string why, string named)
@@ -425,6 +459,10 @@ public sealed class RDWebHostDispatchTests
                 ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create"), OrdersController()),
             "module that is no class" => Program(_ => Body(null), Recorded(classes: [("Clocks", "Scoped", "Clocks")]), EntryPoint(),
                 ModuleDocument.Standard("Clocks").Function("Create"), OrdersController()),
+            "text of another type" => Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClock")]), EntryPoint(),
+                ModuleDocument.Class("SystemClock").Predeclared().Implements("IWatch").Function("Create"), OrdersController()),
+            "text of no class" => Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClok")]), EntryPoint(),
+                ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create"), OrdersController()),
             "authentication" => Program(_ => Body(null), Recorded(authentication: ["Default"]), EntryPoint(), OrdersController()),
             _ => Program(_ => Body(null), Recorded(), EntryPoint(),
                 ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")

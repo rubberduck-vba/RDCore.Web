@@ -8,7 +8,8 @@ using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Hosting;
 
-// a service Program.Run registers: its name, its lifetime, and the Module.Function that makes one, or the class that is made (IsClass).
+// a service Program.Run registers: its name, its lifetime, and what makes one: the text of a class or a Module.Function, or the class
+// of a default instance (IsClass).
 internal sealed record class RDWebRegistration(string Name, RDWebServiceLifetime Lifetime, string Factory, bool IsClass);
 
 // an authentication scheme Program.Run names: its kind, as the builder names it (RDWebAuthenticationKind), and its name.
