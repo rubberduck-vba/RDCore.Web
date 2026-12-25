@@ -362,8 +362,8 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answers for both.
 
 Directly above the module's first procedure, with no blank line between, an `'@Authorize` or an `'@AllowAnonymous` is that procedure's alone, even when
-it is written with `'@Controller`: the controller's other endpoints do not have it. Such an `'@Authorize` reads as the controller's, so it is illegal when
-the procedure serves an endpoint. For the whole controller, leave a blank line under it:
+it is written with `'@Controller`: the controller's other endpoints do not have it. An `'@Authorize` written there with `'@Controller` reads as the
+controller's, so it is illegal when the procedure serves an endpoint. For the whole controller, leave a blank line under the annotations:
 
 ```vb
 '@Controller "api/orders"
@@ -384,8 +384,8 @@ Above the header of a controller's block, it is the whole controller's, with no 
 |`'@AllowAnonymous` on the controller|Any request reaches each action. An `'@Authorize` of the controller or of an action is illegal.|
 |An endpoint mapped without the host, by `MapRDWebEndpoints`|The schemes and the policies are those of the application it is mapped into. In an application without `UseAuthorization`, a request to an endpoint with `'@Authorize` fails and runs nothing.|
 
-In a module that serves an endpoint, an `'@Authorize` that is malformed, misleading or protects no endpoint is [RDW00009](../diagnostics/rdw00009.md), an
-error, and the host does not start:
+In a module that serves an endpoint, an `'@Authorize` that is malformed or misleading, or that protects no endpoint, is
+[RDW00009](../diagnostics/rdw00009.md), an error, and the host does not start:
 
 |Case|Example|
 |---|---|

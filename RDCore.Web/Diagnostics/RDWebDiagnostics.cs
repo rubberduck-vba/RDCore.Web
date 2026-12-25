@@ -61,7 +61,7 @@ public static class RDWebDiagnostics
 
     /// <summary>
     /// <c>RDW00009</c>: in a module that serves an endpoint, an <c>'@Authorize</c> with an argument after a policy left out, with a malformed name, that
-    /// protects no endpoint, that is written with <c>'@Controller</c> directly above an action or under a controller's <c>'@AllowAnonymous</c>, or that is
+    /// protects no endpoint, that is written with <c>'@Controller</c> directly above an action, whose controller has <c>'@AllowAnonymous</c>, or that is
     /// named in the text after another annotation (<see cref="IllegalAuthorizeAnalyzer"/>, <see cref="IllegalAuthorizeInFileOfBlocksAnalyzer"/>).
     /// The host refuses the program at startup.
     /// </summary>
