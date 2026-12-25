@@ -32,6 +32,8 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 {
     internal const string Library = "RDWeb";
 
+    private const string Singleton = "Singleton";
+
     // VBA's error 18, User interrupt occurred: what a call that the run's cancellation ends returns, with the session's break requested, so that no
     // handler runs.
     private const int UserInterrupt = 18;
@@ -362,7 +364,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
             (RDWebServiceCollection services, "ADDTRANSIENT") => Registered(call, services, "Transient"),
             (RDWebServiceCollection services, "ADDSCOPED") => Registered(call, services, "Scoped"),
-            (RDWebServiceCollection services, "ADDSINGLETON") => Registered(call, services, "Singleton"),
+            (RDWebServiceCollection services, "ADDSINGLETON") => Registered(call, services, Singleton),
 
             (RDWebAuthenticationBuilder authentication, "OPENIDCONNECT")
                 => Recorded(call, String(call, 1), name => authentication.Schemes.Add(("OpenIdConnect", name))),
@@ -375,9 +377,10 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
         };
     }
 
-    // a service is a name, the text of the type a parameter declares, and a factory, the text of a class or a Module.Function, or a class's default
-    // instance: both are required. A class that is made is the program's, so the default instance of one of a project it references keeps its project's
-    // name (Shop.Prices), which no class of the program has.
+    // a service is a name, the text of the type a parameter declares, and a factory, the text of a class or a Module.Function, or an object: both are
+    // required. A scoped or transient service takes a class's default instance, which stands for its class. A singleton takes any object, which is the
+    // service: the host refuses one whose class can hold state. A class that is made is the program's, so an object of one of a project it references
+    // keeps its project's name (Shop.Prices), which no class of the program has.
     private RuntimeSemanticsEvaluationResult Registered(ExtensionCall call, RDWebServiceCollection services, string lifetime)
     {
         if (TextOrClass(call, 1, out var name, out var type) is { } noName)
@@ -396,13 +399,14 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             return noFactory;
         }
 
+        var isSingleton = lifetime == Singleton;
         if (made is not null)
         {
             if (made.GetProperty(SymbolProperties.Library) is { Length: > 0 } project)
             {
                 factory = $"{project}.{made.Name}";
             }
-            else if (IsDefaultInstance(call.Value(2), made))
+            else if (isSingleton || IsDefaultInstance(call.Value(2), made))
             {
                 factory = made.Name;
             }
@@ -417,7 +421,7 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             return call.InvalidArgument("a service needs a name and a factory");
         }
 
-        services.Registrations.Add((name, lifetime, factory, made is not null));
+        services.Registrations.Add((name, lifetime, factory, made is null ? "factory" : isSingleton ? "instance" : "class"));
         return Success(VBVoidValue.Void);
     }
 

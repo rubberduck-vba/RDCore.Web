@@ -1,4 +1,5 @@
 using RDCore.SDK.Model.AST;
+using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.Web.Hosting;
@@ -38,6 +39,12 @@ internal static class RDWebServiceNames
     // whether a class is the type a service is named after: the class of that name, or one that names it in an Implements statement.
     public static bool IsOfType(ModuleNode module, string moduleName, string service)
         => IsNamed(moduleName, service) || module.GetImplementedInterfaceNames().Any(implemented => IsNamed(implemented, service));
+
+    // whether an object of a class can hold a value from one call to the next: the class has a variable of its own (WithEvents included), a Static local
+    // or a Static procedure. An object of a class with none is the same as any other of the class.
+    public static bool HoldsState(ModuleNode module)
+        => module.Children.Any(declared => declared is VariableDeclarationNode)
+            || module.Descendants().Any(declared => declared is VariableDeclarationNode { IsStatic: true } or MemberDeclarationNode { IsStatic: true });
 
     // the class of the program a function is declared to return. None when the declaration does not say: As Object or As Variant, no type, an array, a type
     // the program does not declare or that is written with its project's name, or a function that is declared more than once, in the branches of an #If.

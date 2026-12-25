@@ -93,6 +93,9 @@
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, which {1} names, is not a public Function of the program. A factory is a public Function of its class; a registration names a class of the program or a public Function of a standard module, and a filter names a public Function of a standard module.</value>
   </data>
+  <data name="Startup_InstanceState" xml:space="preserve">
+    <value>Program.Run gives AddSingleton an object of &apos;{0}&apos;, a class with variables of its own. The object does not reach the machines that serve requests, and neither do their values. Register the class as text, &quot;{0}&quot;, or name a function that makes the object.</value>
+  </data>
   <data name="Startup_NonObjectParameter" xml:space="preserve">
     <value>The parameter &apos;{0}&apos; of {1} is not of an object type: it is given a service, and a service is an object. Declare it as the service&apos;s class or interface.</value>
   </data>
@@ -257,6 +260,9 @@
   </data>
   <data name="ServiceRegistration_FunctionNotItsType" xml:space="preserve">
     <value>&apos;{0}&apos; returns &apos;{1}&apos;, which is not &apos;{2}&apos; and does not implement it, so it cannot provide that service.</value>
+  </data>
+  <data name="ServiceRegistration_InstanceState" xml:space="preserve">
+    <value>The class &apos;{0}&apos; has variables of its own, so the host refuses an object of it when it starts. Write &quot;{0}&quot;, in quotes, or name a function that makes the object.</value>
   </data>
   <data name="ServiceRegistration_Closest" xml:space="preserve">
     <value>The closest name is &apos;{0}&apos;.</value>

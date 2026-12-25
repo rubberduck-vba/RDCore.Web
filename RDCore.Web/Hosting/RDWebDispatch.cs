@@ -143,10 +143,11 @@ internal sealed class RDWebDispatchPlanner
     }
 
     // how a service Program.Run registers is made: by the function it names, Module.Function, or, for a class, by the class's Create, on its default
-    // instance, or with New when the class has no Create or no default instance to run it on. A class is named by its default instance or in text.
+    // instance, or with New when the class has no Create or no default instance to run it on. A class is named by its default instance or in text. An
+    // object that is the service is one of a class that holds no state: the object of Run's machine reaches no other, and New makes one like it.
     private static Maker MakerOf(IReadOnlyList<RDWebProgramModule> modules, RDWebRegistration registration)
     {
-        if (!registration.IsClass && RDWebServiceNames.IsOfFunction(registration.Factory))
+        if (registration.Kind is RDWebFactoryKind.Text && RDWebServiceNames.IsOfFunction(registration.Factory))
         {
             var (standard, named) = StandardFunctionOf(modules, registration.Factory);
             return new Maker(registration.Name, registration.Lifetime, standard.Name, named.Name);
@@ -163,8 +164,14 @@ internal sealed class RDWebDispatchPlanner
             throw Refused(RDWebResources.Service_NotItsType, module.Name, registration.Name);
         }
 
+        var isInstance = registration.Kind is RDWebFactoryKind.Instance;
+        if (isInstance && RDWebServiceNames.HoldsState(module.SyntaxTree!))
+        {
+            throw Refused(RDWebResources.Startup_InstanceState, module.Name);
+        }
+
         return new Maker(registration.Name, registration.Lifetime, module.Name,
-            module.SyntaxTree!.IsPredeclared() && module.HasProcedure(RDWebServiceReader.DefaultFactory)
+            !isInstance && module.SyntaxTree!.IsPredeclared() && module.HasProcedure(RDWebServiceReader.DefaultFactory)
                 ? FunctionOf(module, RDWebServiceReader.DefaultFactory, Run).Name
                 : null);
     }

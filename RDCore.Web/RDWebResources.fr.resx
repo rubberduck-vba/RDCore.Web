@@ -93,6 +93,9 @@
   <data name="Startup_NoFunction" xml:space="preserve">
     <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement nomme une classe du programme ou une Function publique d&apos;un module standard, et un filtre nomme une Function publique d&apos;un module standard.</value>
   </data>
+  <data name="Startup_InstanceState" xml:space="preserve">
+    <value>Program.Run donne à AddSingleton un objet de « {0} », une classe qui a ses propres variables. L&apos;objet ne se rend pas aux machines qui servent les requêtes, et leurs valeurs non plus. Enregistrez la classe sous forme de texte, &quot;{0}&quot;, ou nommez une fonction qui crée l&apos;objet.</value>
+  </data>
   <data name="Startup_NonObjectParameter" xml:space="preserve">
     <value>Le paramètre « {0} » de {1} n&apos;est pas d&apos;un type objet : il reçoit un service, et un service est un objet. Déclarez-le comme la classe ou l&apos;interface du service.</value>
   </data>
@@ -257,6 +260,9 @@
   </data>
   <data name="ServiceRegistration_FunctionNotItsType" xml:space="preserve">
     <value>« {0} » retourne « {1} », qui n&apos;est pas « {2} » et ne l&apos;implémente pas, donc elle ne peut pas fournir ce service.</value>
+  </data>
+  <data name="ServiceRegistration_InstanceState" xml:space="preserve">
+    <value>La classe « {0} » a ses propres variables, donc l&apos;hôte en refuse un objet au démarrage. Écrivez &quot;{0}&quot;, entre guillemets, ou nommez une fonction qui crée l&apos;objet.</value>
   </data>
   <data name="ServiceRegistration_Closest" xml:space="preserve">
     <value>Le nom le plus proche est « {0} ».</value>

@@ -153,6 +153,23 @@ public sealed class ServiceRegistrationTests
     public void TheService_IsItsTextsLastPart_AndIsNotKnownOtherwise(string service, string factory, bool reported)
         => Assert.HasCount(reported ? 1 : 0, Findings(Registration(service, factory)));
 
+    // AddSingleton is given an object, which its machines cannot be given: Cache has a variable of its own, and SystemClock none.
+    [TestMethod]
+    [DataRow("Cache", "AddSingleton", true)]
+    [DataRow("New Cache", "AddSingleton", true)]
+    [DataRow("New FileAudit", "AddSingleton", true, DisplayName = "a class that is not the service")]
+    [DataRow("\"Cache\"", "AddSingleton", false, DisplayName = "text: each machine makes its own")]
+    [DataRow("SystemClock", "AddSingleton", false)]
+    [DataRow("New SystemClock", "AddSingleton", false)]
+    [DataRow("Cache", "AddScoped", false, DisplayName = "its class is read")]
+    public void AnObjectGivenToAddSingleton_IsReported_WhenItsClassHoldsState_OrIsNotTheService(string factory, string method, bool reported)
+    {
+        var findings = Findings(Program([], Registration(Clock, factory, $"services.{method}")),
+            [.. Others(), ModuleDocument.Class("Cache").Predeclared().Implements("IClock").Variable("size")]);
+
+        CollectionAssert.AreEqual(reported ? new[] { FactoryRange } : [], findings.Select(finding => finding.Range).ToArray());
+    }
+
     [TestMethod]
     public void APrivateFunction_IsNotOneThatARegistrationNames()
     {

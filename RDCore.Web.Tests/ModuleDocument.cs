@@ -85,6 +85,24 @@ internal sealed class ModuleDocument(string file)
         return this;
     }
 
+    // a variable of the module: Private name, or Private WithEvents name.
+    public ModuleDocument Variable(string name, bool isWithEvents = false)
+    {
+        _children.Add(new VariableDeclarationNode(Id(), Line(_line), name, [], AccessModifier.Private, IsWithEvents: isWithEvents));
+        _line++;
+        return this;
+    }
+
+    // a Sub that declares a local variable, with Dim or with Static, or a Static Sub, whose Dim is one.
+    public ModuleDocument SubWithLocal(string name, string local, bool isStaticLocal = false, bool isStaticSub = false)
+    {
+        var line = _line;
+        _children.Add(new MemberDeclarationNode(Id(), Line(line, 0, line + 2), [new VariableDeclarationNode(Id(), Line(line + 1), local, [],
+            IsStatic: isStaticLocal)], name, MemberKind.Procedure, AccessModifier.Public, IsStatic: isStaticSub));
+        _line += 3;
+        return this;
+    }
+
     public ModuleDocument Function(string name, params Parameter[] parameters) => Member(name, MemberKind.Function, [], parameters);
 
     public ModuleDocument Sub(string name, params Parameter[] parameters) => Member(name, MemberKind.Procedure, [], parameters);

@@ -20,6 +20,7 @@ internal static class RDWebResources
     public static string Startup_RunFailed => Get(nameof(Startup_RunFailed));
     public static string Startup_RecordedUnreadable => Get(nameof(Startup_RecordedUnreadable));
     public static string Startup_NoFunction => Get(nameof(Startup_NoFunction));
+    public static string Startup_InstanceState => Get(nameof(Startup_InstanceState));
     public static string Startup_NonObjectParameter => Get(nameof(Startup_NonObjectParameter));
     public static string Startup_NoService => Get(nameof(Startup_NoService));
     public static string Startup_ServiceCycle => Get(nameof(Startup_ServiceCycle));
@@ -92,5 +93,6 @@ internal static class RDWebResources
     public static string ServiceRegistration_NoFunction => Get(nameof(ServiceRegistration_NoFunction));
     public static string ServiceRegistration_ClassNotItsType => Get(nameof(ServiceRegistration_ClassNotItsType));
     public static string ServiceRegistration_FunctionNotItsType => Get(nameof(ServiceRegistration_FunctionNotItsType));
+    public static string ServiceRegistration_InstanceState => Get(nameof(ServiceRegistration_InstanceState));
     public static string ServiceRegistration_Closest => Get(nameof(ServiceRegistration_Closest));
 }

@@ -583,12 +583,11 @@ public sealed class RDWebCallProviderTests
         Assert.IsEmpty(RecordedBy(builder)["services"]!.AsArray());
     }
 
-    // Set cache = New Cache: cache.Size = 10: services.AddSingleton "ICache", cache. A machine that serves makes the service itself, so the object is refused
+    // Set cache = New Cache: cache.Size = 10: services.AddScoped "ICache", cache. A machine that serves makes the service itself, so the object is refused
     // rather than its state lost; the class's own default instance is another object, and is accepted.
     [TestMethod]
     [DataRow("AddTransient")]
     [DataRow("AddScoped")]
-    [DataRow("AddSingleton")]
     public void AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded(string method)
     {
         var builder = Builder();
@@ -600,6 +599,21 @@ public sealed class RDWebCallProviderTests
         Assert.IsEmpty(RecordedBy(builder)["services"]!.AsArray());
         Value($"RDWeb.ServiceCollection.{method}/method", services, Text("ICache"), named);
         Assert.HasCount(1, RecordedBy(builder)["services"]!.AsArray());
+    }
+
+    // AddSingleton "IClock", SystemClock and AddSingleton "IClock", New SystemClock: the object is the service, and nothing is asked of it.
+    [TestMethod]
+    [DataRow(true, DisplayName = "a default instance")]
+    [DataRow(false, DisplayName = "New")]
+    public void ASingletonGivenAnObject_IsRecordedAsAnInstanceOfItsClass(bool isDefaultInstance)
+    {
+        var builder = Builder();
+        var services = O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(builder)));
+
+        Value("RDWeb.ServiceCollection.AddSingleton/method", services, Text("IClock"),
+            isDefaultInstance ? ClassNamed("SystemClock") : ObjectOfClass("SystemClock").Value);
+
+        Assert.AreEqual("""[{"name":"IClock","lifetime":"Singleton","instance":"SystemClock"}]""", RecordedBy(builder)["services"]!.ToJsonString());
     }
 
     // Nothing is an object of no class: it is let-coerced to a String, as an argument of a String parameter is, and the error is the coercion's own.

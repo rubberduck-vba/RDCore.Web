@@ -116,8 +116,8 @@ public sealed class RDWebHostConfigurationTests
         var program = Program(
             builder =>
             {
-                builder.Services.Registrations.Add(("IOptions", "Scoped", "Services.MakeOptions", false));
-                builder.Services.Registrations.Add(("IClock", "Singleton", "Services.MakeClock", false));
+                builder.Services.Registrations.Add(("IOptions", "Scoped", "Services.MakeOptions", "factory"));
+                builder.Services.Registrations.Add(("IClock", "Singleton", "Services.MakeClock", "factory"));
                 builder.Filters.Add("Filters.Audit");
             },
             Done, EntryPoint(),
@@ -185,7 +185,7 @@ public sealed class RDWebHostConfigurationTests
             modules.Add(ModuleDocument.Class("Configuration"));
         }
 
-        var program = Program(builder => builder.Services.Registrations.Add(("Configuration", "Scoped", "Services.MakeConfiguration", false)), Done, [.. modules]);
+        var program = Program(builder => builder.Services.Registrations.Add(("Configuration", "Scoped", "Services.MakeConfiguration", "factory")), Done, [.. modules]);
         await using var host = await StartAsync(program);
 
         await SendAsync(host, HttpMethod.Post, "api/orders", HttpStatusCode.OK, "{}");

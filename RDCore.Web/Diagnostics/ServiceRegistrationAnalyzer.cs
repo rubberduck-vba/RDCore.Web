@@ -15,8 +15,8 @@ namespace RDCore.Web.Diagnostics;
 
 /// <summary>
 /// <c>RDW00011</c> (<see cref="RDWebDiagnostics.UnmakeableServiceRegistration"/>): a call of <c>AddScoped</c>, <c>AddTransient</c> or <c>AddSingleton</c>
-/// that provides no service: it names a class or a function that the program does not have, or one that does not give the service, or it does not name the
-/// service with text.
+/// that provides no service: it names a class or a function that the program does not have, or one that does not give the service, it does not name the
+/// service with text, or it gives <c>AddSingleton</c> an object of a class with variables of its own.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -36,7 +36,9 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
     private const string BuilderClass = "WebApplicationBuilder";
     private const string CollectionProperty = "Services";
 
-    private static readonly HashSet<string> Registrations = new(StringComparer.OrdinalIgnoreCase) { "AddScoped", "AddTransient", "AddSingleton" };
+    private const string Singleton = "AddSingleton";
+
+    private static readonly HashSet<string> Registrations = new(StringComparer.OrdinalIgnoreCase) { "AddScoped", "AddTransient", Singleton };
 
     /// <inheritdoc/>
     public IReadOnlyList<RDCoreDiagnosticCode> Codes => [RDWebDiagnostics.UnmakeableServiceRegistration];
@@ -71,13 +73,14 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
         foreach (var (statement, (callee, arguments)) in calls)
         {
             var scope = new Scope(program, tree, parents, statement);
-            if (branches.IsConditional(statement.SourceLocation)
-                || scope.LibraryClassOf(((MemberAccessExpressionNode)callee).Owner, statement) != CollectionClass)
+            var method = (MemberAccessExpressionNode)callee;
+            if (branches.IsConditional(statement.SourceLocation) || scope.LibraryClassOf(method.Owner, statement) != CollectionClass)
             {
                 continue;
             }
 
-            foreach (var finding in FindingsOf(ArgumentOf(arguments, 0, "Name"), ArgumentOf(arguments, 1, "Factory"), scope, program))
+            foreach (var finding in FindingsOf(ArgumentOf(arguments, 0, "Name"), ArgumentOf(arguments, 1, "Factory"),
+                Is(method.Member.IdentifierName, Singleton), scope, program))
             {
                 yield return finding;
             }
@@ -85,7 +88,7 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
     }
 
     // the findings of one registration, whose arguments are the service and what makes it.
-    private static IEnumerable<AnalyzerFinding> FindingsOf(ExpressionNode? name, ExpressionNode? factory, Scope scope, ProgramNames program)
+    private static IEnumerable<AnalyzerFinding> FindingsOf(ExpressionNode? name, ExpressionNode? factory, bool isSingleton, Scope scope, ProgramNames program)
     {
         var service = TextOf(name) is { } text ? RDWebServiceNames.LastPartOf(text) : null;
         if (scope.ClassNamedBy(name) is { } type)
@@ -114,12 +117,18 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
             yield break;
         }
 
+        // only a singleton takes a new object: for the other two it is error 5, whatever its class.
         var named = TextOf(factory);
-        if ((named is null ? scope.ClassNamedBy(factory) : RDWebServiceNames.ClassOf(program.Modules, named)) is { } provider)
+        var written = named ?? (isSingleton && factory is NewExpressionNode { TypeExpression: SimpleNameExpressionNode of } ? of.IdentifierName : null);
+        if ((written is null ? scope.ClassNamedBy(factory) : RDWebServiceNames.ClassOf(program.Modules, written)) is { } provider)
         {
             if (service is not null && !RDWebServiceNames.IsOfType(provider.SyntaxTree!, provider.Name, service))
             {
                 yield return Finding(factory!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_ClassNotItsType, provider.Name, service));
+            }
+            else if (isSingleton && named is null && RDWebServiceNames.HoldsState(provider.SyntaxTree!))
+            {
+                yield return Finding(factory!, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_InstanceState, provider.Name));
             }
         }
         else if (named is not null && !program.HasProjectReferences)

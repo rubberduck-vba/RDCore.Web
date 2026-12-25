@@ -27,15 +27,18 @@ public sealed class RDWebHostDispatchTests
     private static ModuleDocument.Parameter P(string name, string type) => new(name, type);
 
     // what Program.Run recorded, as RDWeb.Startup.Recorded returns it, the text of its JSON: the registrations given, those made by what a
-    // text names first and then those of a class's default instance, and the filters.
+    // text names first, then those of a class's default instance and those of an object that is the service, and the filters.
     private static JsonNode Recorded(IEnumerable<(string Name, string Lifetime, string Factory)>? services = null, string[]? filters = null,
-        string[]? authentication = null, IEnumerable<(string Name, string Lifetime, string Class)>? classes = null)
+        string[]? authentication = null, IEnumerable<(string Name, string Lifetime, string Class)>? classes = null,
+        IEnumerable<(string Name, string Class)>? instances = null)
         => JsonValue.Create(new JsonObject
         {
             ["services"] = new JsonArray([.. (services ?? []).Select(service
                 => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["factory"] = service.Factory }),
                 .. (classes ?? []).Select(service
-                => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["class"] = service.Class })]),
+                => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["class"] = service.Class }),
+                .. (instances ?? []).Select(service
+                => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = "Singleton", ["instance"] = service.Class })]),
             ["filters"] = new JsonArray([.. (filters ?? []).Select(filter => (JsonNode)JsonValue.Create(filter))]),
             ["authentication"] = new JsonArray([.. (authentication ?? []).Select(name
                 => (JsonNode)new JsonObject { ["scheme"] = "OpenIdConnect", ["name"] = name })]),
@@ -273,6 +276,46 @@ public sealed class RDWebHostDispatchTests
         Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
     }
 
+    // AddSingleton "IClock", New SystemClock. Its class has a Create and a local variable, and no variable that outlives a call.
+    [TestMethod]
+    public async Task AnObjectThatIsASingleton_IsMadeWithNew_AndItsClassesCreateIsNotCalled()
+    {
+        var program = Program(_ => Body(null), Recorded(instances: [("IClock", "SystemClock")]), EntryPoint(),
+            ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create").SubWithLocal("Tick", "ticks"),
+            OrdersController(P("clock", "IClock")));
+        await using var host = await CreateAsync(program);
+        await using var app = await StartAsync(host);
+
+        using var response = await app.Client.GetAsync("api/orders/1", TestContext.CancellationToken);
+
+        var made = RequestRun(program).Calls.Single(call => call.Module == "SystemClock");
+        Assert.AreEqual(("singleton:IClock", (string?)null, true), (made.Name, made.Procedure, made.MachineHeld));
+    }
+
+    // Program.Run's object never reaches the machine that serves, so one that may hold a value is refused rather than its value lost.
+    [TestMethod]
+    [DataRow("a variable")]
+    [DataRow("a WithEvents variable")]
+    [DataRow("a Static local")]
+    [DataRow("a Static procedure")]
+    public async Task AnObjectThatIsASingleton_WhoseClassHoldsState_IsAStartupError_NamingTheTextToWrite(string state)
+    {
+        var clock = ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock");
+        clock = state switch
+        {
+            "a variable" => clock.Variable("offset").Function("Create"),
+            "a WithEvents variable" => clock.Variable("timer", isWithEvents: true).Function("Create"),
+            "a Static local" => clock.SubWithLocal("Tick", "ticks", isStaticLocal: true).Function("Create"),
+            _ => clock.SubWithLocal("Tick", "ticks", isStaticSub: true).Function("Create"),
+        };
+        var program = Program(_ => Body(null), Recorded(instances: [("IClock", "SystemClock")]), EntryPoint(), clock, OrdersController());
+
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(() => CreateAsync(program));
+
+        StringAssert.Contains(exception.Message, "\"SystemClock\"");
+        Assert.HasCount(1, program.Made, "the pool made no machine: Program.Run's alone");
+    }
+
     [TestMethod]
     [DataRow("""{ "IsResult": true, "StatusCode": 404, "Location": "", "Detail": "", "Body": null }""", 404, null, null, DisplayName = "NotFound")]
     [DataRow("""{ "IsResult": true, "StatusCode": 201, "Location": "/api/orders/8", "Detail": "", "Body": { "id": 8 } }""", 201, "/api/orders/8",
@@ -429,6 +472,7 @@ public sealed class RDWebHostDispatchTests
     [DataRow("class whose Create is a Sub", "SystemClock.Create")]
     [DataRow("class of a referenced project", "Shop.SystemClock")]
     [DataRow("module that is no class", "Clocks")]
+    [DataRow("object of another type", "Implements IClock")]
     [DataRow("text of another type", "Implements IClock")]
     [DataRow("text of no class", "SystemClok")]
     [DataRow("authentication", "Default")]
@@ -459,6 +503,8 @@ public sealed class RDWebHostDispatchTests
                 ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create"), OrdersController()),
             "module that is no class" => Program(_ => Body(null), Recorded(classes: [("Clocks", "Scoped", "Clocks")]), EntryPoint(),
                 ModuleDocument.Standard("Clocks").Function("Create"), OrdersController()),
+            "object of another type" => Program(_ => Body(null), Recorded(instances: [("IClock", "SystemClock")]), EntryPoint(),
+                ModuleDocument.Class("SystemClock").Implements("IWatch"), OrdersController()),
             "text of another type" => Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClock")]), EntryPoint(),
                 ModuleDocument.Class("SystemClock").Predeclared().Implements("IWatch").Function("Create"), OrdersController()),
             "text of no class" => Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClok")]), EntryPoint(),
