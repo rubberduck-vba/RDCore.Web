@@ -536,7 +536,7 @@ public sealed class RDWebDatabaseIntegrationTests
         var told = string.Join(", ", answers.Select(outcome => $"{Described(outcome)} {outcome.Verbose}{outcome.Detail}"));
 
         Assert.IsTrue(together, $"the two commands never ran together: {told}");
-        CollectionAssert.AreEqual(new[] { "Int32 10", "Int32 20" }, answers.Select(outcome => Described(outcome)).ToArray(), told);
+        Assert.AreEqual("Int32 10, Int32 20", string.Join(", ", answers.Select(outcome => Described(outcome))), told);
     }
 
     // a role of the test's own, which may read one table and change none. The refusal is not a mistake of the text, so the server's message is not told.
