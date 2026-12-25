@@ -219,7 +219,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 
 |Startup error|Fix|
 |---|---|
-|`Program.Run` does not run to its end: it leaves an error unhandled, or runs `End`.|Handle the error.|
+|`Program.Run` does not run to its end: it leaves an error unhandled, or runs `End`.|The message has the error's number and description. Correct the call, or handle the error.|
 |A parameter's declared type names no service.|Register the service in `Program.Run`, or declare it with `'@Service`.|
 |A parameter of a factory, a filter or a service is not of an object type ([RDW00006](../diagnostics/rdw00006.md)).|Declare it as the service's class or interface.|
 |Services need each other, so none of them can be made first.|Break the cycle.|
@@ -227,6 +227,8 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A factory is not a public `Function` of its class, or a filter or a registration names no public `Function` of a standard module.|Name a public `Function`, with its module: `"Factories.Clock"`.|
 |A registration names a class that is not a class module of the program, such as one of a project it references.|Register a class of the program, or a function of a standard module that makes the object.|
 |A registration names its service with an object: `AddScoped IClock, "SystemClock"`.|Write the name in quotes: `"IClock"`.|
+|`AddScoped` or `AddTransient` is given an object that isn't its class's default instance: `New SystemClock`.|Write the class's name in quotes: `"SystemClock"`.|
+|A service, a filter, a scheme or a policy has no name, a service has no factory, or a policy requires nothing.|Give what the message names. A setting that has no value reads as an empty string.|
 |`AddSingleton` is given an object of a class with variables of its own.|Write the class's name in quotes, or name a function that makes the object.|
 |A registration names, in text, a class with no default instance whose `Create` makes its object.|Set `VB_PredeclaredId = True` in the class, or name a function that makes the object.|
 |A registration names a class that is not of the service's type.|Add `Implements` and the interface to the class, or register the class under its own name.|
@@ -459,7 +461,7 @@ Every answer has them, except these:
 |A scoped or transient service given an object that is not its class's default instance raises error 5 and is not recorded|`RDWebCallProviderTests.AServiceGivenAnObjectThatIsNotItsClassesDefaultInstance_IsError5_AndIsNotRecorded`|
 |A singleton given an object, a default instance or a new one, is recorded as an instance of its class|`RDWebCallProviderTests.ASingletonGivenAnObject_IsRecordedAsAnInstanceOfItsClass`|
 |A service's argument that is neither raises the error of its coercion to a `String`|`RDWebCallProviderTests.AServiceArgumentThatIsNoClassAndNoText_IsItsCoercionsError`|
-|A service, a policy, a filter or a scheme the builder cannot record raises error 5|`RDWebCallProviderTests.AServiceWithNoNameOrNoFactory_IsError5`, `RDWebCallProviderTests.APolicyItCannotMeet_IsError5`, `RDWebCallProviderTests.AFilterOrASchemeWithNoName_IsError5`|
+|A service, a policy, a filter or a scheme the builder cannot record raises error 5, whose description says what is wrong|`RDWebCallProviderTests.ARegistrationTheLibraryRefuses_IsError5_WhoseDescriptionSaysWhich`|
 |A member an object of the library does not have raises error 438|`RDWebCallProviderTests.AMemberAnObjectDoesNotHave_IsError438`|
 |A result's body is held for the result, and a response's for the response, and goes with it|`RDWebCallProviderTests.AnObjectABodyIs_IsHeldForTheResult_AndForItsResponse`|
 |A valid token reaches the action; RD-VBA reads only its scheme's claims, and every role|`RDWebAuthenticationTests.AValidToken_ReachesTheAction_AndRDVBAReadsOnlyTheAllowListedClaims_AndEveryRole`|

@@ -12,7 +12,19 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Name_Empty" xml:space="preserve">
+    <value>{0} exige un nom, et celui qu'il reçoit est vide</value>
+  </data>
+  <data name="Policy_Incomplete" xml:space="preserve">
+    <value>La stratégie "{0}" est incomplète : il lui faut un rôle, une revendication ou un schéma; une valeur de revendication exige sa revendication</value>
+  </data>
+  <data name="Service_NoFactory" xml:space="preserve">
+    <value>{0} "{1}" exige une fabrique, et celle qu'il reçoit est vide</value>
+  </data>
   <data name="Service_NotText" xml:space="preserve">
     <value>Un service est nommé par un texte : écrivez "{0}", entre guillemets</value>
+  </data>
+  <data name="Service_ObjectFactory" xml:space="preserve">
+    <value>{0} "{1}" reçoit un objet de la classe {2}, et RDWeb crée le service à partir de la classe : écrivez "{2}", entre guillemets</value>
   </data>
 </root>

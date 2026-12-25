@@ -12,7 +12,19 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Name_Empty" xml:space="preserve">
+    <value>{0} needs a name, and the one it is given is empty</value>
+  </data>
+  <data name="Policy_Incomplete" xml:space="preserve">
+    <value>The policy "{0}" is incomplete: it needs a role, a claim or a scheme; a claim value needs its claim</value>
+  </data>
+  <data name="Service_NoFactory" xml:space="preserve">
+    <value>{0} "{1}" needs a factory, and the one it is given is empty</value>
+  </data>
   <data name="Service_NotText" xml:space="preserve">
     <value>A service is named with text: write "{0}", in quotes</value>
+  </data>
+  <data name="Service_ObjectFactory" xml:space="preserve">
+    <value>{0} "{1}" is given an object of the class {2}, and RDWeb makes the service from the class: write "{2}", in quotes</value>
   </data>
 </root>
