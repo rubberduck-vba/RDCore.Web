@@ -89,13 +89,15 @@ public sealed partial class RDWebDatabaseEndToEndTests
         ("j_digits", "'{\"n\": 9007199254740993}'::jsonb ->> 'n'", "String", "\"9007199254740993\""),
     ];
 
-    // timestamps that no Date holds: of a year before 100, and -infinity. They are columns of the same view, read one at a time.
+    // dates and timestamps that no Date holds: of a year before 100, and -infinity. They are columns of the same view, read one at a time.
     private static readonly (string Name, string Expression)[] TooEarly =
     [
         ("e_year_99", "'0099-12-31 23:59:59'::timestamp"),
         ("e_year_99_tz", "'0099-12-31 23:59:59+00'::timestamptz"),
         ("e_endless", "'-infinity'::timestamp"),
         ("e_endless_tz", "'-infinity'::timestamptz"),
+        ("e_year_99_date", "'0099-12-31'::date"),
+        ("e_endless_date", "'-infinity'::date"),
     ];
 
     // a number of a json column that no Double holds.
@@ -355,7 +357,7 @@ public sealed partial class RDWebDatabaseEndToEndTests
     }
 
     [TestMethod]
-    public async Task ATimestampBeforeTheYear100_OrMinusInfinity_IsError6()
+    public async Task ADateOrTimestampBeforeTheYear100_OrMinusInfinity_IsError6()
     {
         var (host, app) = await ServeAsync();
         await using var _ = host;

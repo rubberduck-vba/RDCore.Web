@@ -194,7 +194,7 @@ A column's value is read by its type.
 |`numeric`, `money`|`Decimal`. A `numeric` of `NaN`, or of more than 28 digits, is error 6.|
 |`text`, `character varying`, `character`, `uuid`, `name`, `xml`, `citext`, an enumerated type|`String`|
 |`bytea`|`Byte()`|
-|`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999.|
+|`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999; `-infinity` and a year before 100 are error 6.|
 |`time`|`Date` on day 0.|
 |`timestamp`, `timestamp with time zone`|`Date`, in UTC for a type with a time zone. `infinity`, `-infinity` and a year before 100 are error 6.|
 |`json`, `jsonb`|The value of the JSON text ([§11.5](#115-json-columns)).|
@@ -280,7 +280,7 @@ command's time limit is the string's `Command Timeout`, 30 seconds unless given.
 
 The pool keeps connections open between commands. After the server restarts, the first command on such a connection raises `dataUnavailable`. The pool
 then drops the others, and the next command opens a new one. `Keepalive=10` in the connection string finds closed connections within ten seconds, for one
-small query on each idle connection at that interval.
+small message on each idle connection at that interval.
 
 > [!NOTE]
 > **Not implemented.** A program built as an executable has no databases: `Databases.Item` raises error 5.
@@ -359,7 +359,7 @@ These tests run on a PostgreSQL server, which the environment variable `RDWEB_TE
 
 |Rule|Test|
 |---|---|
-|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseEndToEndTests.ATimestampBeforeTheYear100_OrMinusInfinity_IsError6`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
+|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseEndToEndTests.ADateOrTimestampBeforeTheYear100_OrMinusInfinity_IsError6`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
 |Each value is sent as its type|`RDWebDatabaseIntegrationTests.EachValue_IsSentAsItsType_AndComesBackEqual`, `RDWebDatabaseEndToEndTests.EachValueOfRDVBA_IsSentAsItsType_AndReadBack`|
 |A value in a place of another type, and `NULL`|`RDWebDatabaseIntegrationTests.AValue_InAPlaceOfAnotherType_IsConvertedOrRefusedByTheServer`, `RDWebDatabaseIntegrationTests.Null_IsStoredByAColumnOfAnyType_AndIsEqualToNoRow`|
 |A `Date` keeps its digits, whatever the machine's time zone|`RDWebDatabaseEndToEndTests.ADate_IsStoredWithItsOwnDigits_FromAMachineThatIsNotInUtc`|
