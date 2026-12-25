@@ -362,7 +362,8 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answers for both.
 
 Directly above the module's first procedure, with no blank line between, an `'@Authorize` or an `'@AllowAnonymous` is that procedure's alone, even when
-it is written with `'@Controller`: the controller's other endpoints do not have it. For the whole controller, leave a blank line under it:
+it is written with `'@Controller`: the controller's other endpoints do not have it. Such an `'@Authorize` reads as the controller's, so it is illegal when
+the procedure serves an endpoint. For the whole controller, leave a blank line under it:
 
 ```vb
 '@Controller "api/orders"
@@ -379,11 +380,12 @@ Above the header of a controller's block, it is the whole controller's, with no 
 |`'@Authorize` with no policy|A signed-in user: of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)), or of the schemes the endpoint's other policies name.|
 |`'@Authorize` on the controller and on the action|The request meets each.|
 |Policies of two schemes on one endpoint|The schemes add up: a token of either is tried against every policy, as in ASP.NET Core.|
-|`'@AllowAnonymous` on the controller or the action|Any request reaches the action, even when the controller has `'@Authorize`.|
+|`'@AllowAnonymous` on the action|Any request reaches the action, even when the controller has `'@Authorize`.|
+|`'@AllowAnonymous` on the controller|Any request reaches each action. An `'@Authorize` of the controller or of an action is illegal.|
 |An endpoint mapped without the host, by `MapRDWebEndpoints`|The schemes and the policies are those of the application it is mapped into. In an application without `UseAuthorization`, a request to an endpoint with `'@Authorize` fails and runs nothing.|
 
-In a module that serves an endpoint, an `'@Authorize` that is malformed or protects no endpoint is [RDW00009](../diagnostics/rdw00009.md), an error, and the
-host does not start:
+In a module that serves an endpoint, an `'@Authorize` that is malformed, misleading or protects no endpoint is [RDW00009](../diagnostics/rdw00009.md), an
+error, and the host does not start:
 
 |Case|Example|
 |---|---|
@@ -393,6 +395,8 @@ host does not start:
 |Attached to a declaration that serves no endpoint: a `Declare`, an `Event`, a `Property`, a `Private` or `Friend` procedure, or a public one with no HTTP method annotation|`'@Authorize`, then `Private Sub Class_Initialize()`|
 |On the header line of a block that serves an endpoint|`Module Orders '@Authorize`|
 |Outside the blocks of a file, when a block serves an endpoint and the file's own module serves none|`'@Authorize`, a blank line, then `Module Orders`|
+|Written with `'@Controller` directly above an action|`'@Controller`, `'@Authorize`, `'@HttpGet`, then the action|
+|Under a controller's `'@AllowAnonymous`, on the controller or an action|`'@Controller`, `'@AllowAnonymous` and a blank line, then `'@Authorize` above an action|
 |Named in the text after another annotation|`'@Description "The orders" needs @Authorize`|
 
 In a file whose own module is a controller too, an `'@Authorize` in that module's declarations section is legal, and does not protect the endpoints of the
@@ -469,6 +473,8 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |The message of `RDW00008` says to write a colon, except at text that names an annotation|`MalformedKeptMachineKeyTests.TheMessage_SaysToWriteAColon_ExceptAtTextThatNamesAnAnnotation`|
 |An illegal `'@Authorize` is `RDW00009` and refuses the start, only in a module that serves an endpoint|`RDWebIllegalAuthorizeTests.AnIllegalAuthorize_IsAnErrorInTheEditor_AndRefusesTheStart`, `RDWebIllegalAuthorizeTests.EachTypeCharacter_MakesTheNameMalformed_InBracketsToo`, `RDWebIllegalAuthorizeTests.OfTwoAuthorizesWrittenAlike_OnlyTheUnattachedOneIsIllegal`, `RDWebIllegalAuthorizeTests.InAModuleThatServesNoEndpoint_NoAuthorizeIsIllegal`|
 |An `'@Authorize` attached to a declaration that serves no endpoint is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeOfADeclarationThatServesNoEndpoint_IsIllegal`|
+|An `'@Authorize` written with `'@Controller` directly above an action is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeWithTheControllerAboveAnAction_IsIllegal`, `RDWebIllegalAuthorizeTests.AnAuthorizeThatOnlyLooksToBeBesideTheController_IsLegal`|
+|An `'@Authorize` under a controller's `'@AllowAnonymous` is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeUnderTheControllersAllowAnonymous_IsIllegal`, `RDWebIllegalAuthorizeTests.InABlockUnderAllowAnonymous_AnAuthorize_IsIllegal`, `RDWebIllegalAuthorizeTests.AnAllowAnonymousThatCancelsNoAuthorize_IsNotReported`|
 |A legal `'@Authorize` protects what it is written on; an annotation of another name is none|`RDWebIllegalAuthorizeTests.ALegalAuthorize_ProtectsWhatItIsWrittenOn_AndIsNotReported`, `RDWebIllegalAuthorizeTests.AnAuthorizeOfTheModule_AboveADeclaration_ProtectsEachEndpoint`, `RDWebIllegalAuthorizeTests.AnAnnotationOfAnotherName_IsNoAuthorize_AndIsNotReported`|
 |Text that names `'@Authorize` is `RDW00009`, once for its line|`RDWebIllegalAuthorizeTests.TextThatNamesAuthorize_IsAnErrorInTheEditor_AtTheText`, `RDWebIllegalAuthorizeTests.TextAfterTwoAnnotationsOfALine_IsReportedOnce`|
 |In a file of blocks, an `'@Authorize` outside the blocks is illegal when a block serves an endpoint and the file's own module serves none|`RDWebIllegalAuthorizeTests.InAFileOfBlocksWhoseOwnModuleServesNoEndpoint_AnAuthorizeOutsideTheBlocks_IsAnError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocksWhoseOwnModuleServesNoEndpoint_AnAuthorizeWithCodeOfThatModule_IsAnError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocksThatServesNoEndpoint_NoAuthorizeIsIllegal`, `RDWebExtensionTests.TheExtensionsHandler_ReportsAnAuthorizeAboveABlocksHeader_InTheFilesOwnModule`|

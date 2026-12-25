@@ -129,6 +129,102 @@ public sealed class RDWebIllegalAuthorizeTests
     private const string MalformedName = nameof(RDWebResources.IllegalAuthorize_MalformedName);
     private const string ProtectsNothing = nameof(RDWebResources.IllegalAuthorize_ProtectsNothing);
     private const string Named = nameof(RDWebResources.IllegalAuthorize_Named);
+    private const string BesideController = nameof(RDWebResources.IllegalAuthorize_BesideController);
+    private const string Cancelled = nameof(RDWebResources.IllegalAuthorize_Cancelled);
+
+    // a standard-module controller, its lines in the order they are written: an annotation with its arguments, if any, after a space, separated by a bar; a
+    // blank line for an empty string; and a public Function for "First" or "Second", served by GET.
+    private static RDCoreDocument Written(params string[] lines)
+    {
+        var document = ModuleDocument.Standard("Orders");
+        var above = new List<(string Name, string[] Arguments)>();
+        foreach (var line in lines)
+        {
+            if (line is "First" or "Second")
+            {
+                above.Add((RDWebAnnotations.HttpGet, [line]));
+                document.Member(line, MemberKind.Function, [.. above]);
+                above.Clear();
+            }
+            else if (line.Length == 0)
+            {
+                // the annotations above a blank line are written on their own.
+                foreach (var (name, arguments) in above)
+                {
+                    document.Annotation(name, arguments);
+                }
+
+                above.Clear();
+                document.Blank();
+            }
+            else
+            {
+                var parts = line.Split(' ');
+                above.Add((parts[0], parts.Length > 1 ? parts[1].Split('|') : []));
+            }
+        }
+
+        return document.Build();
+    }
+
+    [TestMethod]
+    [DataRow(new[] { "Controller", "Authorize Admins", "First" }, 1, DisplayName = "under '@Controller, one action")]
+    [DataRow(new[] { "Authorize Admins", "Controller", "First", "", "Second" }, 0, DisplayName = "above '@Controller")]
+    public void AnAuthorizeWithTheControllerAboveAnAction_IsIllegal(string[] written, int line)
+        => AssertRefused(Written(written), line, BesideController);
+
+    [TestMethod]
+    [DataRow(new[] { "Controller", "", "Authorize Admins", "First", "", "Second" }, "First[Admins], Second",
+        DisplayName = "a blank line under '@Controller")]
+    [DataRow(new[] { "Controller", "", "First", "", "Controller", "Authorize Admins", "Second" }, "First, Second[Admins]",
+        DisplayName = "a '@Controller below the first procedure, which is not the module's")]
+    public void AnAuthorizeThatOnlyLooksToBeBesideTheController_IsLegal(string[] written, string served)
+    {
+        var document = Written(written);
+
+        Assert.AreEqual(string.Empty, Editor(document));
+        Assert.AreEqual(served, Startup(document));
+    }
+
+    [TestMethod]
+    [DataRow(new[] { "Controller", "AllowAnonymous", "Authorize Admins", "", "First" }, 2, Cancelled, DisplayName = "on the controller")]
+    [DataRow(new[] { "Controller", "AllowAnonymous", "", "First", "Authorize Admins", "Second" }, 6, Cancelled, DisplayName = "on the second action")]
+    [DataRow(new[] { "Controller", "AllowAnonymous", "Authorize |Admins", "", "First" }, 2, PolicyLeftOut, DisplayName = "no policy, which is said first")]
+    public void AnAuthorizeUnderTheControllersAllowAnonymous_IsIllegal(string[] written, int line, string reason)
+        => AssertRefused(Written(written), line, reason);
+
+    // one finding, at the '@Authorize's line, and the start refused there.
+    private static void AssertRefused(RDCoreDocument document, int line, string reason)
+    {
+        var message = Message(reason, RDWebAnnotations.Authorize);
+        Assert.AreEqual(Finding(new SourceRange(line, 0, line, 60), message), Editor(document));
+        Assert.AreEqual(Refused("Orders", line, message), Startup(document));
+    }
+
+    [TestMethod]
+    [DataRow(new[] { "Controller", "AllowAnonymous", "First" }, "First", DisplayName = "'@AllowAnonymous on the action, under '@Controller")]
+    [DataRow(new[] { "Controller", "AllowAnonymous", "", "First" }, "First", DisplayName = "'@AllowAnonymous on the controller, alone")]
+    [DataRow(new[] { "Controller", "Authorize Admins", "", "First", "", "AllowAnonymous", "Second" }, "First[Admins], Second[Admins]",
+        DisplayName = "'@AllowAnonymous on one action of an authorized controller")]
+    public void AnAllowAnonymousThatCancelsNoAuthorize_IsNotReported(string[] written, string served)
+    {
+        var document = Written(written);
+
+        Assert.AreEqual(string.Empty, Editor(document));
+        Assert.AreEqual(served, Startup(document));
+    }
+
+    // 2 '@AllowAnonymous and 3 '@Controller, above the header of Billing; 5 '@Authorize, on its action.
+    [TestMethod]
+    public void InABlockUnderAllowAnonymous_AnAuthorize_IsIllegal()
+    {
+        var document = Blocks(serves: true, [],
+            [.. Annotated(2, RDWebAnnotations.AllowAnonymous), .. Annotated(5, RDWebAnnotations.Authorize, "Admins")]);
+
+        var message = Message(Cancelled, RDWebAnnotations.Authorize);
+        Assert.AreEqual(Finding(Lines(5, 5).Range, message), Editor(document));
+        Assert.AreEqual(Refused("Billing", 5, message), Startup(document));
+    }
 
     [TestMethod]
     [DataRow("Authorize", "?|Admins", 1, PolicyLeftOut, DisplayName = "no policy, then an argument, on the module")]

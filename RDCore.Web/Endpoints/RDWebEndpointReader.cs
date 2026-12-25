@@ -36,7 +36,8 @@ public static class RDWebEndpointReader
     /// (<see cref="RDWebAnnotations"/>): one missing, one not written as its parameter takes it, such as a number where a name is, or text left over
     /// after it. Or any annotation written in a module that serves an endpoint, attached or not, whichever extension declares it, when the text left over
     /// after it names one of RDWeb's, which nothing reads there. Or an <c>'@Authorize</c> in such a module whose name is written with a type character or in
-    /// brackets, that has an argument after a policy left out or blank, or that is attached to neither the module nor a procedure that serves an endpoint.
+    /// brackets, that has an argument after a policy left out or blank, that is attached to neither the module nor a procedure that serves an endpoint, that
+    /// is written with <c>'@Controller</c> directly above an action, or whose controller has <c>'@AllowAnonymous</c>.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null, blocks: []);
 

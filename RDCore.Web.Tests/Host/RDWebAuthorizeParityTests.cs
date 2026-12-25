@@ -75,7 +75,7 @@ public sealed class RDWebAuthorizeParityTests
     }
 
     private static ModuleDocument Anon()
-        => Controller("Anon", "api/anon", [Anonymous()], ("{id}", [Authorize()]));
+        => Controller("Anon", "api/anon", [Anonymous()], ("{id}", []));
 
     private static readonly (string, string)[] TwoSchemes = [("JwtBearer", "Site"), ("JwtBearer", "Other")];
 
@@ -196,7 +196,7 @@ public sealed class RDWebAuthorizeParityTests
     [DataRow("POST", "api/bare/7", "none", 405)]
     [DataRow("HEAD", "api/bare/7", "none", 405)]
     [DataRow("OPTIONS", "api/bare/7", "none", 405)]
-    // AllowAnonymous, on the action, and on the controller over an action's '@Authorize; an invalid token there does not get a 401.
+    // AllowAnonymous, on the action and on the controller; an invalid token there does not get a 401.
     [DataRow("GET", "api/bare/open/7", "none", 200)]
     [DataRow("GET", "api/bare/open/7", "expired", 200)]
     [DataRow("GET", "api/anon/7", "none", 200)]
@@ -256,15 +256,6 @@ public sealed class RDWebAuthorizeParityTests
         }
     }
 
-    [TestMethod]
-    [DataRow("none")]
-    [DataRow("Other Reader")]
-    public async Task WithTwoSchemes_ABareAuthorizeUnderAllowAnonymous_IsServed_AsAspNetCoreServesIt(string credential)
-    {
-        var program = RDWebAuthenticationTests.Program(Recorded(TwoSchemes), EntryPoint(), Anon());
-
-        await AssertParityAsync(program, 2, "GET", "api/anon/7", credential, 200);
-    }
 
     [TestMethod]
     public async Task AnAllowAnonymousAction_UnderAPolicyOfAScheme_KnowsItsUser_AsAspNetCoresDoes()
@@ -378,11 +369,8 @@ public sealed class StockAdminsController : ControllerBase
 [Route("api/anon"), AllowAnonymous]
 public sealed class StockAnonController : ControllerBase
 {
-    // the analyzer says what the row checks: [AllowAnonymous] on the class wins.
-#pragma warning disable ASP0026
-    [HttpGet("{id}"), Authorize]
+    [HttpGet("{id}")]
     public string Get(int id) => "ok";
-#pragma warning restore ASP0026
 }
 
 [Route("api/spaces")]

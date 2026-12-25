@@ -7,8 +7,8 @@ using System.Globalization;
 
 namespace RDCore.Web.Endpoints;
 
-// an '@Authorize that is malformed, that protects no endpoint, or that is named where nothing reads it, in a module that serves an endpoint (RDW00009):
-// the module it is written in, where, and why it is illegal. The host refuses to start on one (RDWebEndpointReader.Read), and the editor reports each
+// an '@Authorize that is malformed, that protects no endpoint or less than it reads, that the controller's '@AllowAnonymous cancels, or that is named where
+// nothing reads it, in a module that serves an endpoint (RDW00009): the module it is written in, where, and why it is illegal. The host refuses to start on one (RDWebEndpointReader.Read), and the editor reports each
 // (IllegalAuthorizeAnalyzer, IllegalAuthorizeInFileOfBlocksAnalyzer): all ask here. A name that is not '@Authorize's, such as '@Authorise, is another
 // annotation's, and none of this.
 internal sealed record class RDWebIllegalAuthorize(string ModuleName, SourceRange Range, string Reason)
@@ -36,6 +36,16 @@ internal sealed record class RDWebIllegalAuthorize(string ModuleName, SourceRang
             protecting.UnionWith(actions.SelectMany(action => action.Written));
         }
 
+        // an action's annotations are beside the controller's when the comment lines directly above it also hold the module's '@Controller: a catalogue that
+        // declares nothing gives every annotation written there.
+        var ofModule = new HashSet<AnnotationTriviaNode>(parse.GetModuleAnnotations(RDWebAnnotations.Catalogue), ReferenceEqualityComparer.Instance);
+        var besideController = new HashSet<AnnotationTriviaNode>(
+            actions.Where(action => parse.GetAnnotations(action.Procedure, NothingDeclared)
+                    .Any(above => above.IsNamed(RDWebAnnotations.Controller) && ofModule.Contains(above)))
+                .SelectMany(action => action.Written),
+            ReferenceEqualityComparer.Instance);
+        var isAnonymous = ofModule.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous));
+
         var leftovers = new HashSet<SourceRange>();
         foreach (var annotation in parse.Trivia.OfType<AnnotationTriviaNode>())
         {
@@ -44,6 +54,8 @@ internal sealed record class RDWebIllegalAuthorize(string ModuleName, SourceRang
                 : !annotation.IsNamed(RDWebAnnotations.Authorize) ? null
                 : IsPolicyLeftOut(annotation) ? RDWebResources.IllegalAuthorize_PolicyLeftOut
                 : !protecting.Contains(annotation) || headers.Contains(range.Start.Line) ? RDWebResources.IllegalAuthorize_ProtectsNothing
+                : besideController.Contains(annotation) ? RDWebResources.IllegalAuthorize_BesideController
+                : isAnonymous ? RDWebResources.IllegalAuthorize_Cancelled
                 : null;
             if (reason is not null)
             {
@@ -58,6 +70,8 @@ internal sealed record class RDWebIllegalAuthorize(string ModuleName, SourceRang
             }
         }
     }
+
+    private static readonly AnnotationCatalogue NothingDeclared = new([]);
 
     // '@Authorize$ or '@[Authorize]: the annotation's name once one trailing type character, then one pair of brackets, are taken off.
     private static bool IsMalformed(string name)

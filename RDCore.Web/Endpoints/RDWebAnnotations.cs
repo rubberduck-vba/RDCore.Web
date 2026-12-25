@@ -102,8 +102,8 @@ public static class RDWebAnnotations
     /// <summary>
     /// The annotation that lets only a signed-in user reach a controller or an action: <c>'@Authorize</c> or <c>'@Authorize("Admins")</c>, written above
     /// the header of the controller's block, in its declarations section with a blank line under it, or immediately above the procedure: right above the
-    /// first one, it is that procedure's alone. Its argument names a policy the user must meet, one that <c>Program.Run</c> adds; without one, any
-    /// signed-in user does.
+    /// first one, it is that procedure's alone, and written there with <c>'@Controller</c> it is illegal (<c>RDW00009</c>). Its argument names a policy the
+    /// user must meet, one that <c>Program.Run</c> adds; without one, any signed-in user does.
     /// </summary>
     public const string Authorize = "Authorize";
 

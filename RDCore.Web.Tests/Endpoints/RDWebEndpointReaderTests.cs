@@ -357,6 +357,13 @@ public sealed class RDWebEndpointReaderTests
                     _ => expected,
                 };
 
+                // a controller's '@AllowAnonymous cancels the '@Authorize written with it (RDWebIllegalAuthorizeTests).
+                if (after == "@Authorize \"Admins\"" && name == RDWebAnnotations.AllowAnonymous && !isMember)
+                {
+                    outcome = Format(RDWebResources.Startup_IllegalAuthorize, "Greetings", line + 1,
+                        Format(RDWebResources.IllegalAuthorize_Cancelled, RDWebAnnotations.Authorize));
+                }
+
                 Assert.AreEqual(outcome, OutcomeOf(Saves(line, annotations)), $"'@{name} on the {target}, then {after}");
             }
         }

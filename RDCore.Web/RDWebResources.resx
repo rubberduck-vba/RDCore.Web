@@ -156,6 +156,12 @@
   <data name="IllegalAuthorize_Named" xml:space="preserve">
     <value>The text after &apos;@{0} names &apos;@Authorize, which nothing reads there, so it protects nothing. Write &apos;@Authorize, with its policy if it has one, on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above the procedure.</value>
   </data>
+  <data name="IllegalAuthorize_BesideController" xml:space="preserve">
+    <value>This &apos;@{0} is written with &apos;@Controller directly above an action, so it protects that action alone, not the controller. For the whole controller, leave a blank line under the two annotations. For that action alone, write &apos;@{0} below &apos;@Controller, with a blank line between them.</value>
+  </data>
+  <data name="IllegalAuthorize_Cancelled" xml:space="preserve">
+    <value>The controller has &apos;@AllowAnonymous, so any request reaches each of its actions, and this &apos;@{0} protects nothing. Write &apos;@AllowAnonymous only on the actions that any request may reach, or remove this &apos;@{0}.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>
