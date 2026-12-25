@@ -170,6 +170,27 @@ public sealed class ServiceRegistrationTests
         CollectionAssert.AreEqual(reported ? new[] { FactoryRange } : [], findings.Select(finding => finding.Range).ToArray());
     }
 
+    // the host refuses a class named in text whose Create makes its object, a Function As the class or As an interface of it, and has no instance to run on.
+    [TestMethod]
+    [DataRow("SystemTimer", false, "\"SystemTimer\"", true, DisplayName = "Create As the class")]
+    [DataRow("IClock", false, "\"SystemTimer\"", true, DisplayName = "Create As the service")]
+    [DataRow("IWatch", false, "\"SystemTimer\"", true, DisplayName = "Create As another interface of the class")]
+    [DataRow("String", false, "\"SystemTimer\"", false, DisplayName = "Create As another type: made with New")]
+    [DataRow(null, false, "\"SystemTimer\"", false, DisplayName = "a Sub: made with New")]
+    [DataRow("IClock", true, "\"SystemTimer\"", false, DisplayName = "a class with a default instance")]
+    [DataRow("IClock", false, "New SystemTimer", false, DisplayName = "an object: Create is not called")]
+    public void AClassWhoseCreateHasNoDefaultInstance_IsReported_WhenItIsNamedInText(string? returned, bool isPredeclared, string factory, bool reported)
+    {
+        var timer = ModuleDocument.Class("SystemTimer");
+        timer = (isPredeclared ? timer.Predeclared() : timer).Implements("IClock").Implements("IWatch");
+        timer = returned is null ? timer.Sub("Create") : timer.FunctionAs("Create", Returns(returned), []);
+
+        var findings = Findings(Program([], Registration(Clock, factory, "services.AddSingleton")), [.. Others(), timer]);
+
+        CollectionAssert.AreEqual(reported ? new[] { FactoryRange } : [], findings.Select(finding => finding.Range).ToArray());
+        Assert.IsTrue(findings.All(finding => finding.Message.Contains("VB_PredeclaredId = True", StringComparison.Ordinal)));
+    }
+
     [TestMethod]
     public void APrivateFunction_IsNotOneThatARegistrationNames()
     {

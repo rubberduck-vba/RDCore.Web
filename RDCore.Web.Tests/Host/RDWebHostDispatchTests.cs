@@ -244,8 +244,9 @@ public sealed class RDWebHostDispatchTests
         Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
     }
 
-    // AddScoped "Shop.IOrders", "SqlOrders". A class named in text is made as its default instance's class is. FileAudit has a Create and no default
-    // instance to run it on. Factories.MakePrices is a function's name, and a service named with its project's name is the one its parameter's type names.
+    // AddScoped "Shop.IOrders", "SqlOrders". A class named in text is made as its default instance's class is. SystemClock and FileAudit have a Create that
+    // does not make their object, a Function of another type and a Sub, and no default instance. Factories.MakePrices is a function's name, and a service
+    // named with its project's name is the one its parameter's type names.
     [TestMethod]
     public async Task AClassProgramRunRegistersAsText_IsMadeByItsCreate_GivenItsServices_OrByNew_AndAServiceIsItsNamesLastPart()
     {
@@ -256,9 +257,9 @@ public sealed class RDWebHostDispatchTests
                 ("IPrices", "Scoped", "Factories.MakePrices"),
             ]), EntryPoint(),
             ModuleDocument.Standard("Factories").Function("MakePrices"),
-            ModuleDocument.Class("SystemClock").Implements("IClock"),
-            ModuleDocument.Class("FileAudit").Implements("IAudit").Function("Create"),
-            ModuleDocument.Class("SqlOrders").Predeclared().Implements("IOrders").Function("Create", P("clock", "IClock")),
+            ModuleDocument.Class("SystemClock").Implements("IClock").FunctionAs("Create", P("", "String"), []),
+            ModuleDocument.Class("FileAudit").Implements("IAudit").Sub("Create"),
+            ModuleDocument.Class("SqlOrders").Predeclared().Implements("IOrders").FunctionAs("Create", P("", "IOrders"), [], P("clock", "IClock")),
             OrdersController(P("orders", "IOrders"), P("audit", "IAudit"), P("prices", "IPrices")));
         await using var host = await CreateAsync(program);
         await using var app = await StartAsync(host);
@@ -276,12 +277,12 @@ public sealed class RDWebHostDispatchTests
         Assert.AreEqual("singleton:IClock", ((ProgramCallArgument)calls[2].Arguments.Single()).Call, "SqlOrders.Create is given the clock");
     }
 
-    // AddSingleton "IClock", New SystemClock. Its class has a Create and a local variable, and no variable that outlives a call.
+    // AddSingleton "IClock", New SystemClock. Its class has a Create, no default instance, and a local variable that does not outlive a call.
     [TestMethod]
     public async Task AnObjectThatIsASingleton_IsMadeWithNew_AndItsClassesCreateIsNotCalled()
     {
         var program = Program(_ => Body(null), Recorded(instances: [("IClock", "SystemClock")]), EntryPoint(),
-            ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create").SubWithLocal("Tick", "ticks"),
+            ModuleDocument.Class("SystemClock").Implements("IClock").FunctionAs("Create", P("", "IClock"), []).SubWithLocal("Tick", "ticks"),
             OrdersController(P("clock", "IClock")));
         await using var host = await CreateAsync(program);
         await using var app = await StartAsync(host);
@@ -290,6 +291,22 @@ public sealed class RDWebHostDispatchTests
 
         var made = RequestRun(program).Calls.Single(call => call.Module == "SystemClock");
         Assert.AreEqual(("singleton:IClock", (string?)null, true), (made.Name, made.Procedure, made.MachineHeld));
+    }
+
+    // New would make an object that Create did not set up, with no error to say so.
+    [TestMethod]
+    [DataRow("SystemClock", DisplayName = "Create As the class")]
+    [DataRow("IClock", DisplayName = "Create As the service")]
+    [DataRow("IWatch", DisplayName = "Create As another interface of the class")]
+    public async Task AClassRegisteredAsText_WhoseCreateHasNoDefaultInstance_IsAStartupError_NamingTheAttribute(string returned)
+    {
+        var program = Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClock")]), EntryPoint(),
+            ModuleDocument.Class("SystemClock").Implements("IClock").Implements("IWatch").FunctionAs("Create", P("", returned), []), OrdersController());
+
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(() => CreateAsync(program));
+
+        StringAssert.Contains(exception.Message, "SystemClock");
+        StringAssert.Contains(exception.Message, "VB_PredeclaredId = True");
     }
 
     // Program.Run's object never reaches the machine that serves, so one that may hold a value is refused rather than its value lost.

@@ -143,8 +143,8 @@ internal sealed class RDWebDispatchPlanner
     }
 
     // how a service Program.Run registers is made: by the function it names, Module.Function, or, for a class, by the class's Create, on its default
-    // instance, or with New when the class has no Create or no default instance to run it on. A class is named by its default instance or in text. An
-    // object that is the service is one of a class that holds no state: the object of Run's machine reaches no other, and New makes one like it.
+    // instance, or with New when the class has no Create that makes its object. A class is named by its default instance or in text. An object that is the
+    // service is one of a class that holds no state: the object of Run's machine reaches no other, and New makes one like it.
     private static Maker MakerOf(IReadOnlyList<RDWebProgramModule> modules, RDWebRegistration registration)
     {
         if (registration.Kind is RDWebFactoryKind.Text && RDWebServiceNames.IsOfFunction(registration.Factory))
@@ -168,6 +168,11 @@ internal sealed class RDWebDispatchPlanner
         if (isInstance && module.SyntaxTree!.IsStateful())
         {
             throw Refused(RDWebResources.Startup_InstanceState, module.Name);
+        }
+
+        if (!isInstance && RDWebServiceNames.HasCreateWithoutInstance(module))
+        {
+            throw Refused(RDWebResources.Startup_CreateWithoutInstance, module.Name);
         }
 
         return new Maker(registration.Name, registration.Lifetime, module.Name,

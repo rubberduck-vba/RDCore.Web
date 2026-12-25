@@ -14,8 +14,9 @@ namespace RDCore.Web.Diagnostics;
 
 /// <summary>
 /// <c>RDW00011</c> (<see cref="RDWebDiagnostics.UnmakeableServiceRegistration"/>): a call of <c>AddScoped</c>, <c>AddTransient</c> or <c>AddSingleton</c>
-/// that provides no service: it names a class or a function that the program does not have, or one that does not give the service, it does not name the
-/// service with text, or it gives <c>AddSingleton</c> an object of a class with variables of its own.
+/// that provides no service: it names a class or a function that the program does not have, or one that does not give the service, or a class whose
+/// <c>Create</c> has no default instance to run on; it does not name the service with text; or it gives <c>AddSingleton</c> an object of a class with
+/// variables of its own.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -124,6 +125,10 @@ public sealed class ServiceRegistrationAnalyzer : IProjectModulesAnalyzer
             else if (isSingleton && named is null && provider.SyntaxTree!.IsStateful())
             {
                 yield return Finding(factory, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_InstanceState, provider.Name));
+            }
+            else if (named is not null && RDWebServiceNames.HasCreateWithoutInstance(provider))
+            {
+                yield return Finding(factory, AnalyzerMessages.Format(RDWebResources.ServiceRegistration_CreateWithoutInstance, provider.Name));
             }
         }
         else if (named is not null)

@@ -96,6 +96,9 @@
   <data name="Startup_InstanceState" xml:space="preserve">
     <value>Program.Run donne à AddSingleton un objet de « {0} », une classe qui a ses propres variables. L&apos;objet ne se rend pas aux machines qui servent les requêtes, et leurs valeurs non plus. Enregistrez la classe sous forme de texte, &quot;{0}&quot;, ou nommez une fonction qui crée l&apos;objet.</value>
   </data>
+  <data name="Startup_CreateWithoutInstance" xml:space="preserve">
+    <value>Program.Run enregistre la classe « {0} », dont le Create crée l&apos;objet, mais la classe n&apos;a pas d&apos;instance par défaut sur laquelle exécuter Create. Mettez VB_PredeclaredId = True dans la classe, ou nommez une fonction publique d&apos;un module standard qui crée l&apos;objet.</value>
+  </data>
   <data name="Startup_NonObjectParameter" xml:space="preserve">
     <value>Le paramètre « {0} » de {1} n&apos;est pas d&apos;un type objet : il reçoit un service, et un service est un objet. Déclarez-le comme la classe ou l&apos;interface du service.</value>
   </data>
@@ -263,6 +266,9 @@
   </data>
   <data name="ServiceRegistration_InstanceState" xml:space="preserve">
     <value>La classe « {0} » a ses propres variables, donc l&apos;hôte en refuse un objet au démarrage. Écrivez &quot;{0}&quot;, entre guillemets, ou nommez une fonction qui crée l&apos;objet.</value>
+  </data>
+  <data name="ServiceRegistration_CreateWithoutInstance" xml:space="preserve">
+    <value>La classe « {0} » n&apos;a pas d&apos;instance par défaut sur laquelle exécuter son Create, donc l&apos;hôte refuse cet enregistrement au démarrage. Mettez VB_PredeclaredId = True dans la classe, ou nommez une fonction qui crée l&apos;objet.</value>
   </data>
   <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
     <value>Une fonction est nommée avec son module : « {0} ».</value>

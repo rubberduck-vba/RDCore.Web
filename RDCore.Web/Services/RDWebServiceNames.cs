@@ -58,6 +58,14 @@ internal static class RDWebServiceNames
                 && IsOfType(module.SyntaxTree!, module.Name, service)) ? RDWebServiceFit.NotKnown
             : RDWebServiceFit.DoesNotFit;
 
+    // whether a class has a Create that makes its object, a public Function declared as the class or as an interface it implements, and no default instance to
+    // run it on: New would make an object that Create did not set up. Any other Create does not make the class's object, and New does.
+    public static bool HasCreateWithoutInstance(RDWebProgramModule module)
+        => !module.SyntaxTree!.IsPredeclared()
+            && module.PublicFunction(RDWebServiceReader.DefaultFactory) is { } create
+            && create.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is { IsArrayDef: false } returns
+            && IsOfType(module.SyntaxTree!, module.Name, returns.TypeName);
+
     // a name as an Implements statement writes it may be qualified with its project's name (RDWeb.IController): its last part is the type's own name.
     private static bool IsNamed(string written, string name)
         => string.Equals(written, name, StringComparison.OrdinalIgnoreCase)

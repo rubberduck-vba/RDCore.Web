@@ -158,14 +158,17 @@ of a standard module, named with its module.
 
 A class named in text is made by its public `Create` function, run on its default instance (`VB_PredeclaredId = True`,
 [**MS-VBAL §5.2.4.1.2** Default Instance Variables Static Semantics](https://learn.microsoft.com/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/189fb41b-cc3a-4999-a6d2-ba89f72d2870)).
-The parameters of `Create` are given services, as those of any factory are. A class with no `Create`, or with no default instance to run it on, is made
-with `New`.
+The parameters of `Create` are given services, as those of any factory are. A class with no `Create` is made with `New`.
+
+When the class has no default instance, the return type of `Create` decides. The host refuses to start when `Create` is a public `Function` declared as the
+class or as an interface it implements: it makes the object, and it cannot run. With any other `Create`, a `Sub` or a `Function` of another type, the class
+is made with `New`.
 
 A class written without quotes makes its default instance on the machine that runs `Run`, and its `Class_Initialize` runs the first time `Run` names it.
 The host lets go of that object with the machine, before it serves a request.
 
 The editor reports a registration that provides nothing ([RDW00011](../diagnostics/rdw00011.md)): a class or a function that the program does not have,
-one that does not give the service, or an object that `AddSingleton` cannot take.
+one that does not give the service, a class whose `Create` has no default instance to run on, or an object that `AddSingleton` cannot take.
 
 When two registrations have one name, the last one is the service.
 
@@ -225,6 +228,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A registration names a class that is not a class module of the program, such as one of a project it references ([RDW00011](../diagnostics/rdw00011.md)).|Register a class of the program, or a function of a standard module that makes the object.|
 |A registration names its service with an object: `AddScoped IClock, "SystemClock"`.|Write the name in quotes: `"IClock"`.|
 |`AddSingleton` is given an object of a class with variables of its own.|Write the class's name in quotes, or name a function that makes the object.|
+|A registration names, in text, a class with no default instance whose `Create` makes its object.|Set `VB_PredeclaredId = True` in the class, or name a function that makes the object.|
 |A registration names a class that is not of the service's type.|Add `Implements` and the interface to the class, or register the class under its own name.|
 |`Program.Run` names an authentication scheme that the host's configuration does not declare, or declares as another kind.|Declare it in `RDWeb:Authentication` ([§7.4](#74-authentication)), with its kind.|
 |The host's configuration declares a scheme that `Program.Run` does not name, or the program has no `Program.Run`.|Name it in `Program.Run`, or remove its section.|
@@ -433,6 +437,7 @@ Every answer has them, except these:
 |A service class is made by its `Create` on its default instance, or by `New`; a registration of its name wins|`RDWebHostDispatchTests.AServiceClass_IsMadeByItsCreate_OnItsDefaultInstance_OrByNew_AndARegistrationOfItsNameWins`|
 |A class that `Program.Run` registers is made by its `Create`, or by `New`; the last registration of a name wins|`RDWebHostDispatchTests.AClassProgramRunRegisters_IsMadeByItsCreate_GivenItsServices_OrByNew_AndTheLastRegistrationOfANameWins`|
 |A class that a registration names in text is made as its default instance's is, and a service's name is its last part|`RDWebHostDispatchTests.AClassProgramRunRegistersAsText_IsMadeByItsCreate_GivenItsServices_OrByNew_AndAServiceIsItsNamesLastPart`|
+|A class named in text whose `Create` makes its object and has no default instance is a startup error, which the editor reports|`RDWebHostDispatchTests.AClassRegisteredAsText_WhoseCreateHasNoDefaultInstance_IsAStartupError_NamingTheAttribute`, `ServiceRegistrationTests.AClassWhoseCreateHasNoDefaultInstance_IsReported_WhenItIsNamedInText`|
 |An object that `AddSingleton` is given is made with `New` on each machine; one whose class has variables of its own is a startup error|`RDWebHostDispatchTests.AnObjectThatIsASingleton_IsMadeWithNew_AndItsClassesCreateIsNotCalled`, `RDWebHostDispatchTests.AnObjectThatIsASingleton_WhoseClassHoldsState_IsAStartupError_NamingTheTextToWrite`|
 |The editor reports an object that `AddSingleton` cannot take, and none that it can|`ServiceRegistrationTests.AnObjectGivenToAddSingleton_IsReported_WhenItsClassHoldsState_OrIsNotTheService`|
 |The editor reports a registration that provides nothing, at the argument that is wrong, and none that may provide its service|`ServiceRegistrationTests.ARegistrationThatProvidesNoService_IsAWarning_AtItsSecondArgument_ThatNamesWhatIsWrong`, `ServiceRegistrationTests.AServiceNamedByItsClass_IsReportedAtTheFirstArgument_WithTheTextToWrite`, `ServiceRegistrationTests.ARegistrationThatMayProvideItsService_IsNotReported`|
