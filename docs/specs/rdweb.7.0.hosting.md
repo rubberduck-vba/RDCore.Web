@@ -263,8 +263,8 @@ The function is a public `Function` of a standard module, declared `As RDWeb.Res
 
 A controller's `OnError` is asked first. The function is asked about every run-time error that leaves a request's run unanswered: one of the action, of
 a filter, of a service's factory or `Class_Initialize`, of the controller's factory, of `OnRequest`, of the conversion of the returned value, and one
-that `OnError` leaves unanswered or raises itself. An argument that doesn't convert or is missing is not such an error: it answers `400`
-([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)), and the function is not asked.
+that `OnError` leaves unanswered or raises itself. A value of the request that is refused with `400`
+([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)) is not such an error, and the function is not asked.
 
 The function runs in a run of its own, on a machine of the pool, with that run's own deadline ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)). This
 is so for a controller with `'@KeptMachine` too. It reads the failed request's method, path, headers and user, the error's number and its description,
@@ -300,7 +300,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A registration names a class that is not a class module of the program, such as one of a project it references.|Register a class of the program, or a function of a standard module that makes the object.|
 |A registration names its service with an object: `AddScoped IClock, "SystemClock"`.|Write the name in quotes: `"IClock"`.|
 |`AddScoped` or `AddTransient` is given an object that isn't its class's default instance: `New SystemClock`.|Write the class's name in quotes: `"SystemClock"`.|
-|A service, a filter, a scheme or a policy has no name, a service has no factory, a policy requires nothing, or a claim value has no claim.|Give what the message names. A setting that has no value is `Empty`, which counts as an empty string.|
+|A service, a filter, a scheme, a policy or the exception handler has no name, a service has no factory, a policy requires nothing, or a claim value has no claim.|Give what the message names. A setting that has no value is `Empty`, which counts as an empty string.|
 |`UseExceptionHandler` is called a second time.|Call it once: a program names one exception handler.|
 |`AddSingleton` is given an object of a class with variables of its own.|Write the class's name in quotes, or name a function that makes the object.|
 |A registration names, in text, a class with no default instance whose `Create` makes its object.|Set `VB_PredeclaredId = True` in the class, or name a function that makes the object.|

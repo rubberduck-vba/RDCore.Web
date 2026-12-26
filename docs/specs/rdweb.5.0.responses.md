@@ -8,7 +8,7 @@ answers with a problem details body (RFC 9457, media type `application/problem+j
 |---|---|---|
 |The procedure completed and returned a value|`200 OK`|The value, as JSON ([§5.1](#51-returned-values)).|
 |The procedure completed and returned none|`204 No Content`|None.|
-|A value of the request is missing or does not convert to its parameter's type|`400 Bad Request`|Problem details, naming the parameter ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|
+|A value of the request is missing or not valid for its parameter|`400 Bad Request`|Problem details, naming the parameter ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|
 |A run-time error the procedure did not handle|`500 Internal Server Error`|Problem details, with the error's number and code in the Development environment only ([§5.2](#52-run-time-errors)), unless the program answers it.|
 |No machine was idle in time, or the machine refused the request|`503 Service Unavailable`|Problem details ([§5.3](#53-other-outcomes)).|
 |Any other outcome|`500 Internal Server Error`|Problem details ([§5.3](#53-other-outcomes)).|
