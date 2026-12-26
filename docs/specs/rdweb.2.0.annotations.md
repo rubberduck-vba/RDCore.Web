@@ -112,9 +112,9 @@ The annotation declares an endpoint for the HTTP `GET` method, served by the pro
 [§3.2](rdweb.3.0.routes.md#32-endpoint-routes) describes. A `GET` endpoint has no body parameter: the route and the query string bind every parameter
 that RDWeb does not give by its type ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
 
-The value of an address is text, so a parameter of a `GET` endpoint whose type is a class, `Object`, an array or a user-defined type is
-[RDW00010](../diagnostics/rdw00010.md): the host does not start. A `ParamArray`, and an `Optional` parameter that no route names, are
-allowed.
+The value of an address is text. A parameter of a `GET` endpoint that RDWeb does not give, and whose type is a class, `Object`, an array or a
+user-defined type, is [RDW00010](../diagnostics/rdw00010.md): the host does not start. A `ParamArray`, and an `Optional` parameter that no route
+names, are allowed.
 
 ### Runtime Semantics
 
