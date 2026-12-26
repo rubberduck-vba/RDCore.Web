@@ -4,6 +4,7 @@ using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Values.Abstract;
+using RDCore.SDK.Semantics.Flags;
 
 namespace RDCore.Web.Diagnostics;
 
@@ -13,8 +14,9 @@ namespace RDCore.Web.Diagnostics;
 /// </summary>
 /// <remarks>
 /// <c>Results.Status</c> raises error 5 for a code below 100 or above 599, so a request that reaches the call is a <c>500</c>. It is reported at the code, as
-/// an error, when the code is a numeric literal, given first or as <c>code:=</c>, and the call is written <c>Results.Status</c> or
-/// <c>RDWeb.Results.Status</c>: an unqualified <c>Status</c> may be a procedure of the project, which the module's parse does not tell apart.
+/// an error, when the code is a numeric literal, given first or as <c>code:=</c>, and the call is written <c>RDWeb.Results.Status</c> or
+/// <c>Results.Status</c>. The second may call a module of the project, so it is reported only when the host states that the call is bound to a library
+/// (<see cref="ValueExpressionSemanticFlags.BoundToLibrary"/>). An unqualified <c>Status</c> is not reported.
 /// </remarks>
 public sealed class StatusCodeOutOfRangeAnalyzer : IModuleAnalyzer
 {
@@ -44,7 +46,9 @@ public sealed class StatusCodeOutOfRangeAnalyzer : IModuleAnalyzer
             yield break;
         }
 
-        foreach (var call in SyntaxNodeWalk.Descendants(module).OfType<IndexExpressionNode>().Where(call => IsStatus(call.Callee)))
+        var ofALibrary = (context.Semantics?.Procedures ?? []).SelectMany(procedure => procedure.Expressions)
+            .Where(fact => fact.Flags.HasFlag(ValueExpressionSemanticFlags.BoundToLibrary)).Select(fact => fact.Node).ToHashSet();
+        foreach (var call in SyntaxNodeWalk.Descendants(module).OfType<IndexExpressionNode>().Where(call => IsStatus(call, ofALibrary)))
         {
             if (IndexExpressionNode.ArgumentFor(call.Arguments, 0, CodeParameter) is LiteralExpressionNode { StaticValue: VBNumericTypedValue value } literal
                 && value.AsDouble is < LeastCode or > GreatestCode)
@@ -56,12 +60,12 @@ public sealed class StatusCodeOutOfRangeAnalyzer : IModuleAnalyzer
         }
     }
 
-    // Results.Status, or RDWeb.Results.Status.
-    private static bool IsStatus(ExpressionNode callee)
-        => callee is MemberAccessExpressionNode { Member: var member, Owner: var owner } && Is(member, Function)
+    // a call of RDWeb.Results.Status, or one of Results.Status that is bound to a library.
+    private static bool IsStatus(IndexExpressionNode call, HashSet<SyntaxNodeId> ofALibrary)
+        => call.Callee is MemberAccessExpressionNode { Member: var member, Owner: var owner } && Is(member, Function)
             && owner switch
             {
-                SimpleNameExpressionNode name => Is(name, Module),
+                SimpleNameExpressionNode name => Is(name, Module) && ofALibrary.Contains(call.Identity),
                 MemberAccessExpressionNode { Member: var module, Owner: SimpleNameExpressionNode library } => Is(module, Module) && Is(library, Library),
                 _ => false,
             };
