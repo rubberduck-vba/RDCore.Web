@@ -153,6 +153,78 @@ public sealed class RDWebEndpointsHostingTests
         Assert.AreEqual("a,b", (string?)machine.Invocations.Single().Arguments["tag"]);
     }
 
+    // the endpoint of an action of OrdersController, read from its declaration as the host reads it.
+    private static RDWebEndpoint Declared(string annotation, string route, params ModuleDocument.Parameter[] parameters)
+    {
+        var document = ModuleDocument.Standard("OrdersController").Annotation(RDWebAnnotations.Controller, "api/orders").Blank()
+            .Member("Serve", MemberKind.Function, [(annotation, [route])], parameters);
+        return RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [document.Build()])).Single();
+    }
+
+    private static ModuleDocument.Parameter Id(string? type, string? hint) => new("id", type) { TypeHint = hint };
+
+    private Task<InMemoryApplication> InMemoryAsync(RDWebMachinePool pool, RDWebEndpoint endpoint)
+        => InMemoryApplication.StartAsync(app => app.MapRDWebEndpoints([endpoint], pool), TestContext.CancellationToken);
+
+    private static void AssertRefused(string parameter, (HttpStatusCode Status, string Body) response, ScriptedMachine machine)
+    {
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.Status, response.Body);
+        Assert.Contains($"'{parameter}'", (string?)JsonNode.Parse(response.Body)!["detail"] ?? string.Empty, response.Body);
+        Assert.IsEmpty(machine.Invocations);
+    }
+
+    [TestMethod]
+    [DataRow("Long", null, "id=1&id=2")]
+    [DataRow("Long", null, "id=1&id=")]
+    [DataRow(null, "%", "id=1&id=2")]
+    [DataRow("OrderState", null, "id=1&id=2", DisplayName = "an Enum of the program")]
+    public async Task SeveralValuesForAParameterThatHoldsOne_AnswerBadRequest_NamingIt_AndRunNothing(string? type, string? hint, string query)
+    {
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
+        await using var pool = await PoolOfAsync(machine);
+        await using var app = await InMemoryAsync(pool, Declared(RDWebAnnotations.HttpGet, "one", Id(type, hint)));
+
+        AssertRefused("id", await app.GetAsync($"api/orders/one?{query}", TestContext.CancellationToken), machine);
+    }
+
+    [TestMethod]
+    [DataRow("String", null, "id=1&id=2")]
+    [DataRow("Variant", null, "id=1&id=2")]
+    [DataRow(null, null, "id=1&id=2", DisplayName = "no As clause")]
+    [DataRow(null, "$", "id=1&id=2")]
+    [DataRow("Long", null, "id=1,2", DisplayName = "one value that has a comma")]
+    public async Task SeveralValuesForText_AndOneValueForAnyType_ReachTheProcedure(string? type, string? hint, string query)
+    {
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
+        await using var pool = await PoolOfAsync(machine);
+        await using var app = await InMemoryAsync(pool, Declared(RDWebAnnotations.HttpGet, "text", Id(type, hint)));
+
+        var response = await app.GetAsync($"api/orders/text?{query}", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.NoContent, response.Status, response.Body);
+        Assert.AreEqual("1,2", (string?)machine.Invocations.Single().Arguments["id"]);
+    }
+
+    [TestMethod]
+    public async Task OnlyTheParametersTheQueryStringBinds_AreRefusedForSeveralValues_TheFirstDeclaredIsNamed()
+    {
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.Completed());
+        await using var pool = await PoolOfAsync(machine);
+        await using var app = await InMemoryAsync(pool, Declared(RDWebAnnotations.HttpPost, "{id}/lines",
+            new("id", "Long"), new("line", "Long"), new("page", "Long"), new("size", "Long")));
+
+        // the route binds id and the body binds line, whatever the query string gives them.
+        var refused = await app.PostAsync("api/orders/7/lines?id=1&id=2&line=1&line=2&size=1&size=2&page=1&page=2", "3", TestContext.CancellationToken);
+        AssertRefused("page", refused, machine);
+
+        var served = await app.PostAsync("api/orders/7/lines?id=1&id=2&line=1&line=2", "3", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.NoContent, served.Status, served.Body);
+        var arguments = machine.Invocations.Single().Arguments;
+        Assert.AreEqual("7", (string?)arguments["id"]);
+        Assert.AreEqual(3, (int?)arguments["line"]);
+    }
+
     [TestMethod]
     public async Task APostedJsonBody_BindsTheBodyParameter_AsTheJsonItHolds()
     {
