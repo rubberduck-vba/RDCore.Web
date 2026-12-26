@@ -85,6 +85,18 @@ environment only ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
 RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroot web/dist --urls http://localhost:5000
 ```
 
+### Memory
+
+The host uses .NET's server garbage collector, as ASP.NET Core applications do. That collector keeps a heap for each processor, and the memory that a burst
+of requests took can stay with the process after the burst.
+
+On a server with little memory, set the environment variable `DOTNET_gcServer` to `0` before the host starts. .NET then uses its workstation collector, which
+holds much less memory and can answer fewer requests under a heavy load. It is
+[a setting of .NET](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector), not of the host: `appsettings.json` and the command line do not
+set it.
+
+Each machine of the pool takes memory too: `RDWeb:Pool:MaxMachines` ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)) limits them.
+
 ### Execution Policy
 
 The program runs under the execution policy of the platform that composed it: `rdc compose` writes the policy of its `platform-settings.json` into the
