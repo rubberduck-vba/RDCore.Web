@@ -85,7 +85,7 @@ The registry's limits are its options. A registry whose options are out of range
 |---|---|---|---|
 |`MaxMachines`|`100`|`1` or more.|The machines kept at most.|
 |`IdleTimeout`|20 minutes|Positive, and at most 49 days.|How long a machine is kept without a request.|
-|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for its machine included. A run of the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) after it has the same limit of its own, from its start.|
+|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for its machine included. A run of the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) after it has the pool's `RequestTimeout` ([§6.1](#61-the-machine-pool)), from its start.|
 |`StopTimeout`|5 seconds|Positive, and at most 49 days with the timeout it follows.|How long a machine has to stop, past the deadline of its request or of its reset, before it is abandoned.|
 |`ResetTimeout`|5 seconds|Positive, and at most 49 days with `StopTimeout`.|How long the reset that ends a machine may take.|
 

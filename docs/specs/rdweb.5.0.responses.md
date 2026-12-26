@@ -75,7 +75,7 @@ The line has no description, path or argument. A run that a visitor interrupted 
 program chose ([§5.4](#54-results)).
 
 For a run-time error that the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) is asked about, this line takes the place of the one
-above, whatever the request answers:
+above, whatever the request answers. When the visitor leaves while the exception handler runs, the line is the one above.
 
 |The exception handler|Level|Line|
 |---|---|---|
