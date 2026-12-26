@@ -194,7 +194,7 @@ A column's value is read by its type.
 |`numeric`, `money`|`Decimal`. A `numeric` of `NaN`, or of more than 28 digits, is error 6.|
 |`text`, `character varying`, `character`, `uuid`, `name`, `xml`, `citext`, an enumerated type|`String`|
 |`bytea`|`Byte()`|
-|`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999.|
+|`date`|`Date` at midnight. The date `infinity` reads as 31 December 9999; `-infinity` and a year before 100 are error 6.|
 |`time`|`Date` on day 0.|
 |`timestamp`, `timestamp with time zone`|`Date`, in UTC for a type with a time zone. `infinity`, `-infinity` and a year before 100 are error 6.|
 |`json`, `jsonb`|The value of the JSON text ([§11.5](#115-json-columns)).|
@@ -249,6 +249,9 @@ End If
 A command that writes and returns rows may have been kept when `Execute` raises error 6, error 13 for a column, `dataTooManyRows`, or
 `dataCommandFailed` for a second result set.
 
+`dataUnavailable` can come after the command was sent, when the connection is lost: what it wrote may have been kept. The library never sends a command
+twice.
+
 ---
 ## 11.7 Host Options
 
@@ -274,6 +277,10 @@ never its value. The host starts when a server is down: nothing connects until `
 The library sets `Timezone=UTC`, `Include Error Detail=false`, `Log Parameters=false`, `Persist Security Info=false`, `Enlist=false` and
 the UTF-8 encoding (`Encoding`, `Client Encoding`), whatever the connection string says, and `Application Name=RDWeb` unless the string gives one. The
 command's time limit is the string's `Command Timeout`, 30 seconds unless given. TLS is required only when the string asks for it (`SSL Mode`).
+
+The pool keeps connections open between commands. After the server restarts, the first command on such a connection raises `dataUnavailable`. The pool
+then drops the others, and the next command opens a new one. `Keepalive=10` in the connection string finds closed connections within ten seconds, for one
+small message on each idle connection at that interval.
 
 > [!NOTE]
 > **Not implemented.** A program built as an executable has no databases: `Databases.Item` raises error 5.
@@ -352,16 +359,18 @@ These tests run on a PostgreSQL server, which the environment variable `RDWEB_TE
 
 |Rule|Test|
 |---|---|
-|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
+|Each type is read as the table says, and any other is error 13|`RDWebDatabaseIntegrationTests.EachType_IsReadAsItsValue`, `RDWebDatabaseEndToEndTests.ADateOrTimestampBeforeTheYear100_OrMinusInfinity_IsError6`, `RDWebDatabaseIntegrationTests.AValueOutOfRange_IsError6_AndAColumnOfAnyOtherType_IsError13_NamingTheColumnAndItsType`, `RDWebDatabaseEndToEndTests.EachTypeOfColumn_IsReadAsRDVBAsValue`|
 |Each value is sent as its type|`RDWebDatabaseIntegrationTests.EachValue_IsSentAsItsType_AndComesBackEqual`, `RDWebDatabaseEndToEndTests.EachValueOfRDVBA_IsSentAsItsType_AndReadBack`|
 |A value in a place of another type, and `NULL`|`RDWebDatabaseIntegrationTests.AValue_InAPlaceOfAnotherType_IsConvertedOrRefusedByTheServer`, `RDWebDatabaseIntegrationTests.Null_IsStoredByAColumnOfAnyType_AndIsEqualToNoRow`|
 |A `Date` keeps its digits, whatever the machine's time zone|`RDWebDatabaseEndToEndTests.ADate_IsStoredWithItsOwnDigits_FromAMachineThatIsNotInUtc`|
 |A name with no value is not sent, and a text is never read as SQL|`RDWebDatabaseIntegrationTests.ANameWithNoValue_IsNotSent_AndATextIsStoredAsItIs_WhateverSqlItHas`|
 |The names are found where the server finds them|`RDWebDatabaseIntegrationTests.TheNames_AreFoundWhereTheServerFindsThem_WhateverItsSettingForStrings`|
 |Several statements, and the rows a command changed|`RDWebDatabaseIntegrationTests.SeveralStatements_MayReturnOneResultSet_AndUseNoParameter`, `RDWebDatabaseIntegrationTests.Affected_IsTheNumberOfRowsTheCommandChanged`|
-|Each failure is its `DataError`, and its verbose text has no value|`RDWebDatabaseIntegrationTests.AnErrorTheServerRaisesForAValue_IsItsDataError_AndItsVerboseTextHasNoValue`, `RDWebDatabaseIntegrationTests.AMistakeInTheSql_IsToldInTheServersWords_WithTheParametersByTheirNames`|
+|Each failure is its `DataError`, and its verbose text has no value|`RDWebDatabaseIntegrationTests.AnErrorTheServerRaisesForAValue_IsItsDataError_AndItsVerboseTextHasNoValue`, `RDWebDatabaseIntegrationTests.AMistakeInTheSql_IsToldInTheServersWords_WithTheParametersByTheirNames`, `RDWebDatabaseIntegrationTests.ARoleWithoutTheRight_IsRefusedAsAFailedCommand_WithoutTheServersMessage`|
 |A timeout, a lock, and a server that is not there|`RDWebDatabaseIntegrationTests.ACommandPastItsTimeLimit_AndALockThatIsHeld_AreTimeouts`, `RDWebDatabaseIntegrationTests.AServerThatCannotBeReached_OrLeaves_IsUnavailable_AndIsNamedByNoText`|
 |`MaxRows`, and the settings the library makes|`RDWebDatabaseIntegrationTests.MoreRowsThanMaxRows_IsAnError_AndTheRestIsNotRead`, `RDWebDatabaseIntegrationTests.TheLibrarysSettings_WinOverTheConnectionStrings_ItsOptionsIncluded`|
+|Connections the server ended while idle cost one command|`RDWebDatabaseIntegrationTests.ConnectionsTheServerEndedWhileIdle_CostOneCommand_WhichIsNotSentAgain`|
+|Commands that run at the same time each have their own values and rows|`RDWebDatabaseIntegrationTests.TwoCommandsAtTheSameTime_HaveEachItsOwnValuesAndRows`|
 |What a command leaves on its connection|`RDWebDatabaseIntegrationTests.WhatACommandLeavesInItsSession_IsGoneForTheNext_AndALockIsHeldUntilThen`|
 |The examples of this page|`RDWebDatabaseEndToEndTests.TheExamplesOfThePage_Run`, `RDWebDatabaseEndToEndTests.ANote_IsTheSignedInUsers_WhateverItsBodySays_AndAUserWithNoIdHasNone`|
 |A call that is not sent changes nothing, and arguments can be named|`RDWebDatabaseEndToEndTests.ACallThatIsNotSent_IsItsError_AndNoRowChanges`|
