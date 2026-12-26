@@ -109,8 +109,12 @@ The argument is a string literal: the endpoint's route, under the controller's.
 ### Static Semantics
 
 The annotation declares an endpoint for the HTTP `GET` method, served by the procedure immediately below it. Its route is made as
-[§3.2](rdweb.3.0.routes.md#32-endpoint-routes) describes. A `GET` endpoint has no body parameter: every parameter is bound from the route or the query
-string.
+[§3.2](rdweb.3.0.routes.md#32-endpoint-routes) describes. A `GET` endpoint has no body parameter: the route and the query string bind every parameter
+that RDWeb does not give by its type ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+
+The value of an address is text, so a parameter of a `GET` endpoint whose type is a class, `Object`, an array or a user-defined type is
+[RDW00010](../diagnostics/rdw00010.md), an error, and the host does not start. A `ParamArray`, and an `Optional` parameter that no route names, are
+allowed.
 
 ### Runtime Semantics
 
@@ -123,6 +127,7 @@ and runs nothing.
 |---|---|
 |[`RDWebAnnotations.HttpGet`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpGet)|The annotation's name.|
 |[`RDWebAnnotations.HttpMethodOf`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpMethodOf*)|`GET` for `HttpGet`, without regard to case.|
+|[`ClassParameterOfGetAnalyzer`](xref:RDCore.Web.Diagnostics.ClassParameterOfGetAnalyzer)|Reports, in the editor, a parameter that no address can give a value to.|
 
 ---
 ## 2.3 `'@HttpPost`
@@ -442,6 +447,8 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |Rule|Test|
 |---|---|
 |`'@HttpGet` serves `GET`, on the controller's route and its own|`RDWebEndpointTests.AnHttpGetAnnotation_ServesTheProcedureForGet_OnTheControllersRouteAndItsOwn`|
+|A parameter of a `GET` that no address can give a value to is `RDW00010` and refuses the start|`RDWebClassParametersTests.AParameterNoAddressFills_IsAnErrorInTheEditor_AndRefusesTheStart`, `RDWebClassParametersTests.AGetOfABlockOfAFile_IsReportedAtItsLine_AndTheStartNamesTheBlock`, `RDWebHostApplicationTests.AGetWithAParameterOfAClass_IsAStartupError_BeforeProgramRun_AndMakesNoMachine`|
+|A parameter that an address or RDWeb fills, or that the procedure runs without, is allowed|`RDWebClassParametersTests.AParameterAnAddressOrRDWebFills_IsLeftAlone_AndNoSchemaIsAskedFor`, `RDWebClassParametersTests.AParameterTheProcedureRunsWithout_IsLeftAlone_AndNoSchemaIsAskedFor`, `RDWebClassParametersTests.AnEnum_OrATypeThatDidNotResolve_IsLeftAlone`|
 |`'@HttpPost` serves `POST`|`RDWebEndpointTests.AnHttpPostAnnotation_ServesTheProcedureForPost`|
 |`'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead` and `'@HttpOptions` serve their methods|`RDWebEndpointTests.EachRestVerbsAnnotation_ServesTheProcedureForItsMethod_OnItsRoute`|
 |A request of each method runs the controller's action, with the body its method binds, and its value is the response|`RDWebHostDispatchTests.ARequestOfEachVerb_RunsTheControllersActionOfItsAnnotation_WithTheBodyItBinds_AndItsValueIsTheResponse`, and in RD-VBA, from a composed project: `RDWebHostedControllerTests.EachVerbsAction_RunsInRDVBA_WithTheBodyItsVerbBinds_AndItsValueIsTheResponse`, `RDWebHostedControllerTests.AHeadOfAnAction_RunsIt_AndAnswersItsStatusWithNoBody`|

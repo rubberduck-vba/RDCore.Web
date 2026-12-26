@@ -50,6 +50,9 @@ The request's query string: `?format=short`.
 A query string value binds to the parameter of its name that the route does not bind, as a JSON string. A query string value that names no parameter
 binds nothing. A name given more than once binds its values joined by commas: `?tag=a&tag=b` binds `"a,b"`.
 
+A route or query string value is text, so it never fills a parameter whose type is a class. The host does not start on a `GET` action that needs one
+([RDW00010](../diagnostics/rdw00010.md)).
+
 ---
 ## 4.3 Request Body
 

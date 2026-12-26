@@ -14,5 +14,7 @@
   href: rdw00008.md
 - name: "RDW00009: Illegal '@Authorize"
   href: rdw00009.md
+- name: "RDW00010: Class parameter of a GET"
+  href: rdw00010.md
 - name: "RDW00011: Service registration that provides nothing"
   href: rdw00011.md
