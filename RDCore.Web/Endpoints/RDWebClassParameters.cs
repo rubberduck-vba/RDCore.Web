@@ -9,7 +9,8 @@ using System.Globalization;
 namespace RDCore.Web.Endpoints;
 
 // a parameter of an action served for GET that no address can give a value to (RDW00010): its type is a class, Object, an array or a user-defined type, and
-// RDWeb doesn't fill it. Every GET request would fail, so the host refuses to start (CheckAsync).
+// RDWeb doesn't fill it. Every GET request would fail, so the host refuses to start (CheckAsync) and the editor reports it (ClassParameterOfGetAnalyzer):
+// both ask Of.
 internal static class RDWebClassParameters
 {
     // each such parameter of the action once, with what to say of it. typeOf is the host's binding of a parameter's declared type: the kind, of its elements
