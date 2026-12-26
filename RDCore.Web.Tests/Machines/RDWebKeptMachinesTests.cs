@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
@@ -168,6 +169,43 @@ public sealed class RDWebKeptMachinesTests
         Assert.AreEqual(outcome, answer.Result?.Outcome);
         Assert.HasCount(2, maker[0].Invocations);
         Assert.IsFalse(maker[0].IsDisposed);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AMachineWhoseProgramAnErrorEnded_IsDisposed_AndItsKeyCanMakeAnother()
+    {
+        var ended = ProgramInvocationResult.RuntimeError(5, "Invalid procedure call or argument", "VBR00005") with { EndedProgram = true };
+        var made = 0;
+        var maker = new ScriptedProgram(() => Answering(Interlocked.Increment(ref made) == 1 ? ended : ProgramInvocationResult.Completed()));
+        await using var kept = new RDWebKeptMachines(maker, Options);
+
+        var answer = await MakeAsync(kept);
+        var next = await InvokeAsync(kept);
+
+        Assert.AreSame(ended, answer.Result, "the request is answered with the error");
+        Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, next.Status);
+        await maker[0].AssertDisposedAsync("a machine whose program ended is disposed", Token);
+        Assert.AreEqual(RDWebKeptMachineStatus.Served, (await MakeAsync(kept)).Status);
+        Assert.HasCount(2, maker.Made);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    [DataRow(null, 1)]
+    [DataRow(false, 0)]
+    public async Task AMachineThatDoesNotSayWhetherItsProgramEnded_IsKept_AndTheLogSaysSoOnce(bool? ended, int warnings)
+    {
+        var maker = new ScriptedProgram(() => Answering(ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013") with { EndedProgram = ended }));
+        var log = new WarningLog();
+        await using var kept = new RDWebKeptMachines(maker, Options, logger: log);
+
+        await MakeAsync(kept);
+        await InvokeAsync(kept);
+
+        Assert.HasCount(2, maker[0].Invocations);
+        Assert.IsFalse(maker[0].IsDisposed);
+        Assert.HasCount(warnings, log.Warnings);
     }
 
     [TestMethod]
@@ -615,6 +653,23 @@ public sealed class RDWebKeptMachinesTests
 
         Assert.AreEqual(ExecutionOutcome.Completed, made.Result?.Outcome);
         Assert.AreEqual(ExecutionOutcome.Completed, later.Result?.Outcome);
+    }
+
+    private sealed class WarningLog : ILogger
+    {
+        public ConcurrentQueue<string> Warnings { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Enqueue(formatter(state, exception));
+            }
+        }
     }
 
     private static ProgramInvocationResult ResultOf(ExecutionOutcome outcome) => outcome switch

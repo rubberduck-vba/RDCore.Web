@@ -27,6 +27,9 @@
   <data name="KeptMachines_InvalidLimit" xml:space="preserve">
     <value>Un registre de machines gardées contient au moins une machine, et chacun de ses délais est positif et, avec le délai d'arrêt, d'au plus 49 jours.</value>
   </data>
+  <data name="KeptMachines_EndedProgramNotSaid" xml:space="preserve">
+    <value>Le moteur d'exécution ne dit pas si une erreur a mis fin au programme : un programme gardé peut donc continuer avec son état effacé. Mettez la plateforme à jour.</value>
+  </data>
   <data name="Pool_NoMachineInTime" xml:space="preserve">
     <value>Aucune machine n'était libre avant l'échéance de la requête.</value>
   </data>
