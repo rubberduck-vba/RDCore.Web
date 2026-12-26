@@ -50,6 +50,7 @@ public sealed class RDWebClassParametersTests
             "Scripting.Dictionary" => As("Dictionary", ClassOf("Dictionary"), "Scripting"),
             "RDWeb.Session" => As("Session", ClassOf("Session"), "RDWeb"),
             "RDWeb.RequestContext" => As("RequestContext", ClassOf("RequestContext"), "RDWeb"),
+            "RDWeb.Configuration" => As("Configuration", ClassOf("Configuration"), "RDWeb"),
             "RequestContext" => As("RequestContext", ClassOf("RequestContext")),
             "Object" => As("Object", VBObjectType.TypeInfo),
             "Point" => As("Point", new VBUserDefinedType(ClassModule("Point"), [])),
@@ -180,6 +181,7 @@ public sealed class RDWebClassParametersTests
     [DataRow("")]
     [DataRow("RDWeb.RequestContext")]
     [DataRow("RequestContext")]
+    [DataRow("RDWeb.Configuration")]
     public async Task AParameterAnAddressOrRDWebFills_IsLeftAlone_AndNoSchemaIsAskedFor(string declared)
     {
         Written[] parameters = [Declared("filter", declared)];
