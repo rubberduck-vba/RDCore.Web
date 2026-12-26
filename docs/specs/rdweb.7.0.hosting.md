@@ -209,8 +209,9 @@ library need no registration, and an action's parameter is given them too. Neith
 Without `RDWeb.`, each name is the library's class unless the program has a module of that name. The host reads its configuration once, when it starts:
 a setting that changes later is read at the next start.
 
-A class named `RequestContext` or `Configuration` in a project that the program references is written with that project's name, as in
-`As Common.Configuration`. RDWeb takes the name alone for the library's class.
+A parameter of a class named `RequestContext` or `Configuration` in a referenced project is declared with that project's name, as in
+`As Common.Configuration`. RDWeb takes the name alone for the library's class. When the `.rdproj` lists that project before `RDWeb` in `References`, the
+name alone declares the project's class, and a request that needs the parameter answers `500` with run-time error 13.
 
 ### Runtime Semantics
 
