@@ -390,13 +390,17 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
         if (type is not null)
         {
-            return runtime.Error(InvalidProcedureCallOrArgument, string.Format(CultureInfo.CurrentUICulture, RDWebCallResources.Service_NotText, type.Name),
-                Library, call.Request.CallSite, call.Request.Describe());
+            return Refused(call, RDWebCallResources.Service_NotText, type.Name);
         }
 
         if (TextOrClass(call, 2, out var factory, out var made) is { } noFactory)
         {
             return noFactory;
+        }
+
+        if (name.Length == 0)
+        {
+            return Refused(call, RDWebCallResources.Name_Empty, call.Request.Member.Name);
         }
 
         var isSingleton = lifetime == Singleton;
@@ -412,13 +416,13 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             }
             else
             {
-                return call.InvalidArgument($"the factory is an object of {made.Name}, and a service is made of the class: write \"{made.Name}\", in quotes");
+                return Refused(call, RDWebCallResources.Service_ObjectFactory, call.Request.Member.Name, name, made.Name);
             }
         }
 
-        if (name.Length == 0 || factory.Length == 0)
+        if (factory.Length == 0)
         {
-            return call.InvalidArgument("a service needs a name and a factory");
+            return Refused(call, RDWebCallResources.Service_NoFactory, call.Request.Member.Name, name);
         }
 
         services.Registrations.Add((name, lifetime, factory, made is null ? "factory" : isSingleton ? "instance" : "class"));
@@ -457,12 +461,17 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
 
     // a policy is met by a role, a claim, or a claim of a value, of a user its scheme signs in: a name, and a role, a claim or a scheme, are required, and
     // a value is a claim's.
-    private static RuntimeSemanticsEvaluationResult Policy(ExtensionCall call, RDWebAuthorizationBuilder authorization)
+    private RuntimeSemanticsEvaluationResult Policy(ExtensionCall call, RDWebAuthorizationBuilder authorization)
     {
         var (name, role, claim, value, scheme) = (String(call, 1), String(call, 2), String(call, 3), String(call, 4), String(call, 5));
-        if (name.Length == 0 || (role.Length == 0 && claim.Length == 0 && scheme.Length == 0) || (value.Length != 0 && claim.Length == 0))
+        if (name.Length == 0)
         {
-            return call.InvalidArgument("a policy needs a name, and a role, a claim or a scheme; a claim value needs its claim");
+            return Refused(call, RDWebCallResources.Name_Empty, call.Request.Member.Name);
+        }
+
+        if ((role.Length == 0 && claim.Length == 0 && scheme.Length == 0) || (value.Length != 0 && claim.Length == 0))
+        {
+            return Refused(call, RDWebCallResources.Policy_Incomplete, name);
         }
 
         authorization.Policies.Add((name, role, claim, value, scheme));
@@ -470,16 +479,22 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
     }
 
     // a name the call records, which is required.
-    private static RuntimeSemanticsEvaluationResult Recorded(ExtensionCall call, string name, Action<string> record)
+    private RuntimeSemanticsEvaluationResult Recorded(ExtensionCall call, string name, Action<string> record)
     {
         if (name.Length == 0)
         {
-            return call.InvalidArgument("the name is empty");
+            return Refused(call, RDWebCallResources.Name_Empty, call.Request.Member.Name);
         }
 
         record(name);
         return Success(VBVoidValue.Void);
     }
+
+    // error 5 of a call Program.Run makes, whose description says what to write: the host's startup error shows it. The text quotes a class of the program
+    // or the name a registration is made under, and no other argument, which can be a setting's value.
+    private RuntimeSemanticsEvaluationResult Refused(ExtensionCall call, string format, params object[] values)
+        => runtime.Error(InvalidProcedureCallOrArgument, string.Format(CultureInfo.CurrentUICulture, format, values), Library, call.Request.CallSite,
+            call.Request.Describe());
 
     private RuntimeSemanticsEvaluationResult Made(int statusCode, string location, string detail, VBTypedValue? body)
         => Kept(new RDWebResult(statusCode, location, detail), body);
