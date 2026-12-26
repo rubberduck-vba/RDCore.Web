@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Model.Types;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.Web.Endpoints;
@@ -186,11 +187,14 @@ internal sealed class RDWebDispatchPlanner
         return RDWebParameters.ReturnsResult(function, _moduleNames.Contains)
             && parameters is [var request, var number, var description]
             && RDWebParameters.IsRequestContext(request, _moduleNames.Contains)
-            && RDWebParameters.IsDeclaredAs(number, "Long")
-            && RDWebParameters.IsDeclaredAs(description, "String")
+            && IsDeclared(module, number, VBTypeNames.VBLong)
+            && IsDeclared(module, description, VBTypeNames.VBString)
                 ? new RDWebExceptionHandler(module.Name, function.Name, request.Name, number.Name, description.Name)
                 : throw Refused(RDWebResources.Startup_ExceptionHandlerShape, $"{module.Name}.{function.Name}");
     }
+
+    private static bool IsDeclared(RDWebProgramModule module, ParameterDeclarationNode parameter, string type)
+        => string.Equals(module.SyntaxTree!.GetDeclaredTypeName(parameter), type, StringComparison.OrdinalIgnoreCase);
 
     // how a service Program.Run registers is made: by the function it names, Module.Function, or, for a class, by the class's Create, on its default
     // instance, or with New when the class has no Create that makes its object. A class is named by its default instance or in text. An object that is the
@@ -283,7 +287,7 @@ internal sealed class RDWebDispatchPlanner
         for (var index = 0; index < _configuration.Filters.Length; index++)
         {
             var (module, function) = StandardFunctionOf(_modules, _configuration.Filters[index]);
-            guards.Add(new ProgramCall($"filter:{index}", module.Name, function.Name, ArgumentsOf(plan, function, $"{module.Name}.{function.Name}", [])));
+            guards.Add(new ProgramCall($"filter:{index}", module.Name, function.Name, ArgumentsOf(plan, module, function, $"{module.Name}.{function.Name}", [])));
         }
 
         var controller = ModuleOf(_modules, endpoint.ModuleName)!;
@@ -297,7 +301,7 @@ internal sealed class RDWebDispatchPlanner
                 : null;
             var name = named is { Length: > 0 } ? named : RDWebServiceReader.DefaultFactory;
             var function = FunctionOf(controller, name, controller.Name);
-            factory = new ProgramFactoryCall(function.Name, ArgumentsOf(plan, function, $"{controller.Name}.{function.Name}", []));
+            factory = new ProgramFactoryCall(function.Name, ArgumentsOf(plan, controller, function, $"{controller.Name}.{function.Name}", []));
         }
 
         var invocation = new ProgramInvocation(endpoint.ModuleName, endpoint.ProcedureName, ImmutableDictionary<string, JsonNode?>.Empty)
@@ -343,14 +347,15 @@ internal sealed class RDWebDispatchPlanner
 
     // a function's arguments: each parameter given the service its declared type names. needing is the chain of services being made, which the function is
     // the factory of the last of, for a cycle and for a singleton's.
-    private ImmutableArray<ProgramArgument> ArgumentsOf(Plan plan, MemberDeclarationNode function, string owner, ImmutableArray<Maker> needing)
+    private ImmutableArray<ProgramArgument> ArgumentsOf(Plan plan, RDWebProgramModule module, MemberDeclarationNode function, string owner,
+        ImmutableArray<Maker> needing)
         => [.. function.Children.OfType<ParameterDeclarationNode>()
-            .Select(parameter => (ProgramArgument)new ProgramCallArgument(parameter.Name, CallOf(plan, parameter, owner, needing)))];
+            .Select(parameter => (ProgramArgument)new ProgramCallArgument(parameter.Name, CallOf(plan, module, parameter, owner, needing)))];
 
     // the call whose value a parameter is given, planned when it is not yet.
-    private string CallOf(Plan plan, ParameterDeclarationNode parameter, string owner, ImmutableArray<Maker> needing)
+    private string CallOf(Plan plan, RDWebProgramModule module, ParameterDeclarationNode parameter, string owner, ImmutableArray<Maker> needing)
     {
-        if (RDWebParameters.ObjectTypeOf(parameter) is not { } type)
+        if (RDWebParameters.ObjectTypeOf(module.SyntaxTree!, parameter) is not { } type)
         {
             throw Refused(RDWebResources.Startup_NonObjectParameter, parameter.Name, owner);
         }
@@ -394,9 +399,13 @@ internal sealed class RDWebDispatchPlanner
             return name;
         }
 
-        var arguments = maker.Procedure is { } procedure
-            ? ArgumentsOf(plan, FunctionOf(ModuleOf(_modules, maker.Module)!, procedure, maker.Module), $"{maker.Module}.{procedure}", needing.Add(maker))
-            : [];
+        ImmutableArray<ProgramArgument> arguments = [];
+        if (maker.Procedure is { } procedure)
+        {
+            var made = ModuleOf(_modules, maker.Module)!;
+            arguments = ArgumentsOf(plan, made, FunctionOf(made, procedure, maker.Module), $"{maker.Module}.{procedure}", needing.Add(maker));
+        }
+
         plan.Calls.Add(new ProgramCall(name, maker.Module, maker.Procedure, arguments, MachineHeld: maker.Lifetime is RDWebServiceLifetime.Singleton));
         return name;
     }

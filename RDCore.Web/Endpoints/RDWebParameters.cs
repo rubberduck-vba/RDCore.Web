@@ -1,6 +1,8 @@
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Expressions;
+using RDCore.SDK.Model.Types;
+using RDCore.Web.Services;
 
 namespace RDCore.Web.Endpoints;
 
@@ -16,24 +18,20 @@ internal static class RDWebParameters
     // the library's name, as a type's qualifier writes it.
     public const string Library = "RDWeb";
 
-    // the intrinsic types of MS-VBAL §2.1, as a declaration names them.
-    private static readonly HashSet<string> IntrinsicTypes = new(StringComparer.OrdinalIgnoreCase)
+    // the name of the object type a parameter of the module is declared as (As IOrderRepository, As RDWeb.RequestContext: its last part); null for a
+    // parameter that is not of an object type: an array, a ParamArray, or one whose declared type is intrinsic, alone or as VBA's, and not Object.
+    public static string? ObjectTypeOf(ModuleNode module, ParameterDeclarationNode parameter)
     {
-        "Boolean", "Byte", "Integer", "Long", "LongLong", "LongPtr", "Single", "Double", "Currency", "Decimal", "Date", "String", "Variant", "Any",
-    };
-
-    // the name of the object type a parameter is declared as (As IOrderRepository, As RDWeb.RequestContext: its last part); null for a parameter that is
-    // not of an object type: one declared with no As clause, a type hint or an intrinsic type, an array, or a ParamArray.
-    public static string? ObjectTypeOf(ParameterDeclarationNode parameter)
-    {
-        if (parameter.IsParamArray || parameter.IsArray || parameter.TypeHint is not null
-            || parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is not { IsArrayDef: false, FixedLength: null } declared)
+        if (parameter.IsParamArray || parameter.IsArray)
         {
             return null;
         }
 
-        var isVba = declared.QualifierName is null || string.Equals(declared.QualifierName, "VBA", StringComparison.OrdinalIgnoreCase);
-        return IntrinsicTypes.Contains(declared.TypeName) && isVba ? null : declared.TypeName;
+        var type = module.GetDeclaredTypeName(parameter);
+        var unqualified = type.StartsWith("VBA.", StringComparison.OrdinalIgnoreCase) ? type["VBA.".Length..] : type;
+        return IntrinsicVBTypes.IsIntrinsic(unqualified) && !string.Equals(unqualified, VBTypeNames.VBObject, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : RDWebServiceNames.LastPartOf(type);
     }
 
     // whether a parameter is declared as the library's RequestContext: As RDWeb.RequestContext, or As RequestContext when the program has no module of
@@ -46,14 +44,9 @@ internal static class RDWebParameters
         => IsDeclaredAs(parameter, Configuration, isProgramModule);
 
     private static bool IsDeclaredAs(ParameterDeclarationNode parameter, string name, Func<string, bool> isProgramModule)
-        => ObjectTypeOf(parameter) is not null && IsLibraryClass(parameter.Children.OfType<AsTypeExpressionNode>().First(), name, isProgramModule);
-
-    // whether a parameter is declared as the intrinsic type, alone or as VBA's: no array, ParamArray or type hint.
-    public static bool IsDeclaredAs(ParameterDeclarationNode parameter, string intrinsic)
-        => !parameter.IsParamArray && !parameter.IsArray && parameter.TypeHint is null
+        => parameter is { IsArray: false, IsParamArray: false }
             && parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is { IsArrayDef: false, FixedLength: null } declared
-            && string.Equals(declared.TypeName, intrinsic, StringComparison.OrdinalIgnoreCase)
-            && (declared.QualifierName is null || string.Equals(declared.QualifierName, "VBA", StringComparison.OrdinalIgnoreCase));
+            && IsLibraryClass(declared, name, isProgramModule);
 
     // whether a Function is declared as the library's Result, whose status and body are the response's when the request is dispatched: As RDWeb.Result,
     // or As Result when the program has no module of that name of its own.

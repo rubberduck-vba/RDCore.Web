@@ -2,7 +2,6 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Declarations;
-using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Semantics;
 using RDCore.Web.Endpoints;
@@ -25,17 +24,12 @@ namespace RDCore.Web.Diagnostics;
 /// <para>
 /// A parameter is of an object type when it is declared as a class, an interface or <c>Object</c>, and is not an array. With the host's facts of the module, its
 /// declared type is the resolved one (<see cref="DeclaredTypeKind"/>); a type that did not resolve is not reported. Without them, it is read from the
-/// declaration: a parameter with no <c>As</c> clause (a <c>Variant</c>), a type character, an intrinsic type, an array or a <c>ParamArray</c> is reported.
+/// declaration: an array, a <c>ParamArray</c> or a parameter of an intrinsic type other than <c>Object</c> is reported, whether its <c>As</c> clause names the
+/// type, or its type character or a <c>Def&lt;Type&gt;</c> directive does; with none of them it is a <c>Variant</c>.
 /// </para>
 /// </remarks>
 public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
 {
-    // the intrinsic types of MS-VBAL §2.1, as a declaration names them; a String * n is a String.
-    private static readonly HashSet<string> IntrinsicTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Boolean", "Byte", "Integer", "Long", "LongLong", "LongPtr", "Single", "Double", "Currency", "Decimal", "Date", "String", "Variant", "Any",
-    };
-
     /// <inheritdoc/>
     public IReadOnlyList<RDCoreDiagnosticCode> Codes => [RDWebDiagnostics.NonObjectFactoryParameter];
 
@@ -54,7 +48,7 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
             yield break;
         }
 
-        foreach (var parameter in factory.Children.OfType<ParameterDeclarationNode>().Where(parameter => !IsObject(context, factory, parameter)))
+        foreach (var parameter in factory.Children.OfType<ParameterDeclarationNode>().Where(parameter => !IsObject(context, module, factory, parameter)))
         {
             yield return new AnalyzerFinding(RDWebDiagnostics.NonObjectFactoryParameter, parameter.NameRange ?? parameter.SourceLocation.Range,
                 DiagnosticSeverity.Error, AnalyzerMessages.Format(RDWebResources.NonObjectFactoryParameter_Message, parameter.Name, factory.Name));
@@ -76,7 +70,7 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
         return annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.Service)) ? RDWebServiceReader.DefaultFactory : null;
     }
 
-    private static bool IsObject(ModuleAnalysisContext context, MemberDeclarationNode factory, ParameterDeclarationNode parameter)
+    private static bool IsObject(ModuleAnalysisContext context, ModuleNode module, MemberDeclarationNode factory, ParameterDeclarationNode parameter)
     {
         if (parameter.IsParamArray || parameter.IsArray)
         {
@@ -91,9 +85,6 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
             return (fact.TypeKind is null or DeclaredTypeKind.Object or DeclaredTypeKind.Class) && !fact.IsArray;
         }
 
-        var declared = parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault();
-        return parameter.TypeHint is null && declared is { IsArrayDef: false, FixedLength: null }
-            && !(IntrinsicTypes.Contains(declared.TypeName)
-                && (declared.QualifierName is null || string.Equals(declared.QualifierName, "VBA", StringComparison.OrdinalIgnoreCase)));
+        return RDWebParameters.ObjectTypeOf(module, parameter) is not null;
     }
 }
