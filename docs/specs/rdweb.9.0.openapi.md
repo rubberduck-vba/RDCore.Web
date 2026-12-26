@@ -121,7 +121,7 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |The responses are those the host answers with: `400` for an endpoint that binds a parameter, `415` for one with a body parameter|`RDWebOpenApiTests.TheResponses_AreThoseTheHostAnswersWith`|
 |A composed project's document has an operation for each verb of its actions, and its Swagger UI page is served|`RDWebHostedControllerTests.TheOpenApiDocument_HasAnOperationForEachVerbOfTheProject_AndItsSwaggerPageIsServed`|
 |A kept machine's key that names no parameter is a string path parameter|`RDWebOpenApiTests.AKeptMachinesKey_ThatNamesNoParameter_IsAStringPathParameter`|
-|A `Function` declared `As RDWeb.Result` returns a result, and so does one `As Result`, unless the program has a module named `Result` or its own module has a `Type` or an `Enum` of that name|`RDWebEndpointReaderTests.AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheNameIsATypeOfTheProgram`|
+|A `Function` declared `As RDWeb.Result` returns a result. So does one declared `As Result`, unless the program has a module of that name, or the function's module has an `Enum` or a `Type` of that name|`RDWebEndpointReaderTests.AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheNameIsATypeOfTheProgram`|
 |The host serves the document, with the program's schemas|`RDWebHostApplicationTests.TheOpenApiDocument_IsServed_WithTheProgramsSchemas`|
 |The host serves the Swagger UI page, which reads the document|`RDWebHostApplicationTests.TheSwaggerPage_IsServed_WithTheDocument`|
 |The document and its page are served in Development, and as `RDWeb:OpenApi` says when it is given|`RDWebHostApplicationTests.TheDocumentAndItsSwaggerPage_AreServedInDevelopment_OrAsOpenApiSays`|
