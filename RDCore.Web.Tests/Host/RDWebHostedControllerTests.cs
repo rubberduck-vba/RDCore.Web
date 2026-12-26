@@ -65,6 +65,7 @@ public sealed class RDWebHostedControllerTests
     [TestMethod]
     [DataRow("api/orders/7?format=long", "\"order 70 (long)\"")]
     [DataRow("api/orders/7", "\"order 70 (short)\"")]
+    [DataRow("api/orders/7?format=long&format=wide", "\"order 70 (long,wide)\"", DisplayName = "a String given twice")]
     public async Task AGetAction_RunsInRDVBA_WithItsRouteAndQueryArguments_AndItsValueIsTheResponse(string path, string expected)
     {
         var (status, mediaType, body) = await SendAsync(HttpMethod.Get, path);
@@ -146,6 +147,7 @@ public sealed class RDWebHostedControllerTests
     [DataRow("GET", "api/orders/abc", null, "id")]
     [DataRow("GET", "api/orders/99999999999", null, "id")]
     [DataRow("POST", "api/orders/7/lines?twice=maybe", """{ "Item": "duck", "Quantity": 3 }""", "twice")]
+    [DataRow("POST", "api/orders/7/lines?twice=1&twice=2", """{ "Item": "duck", "Quantity": 3 }""", "twice", DisplayName = "a Boolean given twice")]
     [DataRow("POST", "api/orders/7/lines", """{ "Item": "duck", "Quantity": "x" }""", "line")]
     [DataRow("POST", "api/orders/7/lines", """{ "Item": "duck", "Quantity": null }""", "line")]
     [DataRow("POST", "api/orders/7/lines", "[]", "line")]

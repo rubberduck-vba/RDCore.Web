@@ -72,6 +72,7 @@ internal static class RDWebRequests
     {
         var request = context.Request;
         var arguments = ImmutableDictionary.CreateBuilder<string, JsonNode?>(StringComparer.OrdinalIgnoreCase);
+        List<string>? givenSeveral = null;
         foreach (var parameter in endpoint.Parameters.Except(endpoint.ContextParameters, StringComparer.OrdinalIgnoreCase))
         {
             if (endpoint.RouteParameters.Contains(parameter))
@@ -84,6 +85,10 @@ internal static class RDWebRequests
             else if (request.Query.TryGetValue(parameter, out var values) && values.Count > 0)
             {
                 arguments[parameter] = JsonValue.Create(values.ToString());
+                if (values.Count > 1 && endpoint.SingleValueParameters.Contains(parameter))
+                {
+                    (givenSeveral ??= []).Add(parameter);
+                }
             }
         }
 
@@ -103,6 +108,14 @@ internal static class RDWebRequests
             }
 
             arguments[body] = json;
+            givenSeveral?.Remove(body);
+        }
+
+        // several values joined by commas can convert to one that nobody sent: "1,2" is 12 to a Long. They are counted here, where they are still apart.
+        if (givenSeveral is [var refused, ..])
+        {
+            await ValueNotValid(refused).ExecuteAsync(context);
+            return;
         }
 
         var invocation = dispatch?.InvocationOf(RequestOf(context, dispatch.Claims), arguments.ToImmutable())
@@ -295,15 +308,17 @@ internal static class RDWebRequests
             : Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
     }
 
+    // an argument of the request that its parameter does not take is the visitor's mistake: the answer names the parameter as the program declares it, and
+    // has neither the value nor the run-time error.
+    private static IResult ValueNotValid(string parameter) => Results.Problem(
+        detail: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Request_ValueNotValid, parameter),
+        statusCode: StatusCodes.Status400BadRequest);
+
     private static IResult ResponseOf(HttpContext context, RDWebEndpoint endpoint, ProgramInvocationResult result) => result switch
     {
         { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", JsonContentType),
         { Outcome: ExecutionOutcome.Completed } => Results.NoContent(),
-        // an argument of the request that its parameter does not take is the visitor's mistake: the answer names the parameter as the program declares it,
-        // and has neither the value nor the run-time error.
-        { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: { } parameter } => Results.Problem(
-            detail: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Request_ValueNotValid, parameter),
-            statusCode: StatusCodes.Status400BadRequest),
+        { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: { } parameter } => ValueNotValid(parameter),
         { Outcome: ExecutionOutcome.RuntimeError } => Failure(context, endpoint, result, Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status500InternalServerError,

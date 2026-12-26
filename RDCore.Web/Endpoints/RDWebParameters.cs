@@ -36,6 +36,13 @@ internal static class RDWebParameters
         return IntrinsicTypes.Contains(declared.TypeName) && isVba ? null : declared.TypeName;
     }
 
+    // whether a parameter takes one value of a query string, and never the text that joins several: any but a String and a Variant, by the type its module
+    // writes for it. An Enum, a class or any other name is not one of the two, whatever it names.
+    public static bool IsSingleValue(ParameterDeclarationNode parameter, ModuleNode module)
+        => parameter.IsArray || parameter.IsParamArray
+            || module.GetWrittenTypeName(parameter.Name, parameter.TypeHint, parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault()) is { } type
+                && !string.Equals(type, "String", StringComparison.OrdinalIgnoreCase) && !string.Equals(type, "Variant", StringComparison.OrdinalIgnoreCase);
+
     // whether a parameter is declared as the library's RequestContext: As RDWeb.RequestContext, or As RequestContext when the program has no module of
     // that name of its own, which an unqualified name would name first.
     public static bool IsRequestContext(ParameterDeclarationNode parameter, Func<string, bool> isProgramModule)

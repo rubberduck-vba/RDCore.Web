@@ -91,6 +91,8 @@ An application that maps the endpoints of such a controller gives `MapRDWebEndpo
 
 ### Runtime Semantics
 
+A request with several query string values that [§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert) refuses reaches none of these rows.
+
 |When|The registry|Response|
 |---|---|---|
 |A request to a `'@NewMachine` endpoint, and its key has no machine|Makes the machine, then runs the procedure on it.|As [§5.0](rdweb.5.0.responses.md) describes.|
@@ -98,7 +100,7 @@ An application that maps the endpoints of such a controller gives `MapRDWebEndpo
 |The same, and `MaxMachines` machines are kept|Runs nothing, and keeps every machine.|`503 Service Unavailable`, with problem details and a `Retry-After` of one second.|
 |A request to another endpoint, and its key has no machine|Runs nothing.|`404 Not Found`, with problem details.|
 |A request to another endpoint, and its key has a machine|Runs the procedure on it once it is free: one request at a time, in the order they arrive. A request waits without holding a thread.|As [§5.0](rdweb.5.0.responses.md) describes.|
-|A request to a `'@NewMachine` endpoint has an argument that is refused ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|Disposes the machine it made: its key has none, and the request can be sent again.|`400`, as [§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert) describes.|
+|A request to a `'@NewMachine` endpoint has a value that is missing or does not convert ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|Disposes the machine it made: its key has none, and the request can be sent again.|`400`, as [§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert) describes.|
 |Otherwise, the procedure completed, was not found, or the request had a run-time error that ends nothing, such as an argument that does not convert or is missing, or an error that `Class_Initialize` leaves unhandled as the request's objects are made|Keeps the machine.|As [§5.0](rdweb.5.0.responses.md) describes.|
 |The procedure ran an `End` statement|Disposes the machine: its key has none afterwards.|`204 No Content`.|
 |A run-time error that nothing handles ended the program|Disposes the machine: its key has none afterwards, and a `'@NewMachine` request makes a new one.|`500`, as [§5.2](rdweb.5.0.responses.md#52-run-time-errors) describes; the key's next request, `404 Not Found`.|
