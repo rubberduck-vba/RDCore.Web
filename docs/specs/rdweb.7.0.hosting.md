@@ -219,7 +219,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 
 |Startup error|Fix|
 |---|---|
-|`Program.Run` does not run to its end: it leaves an error unhandled, or runs `End`.|The message has the error's number and description. Correct the call, or handle the error.|
+|`Program.Run` does not run to its end: it leaves an error unhandled, or runs `End`.|For an error, the message has its number and description: correct the call, or handle the error. Remove `End`.|
 |A parameter's declared type names no service.|Register the service in `Program.Run`, or declare it with `'@Service`.|
 |A parameter of a factory, a filter or a service is not of an object type ([RDW00006](../diagnostics/rdw00006.md)).|Declare it as the service's class or interface.|
 |Services need each other, so none of them can be made first.|Break the cycle.|
@@ -228,7 +228,7 @@ A startup error stops the host before it serves anything, and its pool makes no 
 |A registration names a class that is not a class module of the program, such as one of a project it references.|Register a class of the program, or a function of a standard module that makes the object.|
 |A registration names its service with an object: `AddScoped IClock, "SystemClock"`.|Write the name in quotes: `"IClock"`.|
 |`AddScoped` or `AddTransient` is given an object that isn't its class's default instance: `New SystemClock`.|Write the class's name in quotes: `"SystemClock"`.|
-|A service, a filter, a scheme or a policy has no name, a service has no factory, or a policy requires nothing.|Give what the message names. A setting that has no value reads as an empty string.|
+|A service, a filter, a scheme or a policy has no name, a service has no factory, a policy requires nothing, or a claim value has no claim.|Give what the message names. A setting that has no value is `Empty`, which counts as an empty string.|
 |`AddSingleton` is given an object of a class with variables of its own.|Write the class's name in quotes, or name a function that makes the object.|
 |A registration names, in text, a class with no default instance whose `Create` makes its object.|Set `VB_PredeclaredId = True` in the class, or name a function that makes the object.|
 |A registration names a class that is not of the service's type.|Add `Implements` and the interface to the class, or register the class under its own name.|
