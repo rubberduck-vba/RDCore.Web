@@ -12,7 +12,7 @@ Attribute VB_Exposed = False
 '@ModuleDescription("A controller given a service that cannot be made.")
 Option Explicit
 
-Public Function Create(ByVal broken As Broken) As BrokenController
+Public Function Create(ByVal service As Broken) As BrokenController
     Set Create = New BrokenController
 End Function
 

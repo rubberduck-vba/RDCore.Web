@@ -121,7 +121,8 @@ public sealed class RDWebExceptionHandlerTests
     [DataRow("kept")]
     public async Task AnErrorNothingAnswered_IsAnsweredByTheFunction_GivenTheRequestTheNumberAndTheDescription(string controller)
     {
-        var program = Program(controller, Handler, invocation => invocation.Procedure == "Start" ? Nothing() : Error(), _ => Result(503));
+        var program = Program(controller, Handler, invocation => invocation.Procedure == "Start" ? Nothing() : Error() with { EndedProgram = controller == "kept" },
+            _ => Result(503));
         await using var host = await StartAsync(program, new());
         var path = controller == "kept" ? "api/games/g1/state" : "api/orders/7";
         if (controller == "kept")
@@ -158,6 +159,8 @@ public sealed class RDWebExceptionHandlerTests
         {
             var kept = program.Made.Single(machine => machine.Invocations.Any(invocation => invocation.Procedure == "State"));
             Assert.IsTrue(kept.Invocations.All(invocation => invocation.Module == "Games"), "the kept machine runs its controller alone");
+            var (after, _) = await GetAsync(host, path);
+            Assert.AreEqual(HttpStatusCode.NotFound, after, "the program that the error ended stays ended, whatever the function answers");
         }
     }
 
