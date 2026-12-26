@@ -140,7 +140,8 @@ internal static class RDWebRequests
         }
 
         // a visitor who left is owed no answer, so the handler is not run for one. A refused argument is the visitor's mistake, which it is not asked about.
-        if (result is { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: null } && dispatch?.ExceptionHandler is { } handler && !context.RequestAborted.IsCancellationRequested)
+        if (result is { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: null } && dispatch?.ExceptionHandler is { } handler
+            && !context.RequestAborted.IsCancellationRequested)
         {
             var handled = await AnswerOfHandlerAsync(context, endpoint, pool, dispatch, handler, described!, result);
             await handled.ExecuteAsync(context);
