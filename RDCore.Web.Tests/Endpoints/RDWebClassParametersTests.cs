@@ -103,7 +103,7 @@ public sealed class RDWebClassParametersTests
         };
 
     // the startup error of the program, null when it starts, and how many times its schemas were asked for.
-    private async Task<(string? Error, int Asked)> Startup(IReadOnlyList<RDCoreDocument> documents, IReadOnlyList<Written> parameters,
+    private async Task<(string? Error, int Asked)> StartupAsync(IReadOnlyList<RDCoreDocument> documents, IReadOnlyList<Written> parameters,
         bool statesSchemas = true)
     {
         var asked = 0;
@@ -164,7 +164,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("filter", declared)];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, _) = await Startup([document], parameters);
+        var (error, _) = await StartupAsync([document], parameters);
 
         Assert.AreEqual(Refusal("OrdersController", 4, Message("filter", phrase)), error);
     }
@@ -187,7 +187,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("filter", declared)];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, asked) = await Startup([document], parameters);
+        var (error, asked) = await StartupAsync([document], parameters);
 
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
@@ -202,7 +202,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("filter", declared)];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, asked) = await Startup([document], parameters);
+        var (error, asked) = await StartupAsync([document], parameters);
 
         Assert.IsNull(error);
         Assert.AreEqual(1, asked);
@@ -222,7 +222,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [written with { Parameter = written.Parameter with { IsOptional = isOptional, IsParamArray = isParamArray } }];
         var document = Controller(Annotations(methods.Split(' ')), kept: false, parameters);
 
-        var (error, asked) = await Startup([document], parameters);
+        var (error, asked) = await StartupAsync([document], parameters);
 
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
@@ -239,7 +239,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [written with { Parameter = written.Parameter with { IsOptional = isOptional } }];
         var document = Controller(Annotations($"{RDWebAnnotations.HttpGet} {{id}}"), kept, parameters);
 
-        var (error, _) = await Startup([document], parameters);
+        var (error, _) = await StartupAsync([document], parameters);
 
         Assert.AreEqual(Refusal("OrdersController", kept ? 5 : 4, Message("id", "class")), error);
     }
@@ -250,7 +250,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("name", "String")];
         var document = Controller(Annotations($"{RDWebAnnotations.HttpGet} {{id}}"), kept: true, parameters);
 
-        var (error, asked) = await Startup([document], parameters);
+        var (error, asked) = await StartupAsync([document], parameters);
 
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
@@ -263,7 +263,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("order", "Order")];
         var document = Controller(Annotations(RDWebAnnotations.HttpGet, RDWebAnnotations.HttpPost), kept: false, parameters);
 
-        var (error, _) = await Startup([document], parameters);
+        var (error, _) = await StartupAsync([document], parameters);
 
         Assert.AreEqual(Refusal("OrdersController", 5, Message("order", "class", split: true)), error);
     }
@@ -274,7 +274,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("first", "Order"), Declared("second", "Object")];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, _) = await Startup([document], parameters);
+        var (error, _) = await StartupAsync([document], parameters);
 
         Assert.AreEqual(Refusal("OrdersController", 4, Message("first", "class")), error);
     }
@@ -286,7 +286,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("order", "Order")];
         var document = Controller(Annotations(RDWebAnnotations.HttpGet, $"{RDWebAnnotations.FromBody} order"), kept: false, parameters);
 
-        var (error, _) = await Startup([document], parameters);
+        var (error, _) = await StartupAsync([document], parameters);
 
         Assert.AreEqual(Refusal("OrdersController", 5, Message("order", "class")), error);
     }
@@ -303,7 +303,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("order", "Order")];
         var document = Controller(Annotations(method), kept: false, parameters);
 
-        var (error, asked) = await Startup([document], parameters);
+        var (error, asked) = await StartupAsync([document], parameters);
 
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
@@ -316,7 +316,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("order", "Order")];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, asked) = await Startup([document], parameters, statesSchemas: false);
+        var (error, asked) = await StartupAsync([document], parameters, statesSchemas: false);
 
         Assert.IsNull(error);
         Assert.AreEqual(1, asked);
@@ -329,7 +329,7 @@ public sealed class RDWebClassParametersTests
         Written[] parameters = [Declared("request", "RequestContext")];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, _) = await Startup([document, ModuleDocument.Class("RequestContext").Build()], parameters);
+        var (error, _) = await StartupAsync([document, ModuleDocument.Class("RequestContext").Build()], parameters);
 
         Assert.AreEqual(Refusal("OrdersController", 4, Message("request", "class")), error);
     }
@@ -357,7 +357,7 @@ public sealed class RDWebClassParametersTests
         });
         Written[] parameters = [Declared("filter", "Order")];
 
-        var (error, _) = await Startup([document], parameters);
+        var (error, _) = await StartupAsync([document], parameters);
 
         Assert.AreEqual(Refusal("Orders", 5, Message("filter", "class")), error);
     }
