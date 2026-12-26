@@ -14,11 +14,11 @@ internal static class RDWebClassParameters
 {
     // each such parameter of the action once, with what to say of it. typeOf is the host's binding of a parameter's declared type: the kind, of its elements
     // for an array, and whether it is one; a kind of null is a type that did not resolve.
-    public static IEnumerable<(ParameterDeclarationNode Parameter, string Message)> Of(ModuleNode module, RDWebAction action,
+    public static IEnumerable<(ParameterDeclarationNode Parameter, string Message)> Of(RDWebAction action,
         IReadOnlyCollection<RDWebEndpoint> endpoints, Func<ParameterDeclarationNode, (DeclaredTypeKind? Kind, bool IsArray)> typeOf)
     {
         var answersAnother = endpoints.Any(endpoint => !HttpMethods.IsGet(endpoint.HttpMethod));
-        foreach (var parameter in Candidates(module, action, endpoints))
+        foreach (var parameter in Candidates(action, endpoints))
         {
             // an array first: no address fills one, whatever its elements are, known or not.
             var (kind, isArray) = typeOf(parameter);
@@ -48,19 +48,19 @@ internal static class RDWebClassParameters
     {
         var served = RDWebEndpointReader.ModulesOf(program)
             .SelectMany(module => RDWebEndpointReader.Actions(module.Parse, module.Name, module.IsProgramType)
-                .Select(action => (Module: module.Parse.SyntaxTree!, Action: action,
+                .Select(action => (Action: action,
                     Endpoints: (IReadOnlyCollection<RDWebEndpoint>)[.. action.Annotations.Select(action.EndpointOf)])))
-            .Where(each => Candidates(each.Module, each.Action, each.Endpoints).Any())
+            .Where(each => Candidates(each.Action, each.Endpoints).Any())
             .ToArray();
         if (served.Length == 0 || await program.JsonSchemasAsync(RDWebOpenApi.SchemaPrefix, cancellationToken) is not { } schemas)
         {
             return;
         }
 
-        foreach (var (module, action, endpoints) in served)
+        foreach (var (action, endpoints) in served)
         {
             var signature = schemas.SignatureOf(action.ModuleName, action.Procedure.Name);
-            foreach (var (parameter, message) in Of(module, action, endpoints, declared => TypeOf(signature, declared)))
+            foreach (var (parameter, message) in Of(action, endpoints, declared => TypeOf(signature, declared)))
             {
                 var line = (parameter.NameRange ?? parameter.SourceLocation.Range).Start.Line + 1;
                 throw new RDWebStartupException(Format(RDWebResources.Startup_ClassParameterOfGet, action.ModuleName, line, message));
@@ -70,8 +70,8 @@ internal static class RDWebClassParameters
 
     // the parameters a GET binds from its address whose declaration may name such a type: decided from the declaration alone. An Optional one that no route
     // names runs without a value, and a ParamArray with none.
-    private static IEnumerable<ParameterDeclarationNode> Candidates(ModuleNode module, RDWebAction action, IReadOnlyCollection<RDWebEndpoint> endpoints)
-        => action.Parameters.Where(parameter => !parameter.IsParamArray && MayNameSuchType(module, parameter)
+    private static IEnumerable<ParameterDeclarationNode> Candidates(RDWebAction action, IReadOnlyCollection<RDWebEndpoint> endpoints)
+        => action.Parameters.Where(parameter => !parameter.IsParamArray && MayNameSuchType(action.Module, parameter)
             && endpoints.Any(endpoint => HttpMethods.IsGet(endpoint.HttpMethod) && !endpoint.ContextParameters.Contains(parameter.Name)
                 && (!parameter.IsOptional || endpoint.RouteParameters.Contains(parameter.Name))));
 
