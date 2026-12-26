@@ -190,6 +190,46 @@ public sealed class RDWebKeptMachinesTests
         Assert.HasCount(2, maker.Made);
     }
 
+    // a refused argument, as a runtime answers one: the procedure did not run, and the program goes on.
+    private static readonly ProgramInvocationResult Refused = ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013")
+        with { RefusedArgument = "id", EndedProgram = false };
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AnArgumentRefusedToTheRequestThatMakesAMachine_LeavesNoMachine_AndItsKeyCanMakeAnother()
+    {
+        var made = 0;
+        var maker = new ScriptedProgram(() => Answering(Interlocked.Increment(ref made) == 1 ? Refused : ProgramInvocationResult.Completed()));
+        await using var kept = new RDWebKeptMachines(maker, Options);
+
+        var answer = await MakeAsync(kept);
+        var next = await InvokeAsync(kept);
+
+        Assert.AreSame(Refused, answer.Result, "the request is answered with the refusal");
+        Assert.AreEqual(RDWebKeptMachineStatus.NoMachine, next.Status);
+        await maker[0].AssertDisposedAsync("the machine the refused request made is disposed", Token);
+        Assert.AreEqual(RDWebKeptMachineStatus.Served, (await MakeAsync(kept)).Status);
+        Assert.HasCount(2, maker.Made);
+    }
+
+    [TestMethod]
+    [Timeout(600_000, CooperativeCancellation = true)]
+    public async Task AnArgumentRefusedOnAMachineMadeBefore_KeepsTheMachine()
+    {
+        var requests = 0;
+        var maker = new ScriptedProgram(() => new ScriptedMachine(_ => ++requests == 2 ? Refused : ProgramInvocationResult.Completed()));
+        await using var kept = new RDWebKeptMachines(maker, Options);
+        await MakeAsync(kept);
+
+        var answer = await InvokeAsync(kept);
+        var next = await InvokeAsync(kept);
+
+        Assert.AreSame(Refused, answer.Result);
+        Assert.AreEqual(RDWebKeptMachineStatus.Served, next.Status);
+        Assert.HasCount(3, maker[0].Invocations);
+        Assert.IsFalse(maker[0].IsDisposed);
+    }
+
     [TestMethod]
     [Timeout(600_000, CooperativeCancellation = true)]
     [DataRow(null, 1)]

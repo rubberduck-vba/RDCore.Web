@@ -162,6 +162,21 @@ public sealed class RDWebKeptMachinesHostingTests
     }
 
     [TestMethod]
+    public async Task ARefusedArgumentOfTheRequestThatMakesAMachine_AnswersBadRequest_AndTheRequestCanBeSentAgain()
+    {
+        var requests = 0;
+        await using var served = await ServeAsync(_ => Interlocked.Increment(ref requests) == 1
+            ? ProgramInvocationResult.RuntimeError(13, "Type mismatch", "VBR00013") with { RefusedArgument = "size" }
+            : ProgramInvocationResult.Completed());
+
+        using var refused = await served.Client.PostAsync("api/games/g1/new", null, TestContext.CancellationToken);
+        using var again = await served.Client.PostAsync("api/games/g1/new", null, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NoContent, again.StatusCode, "the refused request left no machine for the key");
+    }
+
+    [TestMethod]
     public async Task EndpointsThatKeepMachines_MappedWithNoKeptMachines_AreAnArgumentException()
     {
         await using var pool = await RDWebMachinePool.StartAsync(new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed())),
