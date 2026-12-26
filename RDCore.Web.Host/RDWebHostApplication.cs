@@ -124,7 +124,7 @@ public sealed class RDWebHostApplication : IAsyncDisposable
     /// <c>Program.Run</c> did not complete, or a factory, a filter or a service cannot be made with the services there are; an authentication scheme of
     /// the configuration, or the schemes and policies <c>Program.Run</c> names, cannot be served; a known proxy is not an IP address; a header of
     /// <c>RDWeb:ResponseHeaders</c> cannot be sent; <c>RDWeb:StaticFiles:ImmutableFolder</c> is the web root itself; or an action that <c>'@HttpGet</c>
-    /// serves has a parameter that no address can give a value to (<see cref="Diagnostics.RDWebDiagnostics.ClassParameterOfGet"/>).
+    /// serves has a parameter that no address can give a value to (<c>RDW00010</c>).
     /// </exception>
     public static Task<RDWebHostApplication> CreateAsync(WebApplicationOptions options, CancellationToken cancellationToken)
         => CreateAsync(options, ComposedProgramFile.LoadAsync, cancellationToken);

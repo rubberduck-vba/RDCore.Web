@@ -68,13 +68,6 @@ public static class RDWebDiagnostics
     public static RDCoreDiagnosticCode IllegalAuthorize { get; } = new(Prefix, 9);
 
     /// <summary>
-    /// <c>RDW00010</c>: a parameter of an action that <c>'@HttpGet</c> serves is of a type that no address can give a value to: a class, <c>Object</c>, an
-    /// array or a user-defined type (<see cref="ClassParameterOfGetAnalyzer"/>).
-    /// The host refuses the program at startup.
-    /// </summary>
-    public static RDCoreDiagnosticCode ClassParameterOfGet { get; } = new(Prefix, 10);
-
-    /// <summary>
     /// <c>RDW00011</c>: a call of <c>AddScoped</c>, <c>AddTransient</c> or <c>AddSingleton</c> names a class or a function that the program does not have or
     /// that does not give the service, or a class whose <c>Create</c> has no default instance to run on, does not name the service with text, or gives
     /// <c>AddSingleton</c> an object of a class with variables of its own (<see cref="ServiceRegistrationAnalyzer"/>).
