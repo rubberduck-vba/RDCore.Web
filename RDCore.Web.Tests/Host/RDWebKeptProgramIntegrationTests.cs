@@ -6,6 +6,7 @@ using RDCore.Runtime.Hosting;
 using RDCore.Web.Host;
 using System.Net;
 using System.Security.Claims;
+using System.Text.Json.Nodes;
 
 namespace RDCore.Web.Tests.Host;
 
@@ -81,7 +82,8 @@ public sealed class RDWebKeptProgramIntegrationTests
         var refused = await SendAsync(client, HttpMethod.Post, "add/abc");
         var kept = await SendAsync(client, HttpMethod.Post, "add/4");
 
-        Assert.AreEqual(HttpStatusCode.InternalServerError, refused.Status, refused.Body);
+        Assert.AreEqual(HttpStatusCode.BadRequest, refused.Status, refused.Body);
+        Assert.Contains("'points'", (string?)JsonNode.Parse(refused.Body)!["detail"] ?? string.Empty, refused.Body);
         Assert.AreEqual("7", kept.Body, "a refused argument keeps the program and its score");
 
         var failed = await SendAsync(client, HttpMethod.Post, "fail");
@@ -105,7 +107,7 @@ public sealed class RDWebKeptProgramIntegrationTests
         Assert.AreEqual("\"Grace\"", (await SendAsync(client, HttpMethod.Get, "caller", "Grace")).Body, "after a request that completed");
 
         // a request that failed and left the program kept, then one that ended it.
-        Assert.AreEqual(HttpStatusCode.InternalServerError, (await SendAsync(client, HttpMethod.Post, "add/abc")).Status);
+        Assert.AreEqual(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Post, "add/abc")).Status);
         Assert.AreEqual("\"Grace\"", (await SendAsync(client, HttpMethod.Get, "caller", "Grace")).Body, "after a request that was refused");
         Assert.AreEqual(HttpStatusCode.InternalServerError, (await SendAsync(client, HttpMethod.Post, "fail")).Status);
         Assert.AreEqual(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Get, "caller", "Grace")).Status);

@@ -170,10 +170,17 @@ public sealed class RDWebExceptionHandlerTests
     [DataRow(ExecutionOutcome.Interrupted, HttpStatusCode.InternalServerError)]
     [DataRow(ExecutionOutcome.NotFound, HttpStatusCode.InternalServerError)]
     [DataRow(ExecutionOutcome.NotImplemented, HttpStatusCode.InternalServerError)]
+    // a run-time error that a refused argument of the request is.
+    [DataRow(ExecutionOutcome.RuntimeError, HttpStatusCode.BadRequest)]
     public async Task WhateverIsNotAnUnansweredError_DoesNotAskTheFunction(ExecutionOutcome outcome, HttpStatusCode expected)
     {
         var program = Program("class", Handler,
-            _ => outcome is ExecutionOutcome.Completed ? Result(409) : ProgramInvocationResult.Ended(outcome, "why"), _ => Result(503));
+            _ => outcome switch
+            {
+                ExecutionOutcome.Completed => Result(409),
+                ExecutionOutcome.RuntimeError => Error() with { RefusedArgument = "id" },
+                _ => ProgramInvocationResult.Ended(outcome, "why"),
+            }, _ => Result(503));
         await using var host = await StartAsync(program, new());
 
         var (status, _) = await GetAsync(host, "api/orders/7");

@@ -12,7 +12,7 @@ namespace RDCore.Web.Tests.Runtime.Data;
 /// Execute (<see cref="RDWebDatabase"/>) on a real PostgreSQL server: how each type is read and each value is sent, what is refused, how each failure ends,
 /// and what a command leaves for the next. The rules are those of the documentation's page on databases, as it states them. An integration test, in the
 /// Slow and Database categories: it needs the server that the environment variable <c>RDWEB_TEST_POSTGRESQL</c> names, by a connection string whose user
-/// may create a schema and an extension, and fails without it. PostgreSQL 18 is the version CI runs. A server for one run, with a password of your own:
+/// may create a schema, an extension and a role, and fails without it. PostgreSQL 18 is the version CI runs. A server for one run, with a password of your own:
 /// <c>docker run --rm -e POSTGRES_PASSWORD=... -p 127.0.0.1:5432:5432 postgres:18</c>.
 /// </summary>
 [TestClass]
@@ -481,6 +481,93 @@ public sealed class RDWebDatabaseIntegrationTests
         Assert.AreEqual((DataError.dataUnavailable, "site: 3D000"), (noDatabase.Error, noDatabase.Verbose));
         Assert.AreEqual("dataUnavailable", Described(Run(Site(databases), "SELECT pg_terminate_backend(pg_backend_pid()) AS v")), "the connection is lost");
         Assert.AreEqual("Int32 1", Described(Run(Site(databases), "SELECT 1 AS v")), "the next command has a connection of its own");
+    }
+
+    // two connections, which the lock makes the pool open: the pool gives the oldest first, so the second command would meet the other closed one if the
+    // first failure had not emptied the pool. The first command writes: sent again, its row would be there. An application name of the test's own, so that
+    // no connection of another test is counted.
+    [TestMethod]
+    public async Task ConnectionsTheServerEndedWhileIdle_CostOneCommand_WhichIsNotSentAgain()
+    {
+        var token = TestContext.CancellationToken;
+        var application = $"rdweb_idle_{Guid.NewGuid():N}";
+        using var databases = Databases(_schema.ConnectionString(settings => settings.ApplicationName = application));
+        var database = Site(databases);
+
+        await using var holder = await _schema.OpenAsync(token);
+        await using var hold = new NpgsqlCommand("SELECT pg_advisory_lock(7322)", holder);
+        await hold.ExecuteNonQueryAsync(token);
+        var waiting = Enumerable.Range(0, 2)
+            .Select(_ => Task.Run(() => Run(database, "SELECT pg_advisory_xact_lock_shared(7322) AS v"), token)).ToArray();
+        var together = await _schema.AreWaitingAsync(application, 2, token);
+        await using var release = new NpgsqlCommand("SELECT pg_advisory_unlock(7322)", holder);
+        await release.ExecuteNonQueryAsync(token);
+        var opened = await Task.WhenAll(waiting);
+
+        Assert.IsTrue(together, $"the two commands never ran together: {string.Join(", ", opened.Select(outcome => Described(outcome)))}");
+        Assert.AreEqual("2", await _schema.EndConnectionsAsync(application, token), "the idle connections the server ended");
+
+        var first = Run(database, "INSERT INTO item VALUES (4, 40)");
+        var second = Run(database, "SELECT count(*)::int AS v FROM item WHERE id = 4");
+        TestContext.WriteLine($"the first command: {first.Verbose}");
+
+        Assert.AreEqual("dataUnavailable", Described(first), first.Verbose);
+        Assert.AreEqual("Int32 0", Described(second), "the next command has a connection of its own, and the first was not sent again");
+    }
+
+    // the lock holds both commands at the server at once, so neither has ended when the other starts.
+    [TestMethod]
+    public async Task TwoCommandsAtTheSameTime_HaveEachItsOwnValuesAndRows()
+    {
+        var token = TestContext.CancellationToken;
+        var application = $"rdweb_two_{Guid.NewGuid():N}";
+        using var databases = Databases(_schema.ConnectionString(settings => settings.ApplicationName = application));
+        var database = Site(databases);
+
+        await using var holder = await _schema.OpenAsync(token);
+        await using var hold = new NpgsqlCommand("SELECT pg_advisory_lock(7323)", holder);
+        await hold.ExecuteNonQueryAsync(token);
+        var waiting = new[] { 1, 2 }.Select(id => Task.Run(() => Run(database,
+            "SELECT pg_advisory_xact_lock_shared(7323), n AS v FROM item WHERE id = @Id", new JsonObject { ["Id"] = id }), token)).ToArray();
+        var together = await _schema.AreWaitingAsync(application, 2, token);
+        await using var release = new NpgsqlCommand("SELECT pg_advisory_unlock(7323)", holder);
+        await release.ExecuteNonQueryAsync(token);
+        var answers = await Task.WhenAll(waiting);
+        var told = string.Join(", ", answers.Select(outcome => $"{Described(outcome)} {outcome.Verbose}{outcome.Detail}"));
+
+        Assert.IsTrue(together, $"the two commands never ran together: {told}");
+        Assert.AreEqual("Int32 10, Int32 20", string.Join(", ", answers.Select(outcome => Described(outcome))), told);
+    }
+
+    // a role of the test's own, which may read one table and change none. The refusal is not a mistake of the text, so the server's message is not told.
+    [TestMethod]
+    public async Task ARoleWithoutTheRight_IsRefusedAsAFailedCommand_WithoutTheServersMessage()
+    {
+        var token = TestContext.CancellationToken;
+        var role = $"rdweb_reader_{Guid.NewGuid():N}";
+        var password = $"{Guid.NewGuid():N}";
+        await _schema.ExecuteAsync($"CREATE ROLE {role} LOGIN PASSWORD '{password}'", token);
+        try
+        {
+            await _schema.ExecuteAsync($"GRANT USAGE ON SCHEMA {_schema.Name} TO {role}; GRANT SELECT ON item TO {role}", token);
+            using var databases = Databases(_schema.ConnectionString(settings =>
+            {
+                settings.Username = role;
+                settings.Password = password;
+            }));
+            var database = Site(databases);
+
+            Assert.AreEqual("Int32 3", Described(Run(database, "SELECT count(*)::int AS v FROM item")), "the premise: the role reads the table");
+
+            var refused = Run(database, "DELETE FROM item");
+
+            Assert.AreEqual((DataError.dataCommandFailed, "site: 42501 insufficient_privilege"), (refused.Error, refused.Verbose));
+            Assert.AreEqual("3", await _schema.ScalarAsync("SELECT count(*) FROM item", token));
+        }
+        finally
+        {
+            await _schema.ExecuteAsync($"DROP OWNED BY {role}; DROP ROLE {role}", CancellationToken.None);
+        }
     }
 
     // the command would return two thousand million rows: one that read them to their end would not end here.

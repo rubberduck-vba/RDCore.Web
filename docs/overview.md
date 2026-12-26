@@ -15,7 +15,7 @@ This page says how the parts of an RDCore.Web application fit together, and link
 |3. A request|ASP.NET Core routing matches the request to an endpoint. Its route values, query string values and JSON body become the procedure's arguments.|
 |4. A machine|The request waits for an idle machine of the application's pool. A machine runs one request at a time.|
 |5. The procedure's value|The machine answers with the value the procedure returned, as JSON, or with why it did not complete.|
-|6. The response|A value is the JSON body (`200`); no value is `204`; a run-time error is `500` with a problem details body.|
+|6. The response|A value is the JSON body (`200`); no value is `204`; a run-time error is `500` with a problem details body. A value that does not fit its parameter is `400`.|
 
 For example, with this controller module:
 
@@ -110,6 +110,7 @@ The reference describes the requests, the responses, the credentials and the err
 |A query string value binds the parameter of its name|`RDWebEndpointsHostingTests.AQueryStringValue_BindsTheParameterOfItsName_AndAParameterNothingBinds_GetsNoArgument`|
 |A `POST` body binds the parameter `'@FromBody` names, else the first parameter the route does not bind|`RDWebEndpointTests.TheBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure`, `RDWebEndpointTests.ThePostBody_BindsTheFirstParameterTheRouteDoesNotBind`, `RDWebEndpointsHostingTests.APostedJsonBody_BindsTheBodyParameter_AsTheJsonItHolds`|
 |The value is the JSON body; no value is `204`|`RDWebEndpointsHostingTests.TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse`, `RDWebEndpointsHostingTests.AProcedureThatReturnsNoValue_AnswersNoContent`|
+|A value that is missing or does not convert is `400`, naming its parameter|`RDWebHostedControllerTests.AValueThatDoesNotFit_AnswersBadRequest_NamingItsParameter`|
 |In Development, a run-time error is `500` with its number and code|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
 |A machine runs one request at a time|`RDWebMachinePoolTests.APoolOfOneMachine_RunsASecondRequestOnlyOnceTheFirstHasReturned`|
 

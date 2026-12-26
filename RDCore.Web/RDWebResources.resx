@@ -51,6 +51,12 @@
   <data name="Request_BodyMustBeJson" xml:space="preserve">
     <value>The request body of this endpoint is JSON (application/json).</value>
   </data>
+  <data name="Request_ValueNotValid" xml:space="preserve">
+    <value>The value of '{0}' is missing or not valid.</value>
+  </data>
+  <data name="OpenApi_BadRequest" xml:space="preserve">
+    <value>A value of the request, or its body, is missing or not valid.</value>
+  </data>
   <data name="Problem_RuntimeError" xml:space="preserve">
     <value>Run-time error '{0}'</value>
   </data>
@@ -168,6 +174,12 @@
   <data name="IllegalAuthorize_Named" xml:space="preserve">
     <value>The text after &apos;@{0} names &apos;@Authorize, which nothing reads there, so it protects nothing. Write &apos;@Authorize, with its policy if it has one, on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above the procedure.</value>
   </data>
+  <data name="IllegalAuthorize_BesideController" xml:space="preserve">
+    <value>This &apos;@{0} is written with &apos;@Controller directly above an action, so it protects that action alone, not the controller. For the whole controller, leave a blank line under the two annotations. For that action alone, write &apos;@{0} below &apos;@Controller, with a blank line between them.</value>
+  </data>
+  <data name="IllegalAuthorize_Cancelled" xml:space="preserve">
+    <value>The controller has &apos;@AllowAnonymous, so any request reaches each of its actions, and this &apos;@{0} protects nothing. Write &apos;@AllowAnonymous only on the actions that any request may reach, or remove this &apos;@{0}.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>The value the procedure returns.</value>
   </data>
@@ -278,5 +290,32 @@
   </data>
   <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
     <value>A function is named with its module: &apos;{0}&apos;.</value>
+  </data>
+  <data name="ClassParameterOfGet_Message" xml:space="preserve">
+    <value>No address can give a value to the parameter &apos;{0}&apos; of {1}, which &apos;@HttpGet serves: its type is {2}. {3}</value>
+  </data>
+  <data name="ClassParameterOfGet_Class" xml:space="preserve">
+    <value>a class</value>
+  </data>
+  <data name="ClassParameterOfGet_Object" xml:space="preserve">
+    <value>Object</value>
+  </data>
+  <data name="ClassParameterOfGet_Array" xml:space="preserve">
+    <value>an array</value>
+  </data>
+  <data name="ClassParameterOfGet_UserDefinedType" xml:space="preserve">
+    <value>a user-defined type</value>
+  </data>
+  <data name="ClassParameterOfGet_UsePost" xml:space="preserve">
+    <value>Declare the values an address can carry, such as a String or a Long, or serve {0} with &apos;@HttpPost, whose body can hold an object.</value>
+  </data>
+  <data name="ClassParameterOfGet_Split" xml:space="preserve">
+    <value>Split {0} in two: one procedure for &apos;@HttpGet, with values an address can carry, and one for the other method.</value>
+  </data>
+  <data name="ClassParameterOfGet_Service" xml:space="preserve">
+    <value>A service is taken by the factory, not by an action.</value>
+  </data>
+  <data name="Startup_ClassParameterOfGet" xml:space="preserve">
+    <value>{0} cannot be served because of its line {1} (RDW00010). {2} The host serves nothing until then.</value>
   </data>
 </root>

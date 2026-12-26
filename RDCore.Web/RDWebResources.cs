@@ -40,6 +40,8 @@ internal static class RDWebResources
     public static string Endpoint_BodyIsRouteParameter => Get(nameof(Endpoint_BodyIsRouteParameter));
     public static string Request_BodyIsNotJson => Get(nameof(Request_BodyIsNotJson));
     public static string Request_BodyMustBeJson => Get(nameof(Request_BodyMustBeJson));
+    public static string Request_ValueNotValid => Get(nameof(Request_ValueNotValid));
+    public static string OpenApi_BadRequest => Get(nameof(OpenApi_BadRequest));
     public static string Problem_RuntimeError => Get(nameof(Problem_RuntimeError));
     public static string Problem_NotFound => Get(nameof(Problem_NotFound));
     public static string Problem_Refused => Get(nameof(Problem_Refused));
@@ -62,6 +64,8 @@ internal static class RDWebResources
     public static string IllegalAuthorize_MalformedName => Get(nameof(IllegalAuthorize_MalformedName));
     public static string IllegalAuthorize_ProtectsNothing => Get(nameof(IllegalAuthorize_ProtectsNothing));
     public static string IllegalAuthorize_Named => Get(nameof(IllegalAuthorize_Named));
+    public static string IllegalAuthorize_BesideController => Get(nameof(IllegalAuthorize_BesideController));
+    public static string IllegalAuthorize_Cancelled => Get(nameof(IllegalAuthorize_Cancelled));
     public static string OpenApi_Value => Get(nameof(OpenApi_Value));
     public static string OpenApi_Completed => Get(nameof(OpenApi_Completed));
     public static string OpenApi_Ended => Get(nameof(OpenApi_Ended));
@@ -88,6 +92,15 @@ internal static class RDWebResources
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Startup_AnnotationNotRead => Get(nameof(Startup_AnnotationNotRead));
     public static string Startup_IllegalAuthorize => Get(nameof(Startup_IllegalAuthorize));
+    public static string ClassParameterOfGet_Message => Get(nameof(ClassParameterOfGet_Message));
+    public static string ClassParameterOfGet_Class => Get(nameof(ClassParameterOfGet_Class));
+    public static string ClassParameterOfGet_Object => Get(nameof(ClassParameterOfGet_Object));
+    public static string ClassParameterOfGet_Array => Get(nameof(ClassParameterOfGet_Array));
+    public static string ClassParameterOfGet_UserDefinedType => Get(nameof(ClassParameterOfGet_UserDefinedType));
+    public static string ClassParameterOfGet_UsePost => Get(nameof(ClassParameterOfGet_UsePost));
+    public static string ClassParameterOfGet_Split => Get(nameof(ClassParameterOfGet_Split));
+    public static string ClassParameterOfGet_Service => Get(nameof(ClassParameterOfGet_Service));
+    public static string Startup_ClassParameterOfGet => Get(nameof(Startup_ClassParameterOfGet));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));

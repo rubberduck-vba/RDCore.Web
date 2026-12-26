@@ -51,6 +51,12 @@
   <data name="Request_BodyMustBeJson" xml:space="preserve">
     <value>Le corps de la requête de ce point de terminaison est du JSON (application/json).</value>
   </data>
+  <data name="Request_ValueNotValid" xml:space="preserve">
+    <value>La valeur de '{0}' est manquante ou n'est pas valide.</value>
+  </data>
+  <data name="OpenApi_BadRequest" xml:space="preserve">
+    <value>Une valeur de la requête, ou son corps, est manquante ou n'est pas valide.</value>
+  </data>
   <data name="Problem_RuntimeError" xml:space="preserve">
     <value>Erreur d'exécution '{0}'</value>
   </data>
@@ -168,6 +174,12 @@
   <data name="IllegalAuthorize_Named" xml:space="preserve">
     <value>Le texte qui suit &apos;@{0} nomme &apos;@Authorize, que rien ne lit à cet endroit : il ne protège donc rien. Écrivez &apos;@Authorize, avec sa stratégie s&apos;il en a une, sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de la procédure.</value>
   </data>
+  <data name="IllegalAuthorize_BesideController" xml:space="preserve">
+    <value>Ce &apos;@{0} est écrit avec &apos;@Controller directement au-dessus d&apos;une action : il ne protège que cette action, et non le contrôleur. Pour tout le contrôleur, laissez une ligne vide sous les deux annotations. Pour cette action seulement, écrivez &apos;@{0} sous &apos;@Controller, avec une ligne vide entre les deux.</value>
+  </data>
+  <data name="IllegalAuthorize_Cancelled" xml:space="preserve">
+    <value>Le contrôleur a &apos;@AllowAnonymous : toute requête atteint chacune de ses actions, et ce &apos;@{0} ne protège rien. N&apos;écrivez &apos;@AllowAnonymous que sur les actions que toute requête peut atteindre, ou retirez ce &apos;@{0}.</value>
+  </data>
   <data name="OpenApi_Value" xml:space="preserve">
     <value>La valeur que la procédure renvoie.</value>
   </data>
@@ -278,5 +290,32 @@
   </data>
   <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
     <value>Une fonction est nommée avec son module : « {0} ».</value>
+  </data>
+  <data name="ClassParameterOfGet_Message" xml:space="preserve">
+    <value>Aucune adresse ne peut donner de valeur au paramètre &apos;{0}&apos; de {1}, que &apos;@HttpGet sert : son type est {2}. {3}</value>
+  </data>
+  <data name="ClassParameterOfGet_Class" xml:space="preserve">
+    <value>une classe</value>
+  </data>
+  <data name="ClassParameterOfGet_Object" xml:space="preserve">
+    <value>Object</value>
+  </data>
+  <data name="ClassParameterOfGet_Array" xml:space="preserve">
+    <value>un tableau</value>
+  </data>
+  <data name="ClassParameterOfGet_UserDefinedType" xml:space="preserve">
+    <value>un type défini par l&apos;utilisateur</value>
+  </data>
+  <data name="ClassParameterOfGet_UsePost" xml:space="preserve">
+    <value>Déclarez les valeurs qu&apos;une adresse peut porter, comme un String ou un Long, ou servez {0} avec &apos;@HttpPost, dont le corps peut contenir un objet.</value>
+  </data>
+  <data name="ClassParameterOfGet_Split" xml:space="preserve">
+    <value>Séparez {0} en deux : une procédure pour &apos;@HttpGet, avec des valeurs qu&apos;une adresse peut porter, et une pour l&apos;autre méthode.</value>
+  </data>
+  <data name="ClassParameterOfGet_Service" xml:space="preserve">
+    <value>Un service se prend dans la fabrique, pas dans une action.</value>
+  </data>
+  <data name="Startup_ClassParameterOfGet" xml:space="preserve">
+    <value>{0} ne peut pas être servi à cause de sa ligne {1} (RDW00010). {2} L&apos;hôte ne sert rien d&apos;ici là.</value>
   </data>
 </root>

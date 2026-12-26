@@ -3,6 +3,7 @@ using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using RDCore.Web.Machines;
 using RDCore.Web.Tests.Hosting;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -25,13 +26,13 @@ public sealed class RDWebDateParametersIntegrationTests
     // Fixtures/Compose-Fixtures.ps1 rewrites it from the project's source.
     private static readonly string Composition = Path.Combine(AppContext.BaseDirectory, "Fixtures", "RDWebDates.rdcomposition");
 
-    // where a request gives its Date: the path under the controller's route, and the body of a POST.
-    private static readonly (string Name, Func<string, string> Path, Func<string, string>? Body)[] Sources =
+    // where a request gives its Date: the path under the controller's route, the body of a POST, and the parameter the Date is, or is a member of.
+    private static readonly (string Name, Func<string, string> Path, Func<string, string>? Body, string Parameter)[] Sources =
     [
-        ("route", date => $"route/{Uri.EscapeDataString(date)}", null),
-        ("query", date => $"query?given={Uri.EscapeDataString(date)}", null),
-        ("body", _ => "body", date => $"\"{date}\""),
-        ("member", _ => "member", date => $"{{\"Arrival\":\"{date}\"}}"),
+        ("route", date => $"route/{Uri.EscapeDataString(date)}", null, "given"),
+        ("query", date => $"query?given={Uri.EscapeDataString(date)}", null, "given"),
+        ("body", _ => "body", date => $"\"{date}\"", "given"),
+        ("member", _ => "member", date => $"{{\"Arrival\":\"{date}\"}}", "reserved"),
     ];
 
     public TestContext TestContext { get; set; } = null!;
@@ -58,7 +59,7 @@ public sealed class RDWebDateParametersIntegrationTests
     [TestMethod]
     [DataRow(false, DisplayName = "on a machine of the pool")]
     [DataRow(true, DisplayName = "on a kept machine")]
-    public async Task ADateBeforeTheYear100_IsError6_AndTheSameMachineServesTheNextRequest(bool kept)
+    public async Task ADateBeforeTheYear100_IsABadRequest_AndTheSameMachineServesTheNextRequest(bool kept)
     {
         var token = TestContext.CancellationToken;
         await using var program = new CountedProgram(await ComposedProgramFile.LoadAsync(Composition, new ComposedProgramOptions(), token));
@@ -75,12 +76,13 @@ public sealed class RDWebDateParametersIntegrationTests
             await SendAsync("the machine is made", "new", string.Empty, $"200 {++visits}");
         }
 
-        foreach (var (name, path, body) in Sources)
+        foreach (var (name, path, body, parameter) in Sources)
         {
             await SendAsync($"{name}, {FirstDate}", path(FirstDate), body?.Invoke(FirstDate), $"200 \"{FirstDate}\"");
             foreach (var date in TooEarly)
             {
-                await SendAsync($"{name}, {date}", path(date), body?.Invoke(date), "500 error 6");
+                await SendAsync($"{name}, {date}", path(date), body?.Invoke(date),
+                    $"400 {string.Format(CultureInfo.CurrentUICulture, RDWebResources.Request_ValueNotValid, parameter)}");
                 await SendAsync($"{name}, the request after {date}", path(FirstDate), body?.Invoke(FirstDate), $"200 \"{FirstDate}\"");
                 if (kept)
                 {
@@ -110,12 +112,15 @@ public sealed class RDWebDateParametersIntegrationTests
         }
     }
 
-    // the run-time error of a problem details body, or the body as it is.
+    // the run-time error or the detail of a problem details body, or the body as it is.
     private static string AnswerOf(string body)
     {
         try
         {
-            return JsonNode.Parse(body) is JsonObject problem && problem["errorNumber"] is { } number ? $"error {number}" : body;
+            return JsonNode.Parse(body) is not JsonObject problem ? body
+                : problem["errorNumber"] is { } number ? $"error {number}"
+                : problem["detail"] is { } detail ? detail.ToString()
+                : body;
         }
         catch (JsonException)
         {

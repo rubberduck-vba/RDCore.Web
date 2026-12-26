@@ -8,7 +8,7 @@ namespace RDCore.Web.Tests;
 // machine is made at once, or once what Making gives has ended. Its JSON schemas are the test's (Schemas), with the prefix each call asks for.
 internal sealed class ScriptedProgram(Func<ScriptedMachine> make, IReadOnlyList<RDCoreDocument>? documents = null) : IComposedProgram
 {
-    public Func<string, ProgramJsonSchemas>? Schemas { get; init; }
+    public Func<string, ProgramJsonSchemas?>? Schemas { get; init; }
 
     public Func<CancellationToken, Task>? Making { get; init; }
 

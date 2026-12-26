@@ -13,6 +13,7 @@ using RDCore.SDK.Model.Symbols;
 using RDCore.SDK.Model.Symbols.Abstract;
 using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Workspace;
@@ -462,6 +463,32 @@ public sealed class RDWebHostApplicationTests
 
         StringAssert.Contains(exception.Message, "OrdersController");
         Assert.IsEmpty(program.Made, "nothing it protects is served: not even a machine is made");
+    }
+
+    // refused before Program.Run, which would take a machine.
+    [TestMethod]
+    public async Task AGetWithAParameterOfAClass_IsAStartupError_BeforeProgramRun_AndMakesNoMachine()
+    {
+        var entryPoint = ModuleDocument.Standard("Program").Sub("Run").Build();
+        var controller = ModuleDocument.Standard("OrdersController").Annotation(RDWebAnnotations.Controller, "api/orders").Blank()
+            .Member("List", MemberKind.Function, [(RDWebAnnotations.HttpGet, [])], new ModuleDocument.Parameter("filter", "Order")).Build();
+        var root = new Uri("file:///c:/app/");
+        var list = new VBFunctionMemberSymbol(root, root, "List", ScopeKind.Module, SymbolKindExt.Function, VBStringType.TypeInfo,
+            new SourceRange(0, 0, 0, 1), new SourceRange(0, 0, 0, 1), AccessModifier.Public)
+        {
+            Parameters = [new VBParameterSymbol(root, root, "filter", new SourceRange(0, 0, 0, 1), new SourceRange(0, 0, 0, 1), ParameterKind.ExplicitByVal,
+                VBClassType.FromClassModule(new VBClassModuleSymbol(root, root, "Order")), false)],
+        };
+        var program = new ScriptedProgram(() => new ScriptedMachine(_ => ProgramInvocationResult.Completed()), [entryPoint, controller])
+        {
+            Schemas = prefix => new ProgramJsonSchemas((_, _) => list, _ => null, prefix),
+        };
+
+        var exception = await Assert.ThrowsExactlyAsync<RDWebStartupException>(
+            () => CreateAsync(Returns(program), "--RDWeb:Composition", "app.rdcomposition"));
+
+        StringAssert.Contains(exception.Message, "RDW00010");
+        Assert.IsEmpty(program.Made);
     }
 
     [TestMethod]

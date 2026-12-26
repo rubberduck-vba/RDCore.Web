@@ -59,6 +59,27 @@ public sealed class RDWebFailureResponseTests
         AssertPlain(response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
     }
 
+    // the visitor's mistake, not a failure of the site: the answer is the same in every environment, and nothing is logged.
+    [TestMethod]
+    [DataRow("Production")]
+    [DataRow("Development")]
+    public async Task ARefusedArgument_AnswersBadRequest_NamingItsParameter_AndNothingElseOfTheError(string environment)
+    {
+        await using var app = await Served.StartAsync(environment, _ => RunTimeError() with { RefusedArgument = "id" }, TestContext.CancellationToken);
+
+        using var response = await app.Client.GetAsync($"api/secrets/{Mark}", TestContext.CancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, body);
+        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = JsonNode.Parse(body)!.AsObject();
+        Assert.Contains("'id'", (string?)problem["detail"] ?? string.Empty, body);
+        Assert.IsNull(problem["errorNumber"], body);
+        Assert.IsNull(problem["errorCode"], body);
+        Assert.DoesNotContain(Mark, body);
+        Assert.IsEmpty(app.Log.OfRDWeb);
+    }
+
     [TestMethod]
     [DataRow("Production")]
     [DataRow("Development")]

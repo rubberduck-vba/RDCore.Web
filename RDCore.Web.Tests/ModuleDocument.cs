@@ -12,7 +12,7 @@ namespace RDCore.Web.Tests;
 
 // the document of one module, its parse built as the parser builds it, one line at a time in the order the test writes them: attributes, module
 // annotations and Implements first, then each member, its annotations on the lines immediately above it, and each of its parameters with its As clause
-// (none for a type of null).
+// (none for a type of null), Optional, ParamArray, array bounds, type hint and fixed length as it says.
 internal sealed class ModuleDocument(string file)
 {
     private static int _next;
@@ -22,7 +22,18 @@ internal sealed class ModuleDocument(string file)
     private readonly List<SyntaxNode> _trivia = [];
     private int _line;
 
-    public sealed record Parameter(string Name, string? Type, string? Qualifier = null);
+    public sealed record Parameter(string Name, string? Type, string? Qualifier = null)
+    {
+        public bool IsOptional { get; init; }
+
+        public bool IsParamArray { get; init; }
+
+        public bool IsArray { get; init; }
+
+        public string? TypeHint { get; init; }
+
+        public string? FixedLength { get; init; }
+    }
 
     // a class module (.cls), its file header first, or a standard module (.bas).
     public static ModuleDocument Class(string name) => new ModuleDocument($"{name}.cls").Header("VERSION 1.0 CLASS");
@@ -129,8 +140,10 @@ internal sealed class ModuleDocument(string file)
 
         var line = _line;
         List<SyntaxNode> declared = [.. parameters.Select((parameter, index) => new ParameterDeclarationNode(Id(), Line(line, 30 + 20 * index),
-            parameter.Name, ParameterKind.ExplicitByVal,
-            Children: parameter.Type is null ? [] : [new AsTypeExpressionNode(Id(), Line(line, 40 + 20 * index), parameter.Type, parameter.Qualifier)]))];
+            parameter.Name, ParameterKind.ExplicitByVal, parameter.IsOptional, parameter.IsParamArray,
+            Children: parameter.Type is null ? [] : [new AsTypeExpressionNode(Id(), Line(line, 40 + 20 * index), parameter.Type, parameter.Qualifier,
+                FixedLength: parameter.FixedLength)],
+            IsArray: parameter.IsArray, TypeHint: parameter.TypeHint))];
         if (returns?.Type is { } type)
         {
             declared.Add(new AsTypeExpressionNode(Id(), Line(line, 50 + 20 * parameters.Length), type, returns.Qualifier));

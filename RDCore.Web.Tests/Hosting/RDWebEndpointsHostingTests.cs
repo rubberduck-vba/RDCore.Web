@@ -429,10 +429,13 @@ public sealed class RDWebEndpointsHostingTests
         Assert.IsEmpty(machine.Invocations);
     }
 
+    // 13 is also the number of a refused argument: without a parameter that was refused, it is the program's error.
     [TestMethod]
-    public async Task ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode()
+    [DataRow(11, "Division by zero", "VBR00011")]
+    [DataRow(13, "Type mismatch", "VBR00013")]
+    public async Task ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode(int number, string description, string code)
     {
-        var machine = new ScriptedMachine(_ => ProgramInvocationResult.RuntimeError(11, "Division by zero", "VBR00011"));
+        var machine = new ScriptedMachine(_ => ProgramInvocationResult.RuntimeError(number, description, code));
         await using var pool = await PoolOfAsync(machine);
         await using var app = await StartAsync(pool, Endpoint(RDWebAnnotations.HttpGet, "ratio"));
 
@@ -442,9 +445,9 @@ public sealed class RDWebEndpointsHostingTests
         Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var problem = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.CancellationToken);
         Assert.AreEqual(500, (int?)problem?["status"]);
-        Assert.AreEqual(11, (int?)problem?["errorNumber"]);
-        Assert.AreEqual("VBR00011", (string?)problem?["errorCode"]);
-        Assert.AreEqual("Division by zero", (string?)problem?["detail"]);
+        Assert.AreEqual(number, (int?)problem?["errorNumber"]);
+        Assert.AreEqual(code, (string?)problem?["errorCode"]);
+        Assert.AreEqual(description, (string?)problem?["detail"]);
     }
 
     [TestMethod]

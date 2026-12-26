@@ -29,7 +29,8 @@ in the Development environment, in which `dotnet run` starts it, and `RDWeb:Open
 |`200`|A `Function`: its value, as `application/json` ([§5.1](rdweb.5.0.responses.md#51-returned-values)).|
 |`204`|A `Sub`, and a kept machine's endpoint: a program that ends there ends its machine ([§5.3](rdweb.5.0.responses.md#53-other-outcomes)).|
 |`default`|A `Function` declared `As RDWeb.Result`, when the request is dispatched ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)): the result's own status and body.|
-|`400`, `415`|An endpoint with a body parameter: a body that is not JSON, or one sent as another content type.|
+|`400`|An endpoint that binds a parameter: a value of the request, or its body, that is missing or not valid ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|
+|`415`|An endpoint with a body parameter: a body sent as another content type.|
 |`404`|A kept machine's endpoint, for a key with no machine ([§6.2](rdweb.6.0.machines.md#62-kept-machines)).|
 |`409`|A `'@NewMachine` endpoint, for a key that has a machine already.|
 |`500`|Every endpoint: a run-time error, or a run that did not complete ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).|
@@ -117,7 +118,7 @@ const { data, error } = await api.GET("/api/orders/{id}", { params: { path: { id
 |A `POST`'s body parameter is its request body and a query parameter, required in neither|`RDWebOpenApiTests.APostsBodyParameter_IsItsRequestBody_AndAQueryParameter_RequiredInNeither`|
 |Each parameter, the body and the value have their schemas; an `Optional` parameter is not required|`RDWebOpenApiTests.WithTheProgramsSchemas_EachParameterTheBodyAndTheValueHaveTheirSchemas_AndAnOptionalParameterIsNotRequired`|
 |The components are the schemas the operations refer to|`RDWebOpenApiTests.TheComponents_AreTheSchemasTheOperationsReferTo_NotTheRequestsContexts`|
-|The responses are those the host answers with: `400` and `415` for an endpoint with a body parameter|`RDWebOpenApiTests.TheResponses_AreThoseTheHostAnswersWith`|
+|The responses are those the host answers with: `400` for an endpoint that binds a parameter, `415` for one with a body parameter|`RDWebOpenApiTests.TheResponses_AreThoseTheHostAnswersWith`|
 |A composed project's document has an operation for each verb of its actions, and its Swagger UI page is served|`RDWebHostedControllerTests.TheOpenApiDocument_HasAnOperationForEachVerbOfTheProject_AndItsSwaggerPageIsServed`|
 |A kept machine's key that names no parameter is a string path parameter|`RDWebOpenApiTests.AKeptMachinesKey_ThatNamesNoParameter_IsAStringPathParameter`|
 |A `Function` declared `As RDWeb.Result` returns a result, unless the program has a module named `Result`|`RDWebEndpointReaderTests.AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheProgramHasAModuleOfThatName`|

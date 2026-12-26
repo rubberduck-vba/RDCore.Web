@@ -139,8 +139,8 @@ internal static class RDWebRequests
             context.Response.Headers.RetryAfter = RetryAfterSeconds;
         }
 
-        // a visitor who left is owed no answer, so the handler is not run for one.
-        if (result.Outcome is ExecutionOutcome.RuntimeError && dispatch?.ExceptionHandler is { } handler && !context.RequestAborted.IsCancellationRequested)
+        // a visitor who left is owed no answer, so the handler is not run for one. A refused argument is the visitor's mistake, which it is not asked about.
+        if (result is { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: null } && dispatch?.ExceptionHandler is { } handler && !context.RequestAborted.IsCancellationRequested)
         {
             var handled = await AnswerOfHandlerAsync(context, endpoint, pool, dispatch, handler, described!, result);
             await handled.ExecuteAsync(context);
@@ -370,6 +370,11 @@ internal static class RDWebRequests
     {
         { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", JsonContentType),
         { Outcome: ExecutionOutcome.Completed } => Results.NoContent(),
+        // an argument of the request that its parameter does not take is the visitor's mistake: the answer names the parameter as the program declares it,
+        // and has neither the value nor the run-time error.
+        { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: { } parameter } => Results.Problem(
+            detail: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Request_ValueNotValid, parameter),
+            statusCode: StatusCodes.Status400BadRequest),
         { Outcome: ExecutionOutcome.RuntimeError } => Failure(context, endpoint, result, RunTimeErrorProblem(result)),
         { Outcome: ExecutionOutcome.Refused } => Results.Problem(
             detail: result.ErrorMessage,

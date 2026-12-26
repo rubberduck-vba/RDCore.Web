@@ -40,6 +40,8 @@ public static class RDWebEndpointRouteBuilderExtensions
     /// <item>Outside the Development environment, an exception thrown while a request is run or answered is such a plain <c>500</c> too, logged with the
     /// endpoint's module and procedure, the types of the exception and of each one inside it, and their stacks, without any message. The application's own
     /// exception handler does not see it. A <see cref="BadHttpRequestException"/>, and what a visitor's leaving causes, stay ASP.NET Core's.</item>
+    /// <item>A value of the request that its parameter does not take, or none for a parameter that is not <c>Optional</c>, answers <c>400</c>: the answer
+    /// names the parameter, and the procedure does not run.</item>
     /// <item>A body that is not valid JSON answers <c>400</c>, and one that is not of the JSON media type answers <c>415</c>, before the procedure
     /// runs.</item>
     /// </list>

@@ -109,8 +109,12 @@ The argument is a string literal: the endpoint's route, under the controller's.
 ### Static Semantics
 
 The annotation declares an endpoint for the HTTP `GET` method, served by the procedure immediately below it. Its route is made as
-[§3.2](rdweb.3.0.routes.md#32-endpoint-routes) describes. A `GET` endpoint has no body parameter: every parameter is bound from the route or the query
-string.
+[§3.2](rdweb.3.0.routes.md#32-endpoint-routes) describes. A `GET` endpoint has no body parameter: the route and the query string bind every parameter
+that RDWeb does not give by its type ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+
+The value of an address is text. A parameter of a `GET` endpoint that RDWeb does not give, and whose type is a class, `Object`, an array or a
+user-defined type, is [RDW00010](../diagnostics/rdw00010.md): the host does not start. A `ParamArray`, and an `Optional` parameter that no route
+names, are allowed.
 
 ### Runtime Semantics
 
@@ -123,6 +127,7 @@ and runs nothing.
 |---|---|
 |[`RDWebAnnotations.HttpGet`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpGet)|The annotation's name.|
 |[`RDWebAnnotations.HttpMethodOf`](xref:RDCore.Web.Endpoints.RDWebAnnotations.HttpMethodOf*)|`GET` for `HttpGet`, without regard to case.|
+|`RDWebHostApplication.CreateAsync`|Refuses the start on a parameter that no address can give a value to.|
 
 ---
 ## 2.3 `'@HttpPost`
@@ -362,7 +367,8 @@ of its parameters is given a service ([§7.3](rdweb.7.0.hosting.md#73-the-reques
 and `'@AllowAnonymous` is `[AllowAnonymous]`: ASP.NET Core's authorization answers for both.
 
 Directly above the module's first procedure, with no blank line between, an `'@Authorize` or an `'@AllowAnonymous` is that procedure's alone, even when
-it is written with `'@Controller`: the controller's other endpoints do not have it. For the whole controller, leave a blank line under it:
+it is written with `'@Controller`: the controller's other endpoints do not have it. An `'@Authorize` written there with `'@Controller` reads as the
+controller's, so it is illegal when the procedure serves an endpoint. For the whole controller, leave a blank line under the annotations:
 
 ```vb
 '@Controller "api/orders"
@@ -379,11 +385,12 @@ Above the header of a controller's block, it is the whole controller's, with no 
 |`'@Authorize` with no policy|A signed-in user: of the default scheme ([§7.4](rdweb.7.0.hosting.md#74-authentication)), or of the schemes the endpoint's other policies name.|
 |`'@Authorize` on the controller and on the action|The request meets each.|
 |Policies of two schemes on one endpoint|The schemes add up: a token of either is tried against every policy, as in ASP.NET Core.|
-|`'@AllowAnonymous` on the controller or the action|Any request reaches the action, even when the controller has `'@Authorize`.|
+|`'@AllowAnonymous` on the action|Any request reaches the action, even when the controller has `'@Authorize`.|
+|`'@AllowAnonymous` on the controller|Any request reaches each action. An `'@Authorize` of the controller or of an action is illegal.|
 |An endpoint mapped without the host, by `MapRDWebEndpoints`|The schemes and the policies are those of the application it is mapped into. In an application without `UseAuthorization`, a request to an endpoint with `'@Authorize` fails and runs nothing.|
 
-In a module that serves an endpoint, an `'@Authorize` that is malformed or protects no endpoint is [RDW00009](../diagnostics/rdw00009.md), an error, and the
-host does not start:
+In a module that serves an endpoint, an `'@Authorize` that is malformed or misleading, or that protects no endpoint, is
+[RDW00009](../diagnostics/rdw00009.md), an error, and the host does not start:
 
 |Case|Example|
 |---|---|
@@ -393,6 +400,8 @@ host does not start:
 |Attached to a declaration that serves no endpoint: a `Declare`, an `Event`, a `Property`, a `Private` or `Friend` procedure, or a public one with no HTTP method annotation|`'@Authorize`, then `Private Sub Class_Initialize()`|
 |On the header line of a block that serves an endpoint|`Module Orders '@Authorize`|
 |Outside the blocks of a file, when a block serves an endpoint and the file's own module serves none|`'@Authorize`, a blank line, then `Module Orders`|
+|Written with `'@Controller` directly above an action|`'@Controller`, `'@Authorize`, `'@HttpGet`, then the action|
+|Under a controller's `'@AllowAnonymous`, on the controller or an action|`'@Controller`, `'@AllowAnonymous` and a blank line, then `'@Authorize` above an action|
 |Named in the text after another annotation|`'@Description "The orders" needs @Authorize`|
 
 In a file whose own module is a controller too, an `'@Authorize` in that module's declarations section is legal, and does not protect the endpoints of the
@@ -438,6 +447,8 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |Rule|Test|
 |---|---|
 |`'@HttpGet` serves `GET`, on the controller's route and its own|`RDWebEndpointTests.AnHttpGetAnnotation_ServesTheProcedureForGet_OnTheControllersRouteAndItsOwn`|
+|A parameter of a `GET` that no address can give a value to is `RDW00010` and refuses the start|`RDWebClassParametersTests.AParameterNoAddressFills_RefusesTheStart`, `RDWebClassParametersTests.AGetOfABlockOfAFile_RefusesTheStart_NamingTheBlockAndItsLine`, `RDWebHostApplicationTests.AGetWithAParameterOfAClass_IsAStartupError_BeforeProgramRun_AndMakesNoMachine`|
+|A parameter that an address or RDWeb fills, or that the procedure runs without, is allowed|`RDWebClassParametersTests.AParameterAnAddressOrRDWebFills_IsLeftAlone_AndNoSchemaIsAskedFor`, `RDWebClassParametersTests.AParameterTheProcedureRunsWithout_IsLeftAlone_AndNoSchemaIsAskedFor`, `RDWebClassParametersTests.AnEnum_OrATypeThatDidNotResolve_IsLeftAlone`|
 |`'@HttpPost` serves `POST`|`RDWebEndpointTests.AnHttpPostAnnotation_ServesTheProcedureForPost`|
 |`'@HttpPut`, `'@HttpPatch`, `'@HttpDelete`, `'@HttpHead` and `'@HttpOptions` serve their methods|`RDWebEndpointTests.EachRestVerbsAnnotation_ServesTheProcedureForItsMethod_OnItsRoute`|
 |A request of each method runs the controller's action, with the body its method binds, and its value is the response|`RDWebHostDispatchTests.ARequestOfEachVerb_RunsTheControllersActionOfItsAnnotation_WithTheBodyItBinds_AndItsValueIsTheResponse`, and in RD-VBA, from a composed project: `RDWebHostedControllerTests.EachVerbsAction_RunsInRDVBA_WithTheBodyItsVerbBinds_AndItsValueIsTheResponse`, `RDWebHostedControllerTests.AHeadOfAnAction_RunsIt_AndAnswersItsStatusWithNoBody`|
@@ -469,6 +480,8 @@ An annotation of any other name declares no endpoint: `FromAnnotation` returns `
 |The message of `RDW00008` says to write a colon, except at text that names an annotation|`MalformedKeptMachineKeyTests.TheMessage_SaysToWriteAColon_ExceptAtTextThatNamesAnAnnotation`|
 |An illegal `'@Authorize` is `RDW00009` and refuses the start, only in a module that serves an endpoint|`RDWebIllegalAuthorizeTests.AnIllegalAuthorize_IsAnErrorInTheEditor_AndRefusesTheStart`, `RDWebIllegalAuthorizeTests.EachTypeCharacter_MakesTheNameMalformed_InBracketsToo`, `RDWebIllegalAuthorizeTests.OfTwoAuthorizesWrittenAlike_OnlyTheUnattachedOneIsIllegal`, `RDWebIllegalAuthorizeTests.InAModuleThatServesNoEndpoint_NoAuthorizeIsIllegal`|
 |An `'@Authorize` attached to a declaration that serves no endpoint is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeOfADeclarationThatServesNoEndpoint_IsIllegal`|
+|An `'@Authorize` written with `'@Controller` directly above an action is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeWithTheControllerAboveAnAction_IsIllegal`, `RDWebIllegalAuthorizeTests.AnAuthorizeThatOnlyLooksToBeBesideTheController_IsLegal`|
+|An `'@Authorize` under a controller's `'@AllowAnonymous` is illegal|`RDWebIllegalAuthorizeTests.AnAuthorizeUnderTheControllersAllowAnonymous_IsIllegal`, `RDWebIllegalAuthorizeTests.InABlockUnderAllowAnonymous_AnAuthorize_IsIllegal`, `RDWebIllegalAuthorizeTests.AnAllowAnonymousThatCancelsNoAuthorize_IsNotReported`|
 |A legal `'@Authorize` protects what it is written on; an annotation of another name is none|`RDWebIllegalAuthorizeTests.ALegalAuthorize_ProtectsWhatItIsWrittenOn_AndIsNotReported`, `RDWebIllegalAuthorizeTests.AnAuthorizeOfTheModule_AboveADeclaration_ProtectsEachEndpoint`, `RDWebIllegalAuthorizeTests.AnAnnotationOfAnotherName_IsNoAuthorize_AndIsNotReported`|
 |Text that names `'@Authorize` is `RDW00009`, once for its line|`RDWebIllegalAuthorizeTests.TextThatNamesAuthorize_IsAnErrorInTheEditor_AtTheText`, `RDWebIllegalAuthorizeTests.TextAfterTwoAnnotationsOfALine_IsReportedOnce`|
 |In a file of blocks, an `'@Authorize` outside the blocks is illegal when a block serves an endpoint and the file's own module serves none|`RDWebIllegalAuthorizeTests.InAFileOfBlocksWhoseOwnModuleServesNoEndpoint_AnAuthorizeOutsideTheBlocks_IsAnError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocksWhoseOwnModuleServesNoEndpoint_AnAuthorizeWithCodeOfThatModule_IsAnError`, `RDWebIllegalAuthorizeTests.InAFileOfBlocksThatServesNoEndpoint_NoAuthorizeIsIllegal`, `RDWebExtensionTests.TheExtensionsHandler_ReportsAnAuthorizeAboveABlocksHeader_InTheFilesOwnModule`|

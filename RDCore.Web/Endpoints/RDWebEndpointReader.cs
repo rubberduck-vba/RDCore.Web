@@ -36,7 +36,8 @@ public static class RDWebEndpointReader
     /// (<see cref="RDWebAnnotations"/>): one missing, one not written as its parameter takes it, such as a number where a name is, or text left over
     /// after it. Or any annotation written in a module that serves an endpoint, attached or not, whichever extension declares it, when the text left over
     /// after it names one of RDWeb's, which nothing reads there. Or an <c>'@Authorize</c> in such a module whose name is written with a type character or in
-    /// brackets, that has an argument after a policy left out or blank, or that is attached to neither the module nor a procedure that serves an endpoint.
+    /// brackets, that has an argument after a policy left out or blank, that is attached to neither the module nor a procedure that serves an endpoint, that
+    /// is written with <c>'@Controller</c> directly above an action, or whose controller has <c>'@AllowAnonymous</c>.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null, blocks: []);
 
@@ -88,11 +89,27 @@ public static class RDWebEndpointReader
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
+        return [.. ModulesOf(program).SelectMany(module => Read(module.Parse, module.Name, module.IsProgramModule,
+            module.Address == module.Document.File ? BlocksOf(module.Document) : []))];
+    }
+
+    // every module of the program's documents that has a parse and a name, each with what says whether a name is one of the program's modules.
+    internal static IEnumerable<(RDCoreDocument Document, Uri Address, ModuleParseResult Parse, string Name, Func<string, bool> IsProgramModule)> ModulesOf(
+        IComposedProgram program)
+    {
         var names = program.Documents.SelectMany(document => document.ModuleUris.Select(document.NameOf)).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. program.Documents.SelectMany(document => document.ModuleUris.SelectMany(module
-            => document.ParseOf(module) is { } parse && document.NameOf(module) is { } name
-                ? Read(parse, name, names.Contains, module == document.File ? BlocksOf(document) : []) : []))];
+        Func<string, bool> isProgramModule = names.Contains;
+        foreach (var document in program.Documents)
+        {
+            foreach (var address in document.ModuleUris)
+            {
+                if (document.ParseOf(address) is { } parse && document.NameOf(address) is { } name)
+                {
+                    yield return (document, address, parse, name, isProgramModule);
+                }
+            }
+        }
     }
 
     private static IEnumerable<ModuleParseResult> BlocksOf(RDCoreDocument document)

@@ -69,6 +69,8 @@ internal sealed class PostgreSqlSchema : IAsyncDisposable
         }
     }
 
+    public string Name => _name;
+
     public async Task<NpgsqlConnection> OpenAsync(CancellationToken token)
     {
         try
@@ -114,6 +116,28 @@ internal sealed class PostgreSqlSchema : IAsyncDisposable
 
         return !expected;
     }
+
+    // whether that many commands under the application name came to wait for a lock at the same time, before the limit.
+    public async Task<bool> AreWaitingAsync(string application, int count, CancellationToken token)
+    {
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            if (await ScalarAsync($"SELECT count(*) FROM pg_stat_activity WHERE application_name = '{application}' AND wait_event_type = 'Lock'", token)
+                == $"{count}")
+            {
+                return true;
+            }
+
+            await Task.Delay(Between, token);
+        }
+
+        return false;
+    }
+
+    // ends every connection under the application name, as a restart of the server does, and waits until the server has: how many there were, as text.
+    public Task<string?> EndConnectionsAsync(string application, CancellationToken token)
+        => ScalarAsync("SELECT count(*) FILTER (WHERE ended) FROM "
+            + $"(SELECT pg_terminate_backend(pid, 10000) AS ended FROM pg_stat_activity WHERE application_name = '{application}') AS connections", token);
 
     public async ValueTask DisposeAsync()
     {

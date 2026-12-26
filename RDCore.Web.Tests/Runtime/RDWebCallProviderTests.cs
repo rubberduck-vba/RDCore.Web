@@ -551,13 +551,6 @@ public sealed class RDWebCallProviderTests
         Assert.AreEqual("Errors.AnswerTo", (string?)RecordedBy(builder)["exceptionHandler"], "the first one stays");
     }
 
-    [TestMethod]
-    [DataRow("", "Services.MakeClock", DisplayName = "no name")]
-    [DataRow("IClock", "", DisplayName = "no factory")]
-    public void AServiceWithNoNameOrNoFactory_IsError5(string name, string factory)
-        => IsError5("RDWeb.ServiceCollection.AddScoped/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", O(Builder()))), Text(name),
-            Text(factory));
-
     // AddScoped "IClock", SystemClock: a class's name is its default instance, an object, which stands for its class. Nothing is asked of the object: this
     // runtime fails a test that let-coerces one, which is what reads a default member. A class named in text is recorded as the text it is.
     [TestMethod]
@@ -659,20 +652,84 @@ public sealed class RDWebCallProviderTests
         }
     }
 
+    // what Program.Run is refused, as the host's startup error shows it: each row is the whole description, so an argument it must not quote, such as a
+    // claim's value or a factory's text, which can be a setting's value, fails it. "New Cache" stands for an object of the class Cache that is not its
+    // default instance, and culture "" for English.
     [TestMethod]
-    [DataRow("", "Admin", "", "", "", DisplayName = "no name")]
-    [DataRow("Admins", "", "", "", "", DisplayName = "neither a role, a claim nor a scheme")]
-    [DataRow("Staff", "Admin", "", "Sales", "Partners", DisplayName = "a claim value without its claim")]
-    public void APolicyItCannotMeet_IsError5(string name, string role, string claim, string value, string scheme)
-        => IsError5("RDWeb.AuthorizationBuilder.AddPolicy/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Authorization/get", O(Builder()))),
-            S(name), S(role), S(claim), S(value), S(scheme));
-
-    [TestMethod]
-    public void AFilterOrASchemeWithNoName_IsError5()
+    [DataRow("", "ServiceCollection.AddScoped", new[] { "ICache", "New Cache" },
+        "AddScoped \"ICache\" is given an object of the class Cache, and RDWeb makes the service from the class: write \"Cache\", in quotes",
+        DisplayName = "an object as factory")]
+    [DataRow("", "ServiceCollection.AddSingleton", new[] { "IClock", "" }, "AddSingleton \"IClock\" needs a factory, and the one it is given is empty",
+        DisplayName = "no factory")]
+    [DataRow("", "ServiceCollection.AddScoped", new[] { "", "factory_Secret" }, "AddScoped needs a name, and the one it is given is empty",
+        DisplayName = "a service with no name")]
+    [DataRow("", "ServiceCollection.AddTransient", new[] { "", "New Cache" }, "AddTransient needs a name, and the one it is given is empty",
+        DisplayName = "no name, and an object as factory")]
+    [DataRow("", "AuthorizationBuilder.AddPolicy", new[] { "", "role_Secret", "claim_Secret", "", "" },
+        "AddPolicy needs a name, and the one it is given is empty", DisplayName = "a policy with no name")]
+    [DataRow("", "AuthorizationBuilder.AddPolicy", new[] { "Admins", "", "", "", "" },
+        "The policy \"Admins\" is incomplete: it needs a role, a claim or a scheme; a claim value needs its claim",
+        DisplayName = "neither a role, a claim nor a scheme")]
+    [DataRow("", "AuthorizationBuilder.AddPolicy", new[] { "Staff", "role_Secret", "", "value_Secret", "scheme_Secret" },
+        "The policy \"Staff\" is incomplete: it needs a role, a claim or a scheme; a claim value needs its claim",
+        DisplayName = "a claim value without its claim")]
+    [DataRow("", "WebApplicationBuilder.UseFilter", new[] { "" }, "UseFilter needs a name, and the one it is given is empty",
+        DisplayName = "a filter with no name")]
+    [DataRow("", "AuthenticationBuilder.JwtBearer", new[] { "" }, "JwtBearer needs a name, and the one it is given is empty",
+        DisplayName = "a JwtBearer scheme with no name")]
+    [DataRow("", "AuthenticationBuilder.OpenIdConnect", new[] { "" }, "OpenIdConnect needs a name, and the one it is given is empty",
+        DisplayName = "an OpenIdConnect scheme with no name")]
+    [DataRow("fr", "ServiceCollection.AddScoped", new[] { "ICache", "New Cache" },
+        "AddScoped \"ICache\" reçoit un objet de la classe Cache, et RDWeb crée le service à partir de la classe : écrivez \"Cache\", entre guillemets",
+        DisplayName = "fr: an object as factory")]
+    [DataRow("fr", "ServiceCollection.AddSingleton", new[] { "IClock", "" }, "AddSingleton \"IClock\" exige une fabrique, et celle qu'il reçoit est vide",
+        DisplayName = "fr: no factory")]
+    [DataRow("fr", "AuthorizationBuilder.AddPolicy", new[] { "Admins", "", "", "", "" },
+        "La stratégie \"Admins\" est incomplète : il lui faut un rôle, une revendication ou un schéma; une valeur de revendication exige sa revendication",
+        DisplayName = "fr: an incomplete policy")]
+    [DataRow("fr", "WebApplicationBuilder.UseFilter", new[] { "" }, "UseFilter exige un nom, et celui qu'il reçoit est vide", DisplayName = "fr: no name")]
+    [DataRow("", "WebApplicationBuilder.UseExceptionHandler", new[] { "" }, "UseExceptionHandler needs a name, and the one it is given is empty",
+        DisplayName = "an exception handler with no name")]
+    [DataRow("", "WebApplicationBuilder.UseExceptionHandler", new[] { "Errors.Other" },
+        "UseExceptionHandler is called a second time, and a program names one exception handler", DisplayName = "a second exception handler")]
+    [DataRow("fr", "WebApplicationBuilder.UseExceptionHandler", new[] { "Errors.Other" },
+        "UseExceptionHandler est appelée une deuxième fois, et un programme nomme un seul gestionnaire d'erreurs",
+        DisplayName = "fr: a second exception handler")]
+    public void ARegistrationTheLibraryRefuses_IsError5_WhoseDescriptionSaysWhich(string culture, string member, string[] arguments, string description)
     {
-        var builder = Builder();
-        IsError5("RDWeb.WebApplicationBuilder.UseFilter/method", O(builder), S(string.Empty));
-        IsError5("RDWeb.AuthenticationBuilder.JwtBearer/method", O(ObjectOf("RDWeb.WebApplicationBuilder.Authentication/get", O(builder))), S(string.Empty));
+        var builder = O(Builder());
+        var (owner, isService) = (member[..member.IndexOf('.')], member.StartsWith("ServiceCollection.", StringComparison.Ordinal));
+        var receiver = owner switch
+        {
+            "ServiceCollection" => O(ObjectOf("RDWeb.WebApplicationBuilder.Services/get", builder)),
+            "AuthorizationBuilder" => O(ObjectOf("RDWeb.WebApplicationBuilder.Authorization/get", builder)),
+            "AuthenticationBuilder" => O(ObjectOf("RDWeb.WebApplicationBuilder.Authentication/get", builder)),
+            _ => builder,
+        };
+        IRuntimeValue[] given = [.. arguments.Select(argument => !isService ? S(argument)
+            : argument == "New Cache" ? ObjectOfClass("Cache").Value
+            : Text(argument))];
+        // a second exception handler is refused: the first is named here.
+        if (member == "WebApplicationBuilder.UseExceptionHandler" && arguments[0].Length > 0)
+        {
+            Value($"RDWeb.{member}/method", builder, S("Errors.AnswerTo"));
+        }
+
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        VBRuntimeErrorInfo error;
+        try
+        {
+            error = ErrorOf($"RDWeb.{member}/method", [receiver, .. given]);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+
+        Assert.AreEqual(5, error.ErrorId, "error 5, Invalid procedure call or argument");
+        Assert.AreEqual(description, error.Description);
+        Assert.AreEqual("RDWeb", _runtime.Sources[error.ErrorId], "Err.Source is the library");
     }
 
     [TestMethod]

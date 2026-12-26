@@ -74,6 +74,7 @@ public sealed partial class RDWebDatabaseEndToEndTests
         ("c_time", "'10:20:30'::time", "Date", "\"1899-12-30T10:20:30\""),
         ("c_timestamp", "'2026-12-23 10:20:30'::timestamp", "Date", "\"2026-12-23T10:20:30\""),
         ("c_timestamptz", "'2026-12-23 10:20:30-05'::timestamptz", "Date", "\"2026-12-23T15:20:30\""),
+        ("c_first_date", "'0100-01-01'::timestamp", "Date", "\"0100-01-01T00:00:00\""),
         ("c_null", "NULL::integer", "Null", "null"),
         ("j_null", "'null'::jsonb", "Null", "null"),
         ("j_integer", "'5'::jsonb", "Integer", "5"),
@@ -86,6 +87,17 @@ public sealed partial class RDWebDatabaseEndToEndTests
         ("j_array", "'[1, \"a\", null]'::jsonb", "Variant()", "[1, \"a\", null]"),
         ("j_object", "'{\"a\": 1, \"A\": {\"b\": [2]}}'::jsonb", "Dictionary", "{\"a\": 1, \"A\": {\"b\": [2]}}"),
         ("j_digits", "'{\"n\": 9007199254740993}'::jsonb ->> 'n'", "String", "\"9007199254740993\""),
+    ];
+
+    // dates and timestamps that no Date holds: of a year before 100, and -infinity. They are columns of the same view, read one at a time.
+    private static readonly (string Name, string Expression)[] TooEarly =
+    [
+        ("e_year_99", "'0099-12-31 23:59:59'::timestamp"),
+        ("e_year_99_tz", "'0099-12-31 23:59:59+00'::timestamptz"),
+        ("e_endless", "'-infinity'::timestamp"),
+        ("e_endless_tz", "'-infinity'::timestamptz"),
+        ("e_year_99_date", "'0099-12-31'::date"),
+        ("e_endless_date", "'-infinity'::date"),
     ];
 
     // a number of a json column that no Double holds.
@@ -103,7 +115,8 @@ public sealed partial class RDWebDatabaseEndToEndTests
     public static async Task CreateSchema(TestContext context)
     {
         _key = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "site" };
-        var columns = string.Join(", ", Columns.Select(column => $"{column.Expression} AS {column.Name}"));
+        var columns = string.Join(", ", Columns.Select(column => (column.Name, column.Expression)).Concat(TooEarly)
+            .Select(column => $"{column.Expression} AS {column.Name}"));
         _schema = await PostgreSqlSchema.CreateAsync($"{Tables} CREATE VIEW each_column AS SELECT {columns}, '1e400'::json AS {TooLarge}",
             context.CancellationToken);
     }
@@ -341,6 +354,26 @@ public sealed partial class RDWebDatabaseEndToEndTests
         Assert.IsEmpty(wrong, string.Join(Environment.NewLine, wrong));
         var (status, body, _) = await SendAsync(app, HttpMethod.Get, $"values/column/{TooLarge}");
         Assert.AreEqual((HttpStatusCode.InternalServerError, 13), (status, ErrorNumberOf(body)), "a number past the range of a Double");
+    }
+
+    [TestMethod]
+    public async Task ADateOrTimestampBeforeTheYear100_OrMinusInfinity_IsError6()
+    {
+        var (host, app) = await ServeAsync();
+        await using var _ = host;
+        await using var __ = app;
+        var wrong = new List<string>();
+
+        foreach (var (name, expression) in TooEarly)
+        {
+            var (status, body, _) = await SendAsync(app, HttpMethod.Get, $"values/column/{name}");
+            if (status != HttpStatusCode.InternalServerError || ErrorNumberOf(body) != 6)
+            {
+                wrong.Add($"{expression}: expected error 6; got {(int)status} {body}");
+            }
+        }
+
+        Assert.IsEmpty(wrong, string.Join(Environment.NewLine, wrong));
     }
 
     // 02:30 on 8 March 2026 does not exist in most of North America, and 23:30 is another day in UTC: a conversion by the machine's zone changes either.
