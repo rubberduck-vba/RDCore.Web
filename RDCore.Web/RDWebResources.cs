@@ -91,6 +91,15 @@ internal static class RDWebResources
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Startup_AnnotationNotRead => Get(nameof(Startup_AnnotationNotRead));
     public static string Startup_IllegalAuthorize => Get(nameof(Startup_IllegalAuthorize));
+    public static string ClassParameterOfGet_Message => Get(nameof(ClassParameterOfGet_Message));
+    public static string ClassParameterOfGet_Class => Get(nameof(ClassParameterOfGet_Class));
+    public static string ClassParameterOfGet_Object => Get(nameof(ClassParameterOfGet_Object));
+    public static string ClassParameterOfGet_Array => Get(nameof(ClassParameterOfGet_Array));
+    public static string ClassParameterOfGet_UserDefinedType => Get(nameof(ClassParameterOfGet_UserDefinedType));
+    public static string ClassParameterOfGet_UsePost => Get(nameof(ClassParameterOfGet_UsePost));
+    public static string ClassParameterOfGet_Split => Get(nameof(ClassParameterOfGet_Split));
+    public static string ClassParameterOfGet_Service => Get(nameof(ClassParameterOfGet_Service));
+    public static string Startup_ClassParameterOfGet => Get(nameof(Startup_ClassParameterOfGet));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));

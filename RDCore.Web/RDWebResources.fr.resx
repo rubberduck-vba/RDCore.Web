@@ -288,4 +288,31 @@
   <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
     <value>Une fonction est nommée avec son module : « {0} ».</value>
   </data>
+  <data name="ClassParameterOfGet_Message" xml:space="preserve">
+    <value>Aucune adresse ne peut donner de valeur au paramètre &apos;{0}&apos; de {1}, que &apos;@HttpGet sert : son type est {2}. {3}</value>
+  </data>
+  <data name="ClassParameterOfGet_Class" xml:space="preserve">
+    <value>une classe</value>
+  </data>
+  <data name="ClassParameterOfGet_Object" xml:space="preserve">
+    <value>Object</value>
+  </data>
+  <data name="ClassParameterOfGet_Array" xml:space="preserve">
+    <value>un tableau</value>
+  </data>
+  <data name="ClassParameterOfGet_UserDefinedType" xml:space="preserve">
+    <value>un type défini par l&apos;utilisateur</value>
+  </data>
+  <data name="ClassParameterOfGet_UsePost" xml:space="preserve">
+    <value>Déclarez les valeurs qu&apos;une adresse peut porter, comme un String ou un Long, ou servez {0} avec &apos;@HttpPost, dont le corps peut contenir un objet.</value>
+  </data>
+  <data name="ClassParameterOfGet_Split" xml:space="preserve">
+    <value>Séparez {0} en deux : une procédure pour &apos;@HttpGet, avec des valeurs qu&apos;une adresse peut porter, et une pour l&apos;autre méthode.</value>
+  </data>
+  <data name="ClassParameterOfGet_Service" xml:space="preserve">
+    <value>Un service se prend dans la fabrique, pas dans une action.</value>
+  </data>
+  <data name="Startup_ClassParameterOfGet" xml:space="preserve">
+    <value>{0} ne peut pas être servi à cause de sa ligne {1} (RDW00010). {2} L&apos;hôte ne sert rien d&apos;ici là.</value>
+  </data>
 </root>
