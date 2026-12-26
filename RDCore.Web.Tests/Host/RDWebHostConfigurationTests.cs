@@ -168,10 +168,11 @@ public sealed class RDWebHostConfigurationTests
 
     // as with RequestContext, a module of the program wins over the library's class for the name alone, and a registration of that name does not.
     [TestMethod]
-    [DataRow(true, null, "scoped:Configuration", "settings", DisplayName = "the program's own class, by its name")]
-    [DataRow(true, "RDWeb", "configuration", null, DisplayName = "the library's, qualified, though the program has a class of that name")]
-    [DataRow(false, null, "configuration", null, DisplayName = "the library's, by its name, though a registration has that name")]
-    public async Task AParameterAsConfiguration_IsTheLibrarys_UnlessItNamesAModuleOfTheProgram(bool ownClass, string? qualifier, string given, string? body)
+    [DataRow("class", null, "scoped:Configuration", "settings", DisplayName = "the program's own class, by its name")]
+    [DataRow("class", "RDWeb", "configuration", null, DisplayName = "the library's, qualified, though the program has a class of that name")]
+    [DataRow("Enum of another module", null, "configuration", null, DisplayName = "the library's, by its name, though another module has an Enum of that name")]
+    [DataRow(null, null, "configuration", null, DisplayName = "the library's, by its name, though a registration has that name")]
+    public async Task AParameterAsConfiguration_IsTheLibrarys_UnlessItNamesATypeOfTheProgram(string? own, string? qualifier, string given, string? body)
     {
         var settings = new ModuleDocument.Parameter("settings", "Configuration", qualifier);
         List<ModuleDocument> modules =
@@ -180,9 +181,11 @@ public sealed class RDWebHostConfigurationTests
             ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders").Function("Create", settings)
                 .Member("Place", MemberKind.Function, [(RDWebAnnotations.HttpPost, [])], settings),
         ];
-        if (ownClass)
+        if (own is not null)
         {
-            modules.Add(ModuleDocument.Class("Configuration"));
+            modules.Add(own is "class"
+                ? ModuleDocument.Class("Configuration")
+                : ModuleDocument.Standard("Kinds").DeclaredType("Configuration", MemberKind.Enum));
         }
 
         var program = Program(builder => builder.Services.Registrations.Add(("Configuration", "Scoped", "Services.MakeConfiguration", "factory")), Done, [.. modules]);

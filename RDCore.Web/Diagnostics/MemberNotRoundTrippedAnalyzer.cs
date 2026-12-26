@@ -47,8 +47,7 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
             var bodies = endpoints.Select(endpoint => endpoint.BodyParameter).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
             foreach (var parameter in bodies.Select(body => BodyBindings.ParameterOf(action, body)))
             {
-                var fact = semantics.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
-                    && IsNamed(declaration, parameter.Name) && action.Procedure.SourceLocation.Range.Contains(declaration.Location.Range.Start));
+                var fact = semantics.ParameterOf(action.Procedure, parameter.Name);
                 if (FindingOf(fact, parameter.Name, parameter.NameRange ?? parameter.SourceLocation.Range) is { } finding)
                 {
                     yield return finding;
@@ -59,7 +58,7 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
             if (action.Procedure.MemberKind is MemberKind.Function)
             {
                 var fact = semantics.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Procedure
-                    && IsNamed(declaration, action.Procedure.Name));
+                    && string.Equals(declaration.Name, action.Procedure.Name, StringComparison.OrdinalIgnoreCase));
                 if (FindingOf(fact, action.Procedure.Name, action.Procedure.NameRange ?? action.Procedure.SourceLocation.Range) is { } finding)
                 {
                     yield return finding;
@@ -67,8 +66,6 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
             }
         }
     }
-
-    private static bool IsNamed(DeclarationFactDto declaration, string name) => string.Equals(declaration.Name, name, StringComparison.OrdinalIgnoreCase);
 
     private static AnalyzerFinding? FindingOf(DeclarationFactDto? declaration, string name, SourceRange range)
     {

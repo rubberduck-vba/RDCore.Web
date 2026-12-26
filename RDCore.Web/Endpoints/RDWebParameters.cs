@@ -34,34 +34,55 @@ internal static class RDWebParameters
             : RDWebServiceNames.LastPartOf(type);
     }
 
-    // whether a parameter is declared as the library's RequestContext: As RDWeb.RequestContext, or As RequestContext when the program has no module of
-    // that name of its own, which an unqualified name would name first.
-    public static bool IsRequestContext(ParameterDeclarationNode parameter, Func<string, bool> isProgramModule)
-        => IsDeclaredAs(parameter, RequestContext, isProgramModule);
+    // whether a parameter is declared as the library's RequestContext: As RDWeb.RequestContext, or As RequestContext when the program has no type of
+    // its own that the name alone names there, which isProgramType says (ProgramTypesOf).
+    public static bool IsRequestContext(ParameterDeclarationNode parameter, Func<string, bool> isProgramType)
+        => IsDeclaredAs(parameter, RequestContext, isProgramType);
 
     // whether a parameter is declared as the library's Configuration: named as IsRequestContext has it.
-    public static bool IsConfiguration(ParameterDeclarationNode parameter, Func<string, bool> isProgramModule)
-        => IsDeclaredAs(parameter, Configuration, isProgramModule);
+    public static bool IsConfiguration(ParameterDeclarationNode parameter, Func<string, bool> isProgramType)
+        => IsDeclaredAs(parameter, Configuration, isProgramType);
 
-    private static bool IsDeclaredAs(ParameterDeclarationNode parameter, string name, Func<string, bool> isProgramModule)
+    // the type a parameter is declared as by a name alone that is one of those two: As RequestContext, As Configuration. Whose it is, the declaration doesn't
+    // say. Null for any other parameter.
+    public static string? UnqualifiedLibraryNameOf(ParameterDeclarationNode parameter)
+        => DeclaredTypeOf(parameter) is { QualifierName: null } declared && (IsNamed(declared, RequestContext) || IsNamed(declared, Configuration))
+            ? declared.TypeName
+            : null;
+
+    // what says whether a name alone, written as a type in the module, names a type of the program's own: a module of the program, or an Enum or a Type the
+    // module itself declares. One that another module declares doesn't: RDCore binds the name to a library's class before it.
+    public static Func<string, bool> ProgramTypesOf(IReadOnlySet<string> moduleNames, ModuleNode? module)
+        => name => moduleNames.Contains(name)
+            || module is not null && module.Children.OfType<MemberDeclarationNode>().Any(member =>
+                member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType && string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsDeclaredAs(ParameterDeclarationNode parameter, string name, Func<string, bool> isProgramType)
+        => DeclaredTypeOf(parameter) is { } declared && IsLibraryClass(declared, name, isProgramType);
+
+    // the As clause of a parameter that is neither an array nor a ParamArray.
+    private static AsTypeExpressionNode? DeclaredTypeOf(ParameterDeclarationNode parameter)
         => parameter is { IsArray: false, IsParamArray: false }
             && parameter.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is { IsArrayDef: false, FixedLength: null } declared
-            && IsLibraryClass(declared, name, isProgramModule);
+                ? declared
+                : null;
 
     // whether a Function is declared as the library's Result, whose status and body are the response's when the request is dispatched: As RDWeb.Result,
-    // or As Result when the program has no module of that name of its own.
-    public static bool ReturnsResult(MemberDeclarationNode procedure, Func<string, bool> isProgramModule)
+    // or As Result when that name alone names no type of the program's own.
+    public static bool ReturnsResult(MemberDeclarationNode procedure, Func<string, bool> isProgramType)
         => procedure.MemberKind is MemberKind.Function
             && procedure.Children.OfType<AsTypeExpressionNode>().FirstOrDefault() is { IsArrayDef: false, FixedLength: null } declared
-            && IsLibraryClass(declared, Result, isProgramModule);
+            && IsLibraryClass(declared, Result, isProgramType);
 
     // the library's class an action returns to answer with a status of its own (RDWeb.Result).
     public const string Result = "Result";
 
-    // whether a type is written as a class of the library: with the library's name, or alone when the program has no module of that name of its own.
-    private static bool IsLibraryClass(AsTypeExpressionNode declared, string name, Func<string, bool> isProgramModule)
-        => string.Equals(declared.TypeName, name, StringComparison.OrdinalIgnoreCase)
+    // whether a type is written as a class of the library: with the library's name, or alone when that names no type of the program's own.
+    private static bool IsLibraryClass(AsTypeExpressionNode declared, string name, Func<string, bool> isProgramType)
+        => IsNamed(declared, name)
             && (declared.QualifierName is null
-                ? !isProgramModule(declared.TypeName)
+                ? !isProgramType(declared.TypeName)
                 : string.Equals(declared.QualifierName, Library, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsNamed(AsTypeExpressionNode declared, string name) => string.Equals(declared.TypeName, name, StringComparison.OrdinalIgnoreCase);
 }

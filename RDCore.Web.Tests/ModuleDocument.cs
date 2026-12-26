@@ -104,6 +104,14 @@ internal sealed class ModuleDocument(string file)
         return this;
     }
 
+    // a type of the module: a MemberKind.Enum, or a MemberKind.UserDefinedType.
+    public ModuleDocument DeclaredType(string name, MemberKind kind)
+    {
+        _children.Add(new MemberDeclarationNode(Id(), Line(_line, 0, _line + 2), [], name, kind, AccessModifier.Public));
+        _line += 3;
+        return this;
+    }
+
     // a Sub that declares a local variable, with Dim or with Static, or a Static Sub, whose Dim is one.
     public ModuleDocument SubWithLocal(string name, string local, bool isStaticLocal = false, bool isStaticSub = false)
     {

@@ -57,6 +57,12 @@ public sealed class RDWebHostDispatchTests
     private static ScriptedProgram Naming(ModuleDocument errors)
         => Program(_ => Body(null), Recorded(exceptionHandler: "Errors.AnswerTo"), EntryPoint(), errors, OrdersController());
 
+    // a program whose controller's factory is given a parameter of a type the controller declares, which no service can be.
+    private static ScriptedProgram FactoryGiven(string type, MemberKind kind)
+        => Program(_ => Body(null), Recorded(), EntryPoint(),
+            ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders").Function("Create", P("given", type))
+                .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], P("id", "Long")).DeclaredType(type, kind));
+
     // a standard module Errors whose AnswerTo is declared to return returns, with a parameter of each type.
     private static ModuleDocument Errors(string returns, params string[] types)
         => ModuleDocument.Standard("Errors").FunctionAs("AnswerTo", P("_", returns), [], [.. types.Select((type, index) => P($"p{index}", type))]);
@@ -510,7 +516,11 @@ public sealed class RDWebHostDispatchTests
     [DataRow("text of no class", "SystemClok")]
     [DataRow("authentication", "Default")]
     [DataRow("authorize", "OrdersController")]
+    [DataRow("factory given the module's own Configuration", "Configuration")]
+    [DataRow("factory given the module's own RequestContext", "RequestContext")]
     [DataRow("handler: no such function", "Errors.AnswerTo")]
+    [DataRow("handler: returns the module's own Result", "Errors.AnswerTo")]
+    [DataRow("handler: given the module's own RequestContext", "Errors.AnswerTo")]
     [DataRow("handler: a class's function", "Errors.AnswerTo")]
     [DataRow("handler: private", "Errors.AnswerTo")]
     [DataRow("handler: returns a String", "Errors.AnswerTo")]
@@ -550,6 +560,12 @@ public sealed class RDWebHostDispatchTests
             "text of no class" => Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClok")]), EntryPoint(),
                 ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create"), OrdersController()),
             "authentication" => Program(_ => Body(null), Recorded(authentication: ["Default"]), EntryPoint(), OrdersController()),
+            "factory given the module's own Configuration" => FactoryGiven("Configuration", MemberKind.Enum),
+            "factory given the module's own RequestContext" => FactoryGiven("RequestContext", MemberKind.UserDefinedType),
+            "handler: returns the module's own Result" => Naming(Errors("Result", "RequestContext", "Long", "String")
+                .DeclaredType("Result", MemberKind.UserDefinedType)),
+            "handler: given the module's own RequestContext" => Naming(Errors("Result", "RequestContext", "Long", "String")
+                .DeclaredType("RequestContext", MemberKind.Enum)),
             "handler: no such function" => Naming(ModuleDocument.Standard("Errors").Function("Answer")),
             "handler: a class's function" => Naming(ModuleDocument.Class("Errors")
                 .FunctionAs("AnswerTo", P("_", "Result"), [], P("request", "RequestContext"), P("number", "Long"), P("description", "String"))),

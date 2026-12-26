@@ -184,9 +184,10 @@ internal sealed class RDWebDispatchPlanner
 
         var (module, function) = StandardFunctionOf(_modules, named);
         var parameters = function.Children.OfType<ParameterDeclarationNode>().ToArray();
-        return RDWebParameters.ReturnsResult(function, _moduleNames.Contains)
+        var isProgramType = RDWebParameters.ProgramTypesOf(_moduleNames, module.SyntaxTree);
+        return RDWebParameters.ReturnsResult(function, isProgramType)
             && parameters is [var request, var number, var description]
-            && RDWebParameters.IsRequestContext(request, _moduleNames.Contains)
+            && RDWebParameters.IsRequestContext(request, isProgramType)
             && IsDeclared(module, number, VBTypeNames.VBLong)
             && IsDeclared(module, description, VBTypeNames.VBString)
                 ? new RDWebExceptionHandler(module.Name, function.Name, request.Name, number.Name, description.Name)
@@ -361,14 +362,15 @@ internal sealed class RDWebDispatchPlanner
         }
 
         var singleton = needing.FirstOrDefault(maker => maker.Lifetime is RDWebServiceLifetime.Singleton);
-        if (RDWebParameters.IsRequestContext(parameter, _moduleNames.Contains))
+        var isProgramType = RDWebParameters.ProgramTypesOf(_moduleNames, module.SyntaxTree);
+        if (RDWebParameters.IsRequestContext(parameter, isProgramType))
         {
             return singleton is null ? RDWebDispatch.RequestCall : throw Refused(RDWebResources.Startup_SingletonTakesShorterLived, singleton.Name,
                 RDWebParameters.RequestContext);
         }
 
         // the same for every request, so a singleton is given it too.
-        if (RDWebParameters.IsConfiguration(parameter, _moduleNames.Contains))
+        if (RDWebParameters.IsConfiguration(parameter, isProgramType))
         {
             return ConfigurationOf(plan);
         }

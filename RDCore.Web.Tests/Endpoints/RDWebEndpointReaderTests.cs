@@ -247,20 +247,42 @@ public sealed class RDWebEndpointReaderTests
     }
 
     [TestMethod]
-    public void AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheProgramHasAModuleOfThatName()
+    public void AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheNameIsATypeOfTheProgram()
     {
-        static RDCoreDocument Controller() => ModuleDocument.Standard("Reports").Annotation(RDWebAnnotations.Controller, "api")
+        static ModuleDocument Controller() => ModuleDocument.Standard("Reports").Annotation(RDWebAnnotations.Controller, "api")
             .FunctionAs("Qualified", new ModuleDocument.Parameter("", "Result", "RDWeb"), [(RDWebAnnotations.HttpGet, ["qualified"])])
             .FunctionAs("Unqualified", new ModuleDocument.Parameter("", "Result"), [(RDWebAnnotations.HttpGet, ["unqualified"])])
             .FunctionAs("Text", new ModuleDocument.Parameter("", "String"), [(RDWebAnnotations.HttpGet, ["text"])])
-            .Member("Clear", MemberKind.Procedure, [(RDWebAnnotations.HttpGet, ["clear"])])
-            .Build();
-        static string Returning(params RDCoreDocument[] documents)
-            => string.Join(" ", RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), documents))
+            .Member("Clear", MemberKind.Procedure, [(RDWebAnnotations.HttpGet, ["clear"])]);
+        static string Returning(params ModuleDocument[] modules)
+            => string.Join(" ", RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"),
+                    [.. modules.Select(module => module.Build())]))
                 .Where(endpoint => endpoint.ReturnsResult).Select(endpoint => endpoint.ProcedureName));
 
         Assert.AreEqual("Qualified Unqualified", Returning(Controller()));
-        Assert.AreEqual("Qualified", Returning(Controller(), ModuleDocument.Class("Result").Build()), "an unqualified Result is the program's own");
+        Assert.AreEqual("Qualified", Returning(Controller(), ModuleDocument.Class("Result")), "an unqualified Result is the program's own");
+        Assert.AreEqual("Qualified", Returning(Controller().DeclaredType("Result", MemberKind.UserDefinedType)), "so is a Type of the module");
+    }
+
+    // RDCore binds a name to a library's class before an Enum of another module.
+    [TestMethod]
+    [DataRow("RequestContext", MemberKind.Enum, true, "given")]
+    [DataRow("RequestContext", MemberKind.UserDefinedType, true, "given")]
+    [DataRow("Configuration", MemberKind.Enum, true, "given")]
+    [DataRow("Configuration", MemberKind.UserDefinedType, true, "given")]
+    [DataRow("RequestContext", MemberKind.Enum, false, "order")]
+    [DataRow("Configuration", MemberKind.Enum, false, "order")]
+    public void AParameterOfATypeTheModuleDeclares_NamedAsTheLibrarys_IsTheBodys_AndOneOfAnotherModuleIsNot(string type, MemberKind kind, bool inTheModule,
+        string body)
+    {
+        var orders = Orders().Member("Place", MemberKind.Function, [(RDWebAnnotations.HttpPost, [])], new ModuleDocument.Parameter("given", type),
+            new ModuleDocument.Parameter("order", "Variant"));
+        var other = ModuleDocument.Standard("Kinds");
+        (inTheModule ? orders : other).DeclaredType(type, kind);
+
+        var endpoints = RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [orders.Build(), other.Build()]));
+
+        Assert.AreEqual(body, endpoints.Single().BodyParameter);
     }
 
     // a standard-module controller with one action: none a dispatch would serve, so only the reader sees what it asks for.

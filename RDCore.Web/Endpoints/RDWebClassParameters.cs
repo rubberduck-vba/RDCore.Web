@@ -47,7 +47,7 @@ internal static class RDWebClassParameters
     public static async Task CheckAsync(IComposedProgram program, CancellationToken cancellationToken)
     {
         var served = RDWebEndpointReader.ModulesOf(program)
-            .SelectMany(module => RDWebEndpointReader.Actions(module.Parse, module.Name, module.IsProgramModule)
+            .SelectMany(module => RDWebEndpointReader.Actions(module.Parse, module.Name, module.IsProgramType)
                 .Select(action => (Module: module.Parse.SyntaxTree!, Action: action,
                     Endpoints: (IReadOnlyCollection<RDWebEndpoint>)[.. action.Annotations.Select(action.EndpointOf)])))
             .Where(each => Candidates(each.Module, each.Action, each.Endpoints).Any())

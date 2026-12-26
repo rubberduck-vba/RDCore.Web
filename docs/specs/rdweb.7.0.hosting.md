@@ -207,8 +207,8 @@ library need no registration, and an action's parameter is given them too. Neith
 |`RDWeb.RequestContext`|The request's context. A singleton cannot take it.|
 |`RDWeb.Configuration`|The host's configuration, every setting of it, as `Program.Run` reads it with `builder.Configuration`: `settings.Item("Mail:Host")` is the setting's value, a string, or `Empty` for a key with no value.|
 
-Without `RDWeb.`, each name is the library's class unless the program has a module of that name. The host reads its configuration once, when it starts:
-a setting that changes later is read at the next start.
+Without `RDWeb.`, each name is the library's class unless the program has a module of that name, or the module that declares the parameter has an `Enum` or
+a `Type` of that name. The host reads its configuration once, when it starts: a setting that changes later is read at the next start.
 
 ### Runtime Semantics
 
@@ -519,7 +519,8 @@ Every answer has them, except these:
 |A `Program.Run` that does not complete is a startup error, and the pool makes no machine|`RDWebHostDispatchTests.AProgramRunThatDoesNotComplete_IsAStartupError_AndThePoolMakesNoMachine`|
 |A parameter declared `As RDWeb.Configuration` is given the host's configuration: a service's, a singleton's too, a filter's, a factory's and an action's|`RDWebHostConfigurationTests.EachParameterRDWebGivesByItsType_IsGivenTheConfiguration_FromOneCallOfTheRun`, `RDWebHostConfigurationTests.EachRequestOfAMachine_IsGivenTheConfiguration`|
 |Neither the query string nor the body binds an action's `Configuration` parameter|`RDWebHostConfigurationTests.AnActionsConfiguration_IsBoundFromNeitherTheQueryNorTheBody`|
-|`Configuration` alone is the library's class unless the program has a module of that name|`RDWebHostConfigurationTests.AParameterAsConfiguration_IsTheLibrarys_UnlessItNamesAModuleOfTheProgram`|
+|`Configuration` alone is the library's class unless the program has a module of that name|`RDWebHostConfigurationTests.AParameterAsConfiguration_IsTheLibrarys_UnlessItNamesATypeOfTheProgram`|
+|So is it unless the parameter's module has an `Enum` or a `Type` of that name; the same is true of `RequestContext`|`RDWebEndpointReaderTests.AParameterOfATypeTheModuleDeclares_NamedAsTheLibrarys_IsTheBodys_AndOneOfAnotherModuleIsNot`|
 |The configuration holds what `Program.Run`'s builder is given, as the host started; a key with no value is `Empty`|`RDWebHostConfigurationTests.TheConfiguration_HasWhatProgramRunsBuilderHas_AsTheHostStarted`, `RDWebCallProviderTests.TheHostsConfiguration_IsTheFactorys_OneObjectOfTheSession_AndIsEmptyForAKeyItHasNot`|
 |RDWeb writes no setting's value to a request's answer or its log lines, to the OpenAPI document, or to the startup error of a `Program.Run` that fails|`RDWebHostConfigurationTests.RDWeb_WritesNoSettingsValue_InAnAnswer_ALogLine_OrTheOpenApiDocument`, `RDWebHostConfigurationTests.AProgramRunThatFails_IsAStartupErrorWithNoSettingsValue_ThoughTheErrorsVerboseTextHasIt`|
 |A program the dispatch cannot serve is a startup error that names why|`RDWebHostDispatchTests.AProgramTheDispatchCannotServe_IsAStartupError_NamingWhy`|
