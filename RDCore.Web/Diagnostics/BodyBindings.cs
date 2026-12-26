@@ -2,6 +2,8 @@ using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
+using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Semantics;
 using RDCore.SDK.Workspace;
 using RDCore.Web.Endpoints;
 using System.Collections.Immutable;
@@ -41,6 +43,12 @@ internal static class BodyBindings
             }
         }
     }
+
+    // the host's fact of a procedure's parameter of that name; null when it states none.
+    public static DeclarationFactDto? ParameterFactOf(ModuleSemanticsDto? semantics, MemberDeclarationNode procedure, string name)
+        => semantics?.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
+            && string.Equals(declaration.Name, name, StringComparison.OrdinalIgnoreCase)
+            && procedure.SourceLocation.Range.Contains(declaration.Location.Range.Start));
 
     // the parameter of the action of that name, as RD-VBA compares names.
     public static ParameterDeclarationNode ParameterOf(RDWebAction action, string name)

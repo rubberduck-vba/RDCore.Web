@@ -89,11 +89,27 @@ public static class RDWebEndpointReader
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
+        return [.. ModulesOf(program).SelectMany(module => Read(module.Parse, module.Name, module.IsProgramModule,
+            module.Address == module.Document.File ? BlocksOf(module.Document) : []))];
+    }
+
+    // every module of the program's documents that has a parse and a name, each with what says whether a name is one of the program's modules.
+    internal static IEnumerable<(RDCoreDocument Document, Uri Address, ModuleParseResult Parse, string Name, Func<string, bool> IsProgramModule)> ModulesOf(
+        IComposedProgram program)
+    {
         var names = program.Documents.SelectMany(document => document.ModuleUris.Select(document.NameOf)).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. program.Documents.SelectMany(document => document.ModuleUris.SelectMany(module
-            => document.ParseOf(module) is { } parse && document.NameOf(module) is { } name
-                ? Read(parse, name, names.Contains, module == document.File ? BlocksOf(document) : []) : []))];
+        Func<string, bool> isProgramModule = names.Contains;
+        foreach (var document in program.Documents)
+        {
+            foreach (var address in document.ModuleUris)
+            {
+                if (document.ParseOf(address) is { } parse && document.NameOf(address) is { } name)
+                {
+                    yield return (document, address, parse, name, isProgramModule);
+                }
+            }
+        }
     }
 
     private static IEnumerable<ModuleParseResult> BlocksOf(RDCoreDocument document)

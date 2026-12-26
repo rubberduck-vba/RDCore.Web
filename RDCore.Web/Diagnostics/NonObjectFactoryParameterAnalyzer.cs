@@ -83,10 +83,7 @@ public sealed class NonObjectFactoryParameterAnalyzer : IModuleAnalyzer
             return false;
         }
 
-        var fact = context.Semantics?.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
-            && string.Equals(declaration.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)
-            && factory.SourceLocation.Range.Contains(declaration.Location.Range.Start));
-        if (fact is not null)
+        if (BodyBindings.ParameterFactOf(context.Semantics, factory, parameter.Name) is { } fact)
         {
             return (fact.TypeKind is null or DeclaredTypeKind.Object or DeclaredTypeKind.Class) && !fact.IsArray;
         }

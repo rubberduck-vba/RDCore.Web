@@ -47,8 +47,7 @@ public sealed class MemberNotRoundTrippedAnalyzer : IModuleAnalyzer
             var bodies = endpoints.Select(endpoint => endpoint.BodyParameter).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
             foreach (var parameter in bodies.Select(body => BodyBindings.ParameterOf(action, body)))
             {
-                var fact = semantics.Declarations.FirstOrDefault(declaration => declaration.Kind is DeclarationKind.Parameter
-                    && IsNamed(declaration, parameter.Name) && action.Procedure.SourceLocation.Range.Contains(declaration.Location.Range.Start));
+                var fact = BodyBindings.ParameterFactOf(semantics, action.Procedure, parameter.Name);
                 if (FindingOf(fact, parameter.Name, parameter.NameRange ?? parameter.SourceLocation.Range) is { } finding)
                 {
                     yield return finding;

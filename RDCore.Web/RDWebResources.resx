@@ -282,4 +282,31 @@
   <data name="ServiceRegistration_FunctionWithModule" xml:space="preserve">
     <value>A function is named with its module: &apos;{0}&apos;.</value>
   </data>
+  <data name="ClassParameterOfGet_Message" xml:space="preserve">
+    <value>No address can give a value to the parameter &apos;{0}&apos; of {1}, which &apos;@HttpGet serves: its type is {2}. {3}</value>
+  </data>
+  <data name="ClassParameterOfGet_Class" xml:space="preserve">
+    <value>a class</value>
+  </data>
+  <data name="ClassParameterOfGet_Object" xml:space="preserve">
+    <value>Object</value>
+  </data>
+  <data name="ClassParameterOfGet_Array" xml:space="preserve">
+    <value>an array</value>
+  </data>
+  <data name="ClassParameterOfGet_UserDefinedType" xml:space="preserve">
+    <value>a user-defined type</value>
+  </data>
+  <data name="ClassParameterOfGet_UsePost" xml:space="preserve">
+    <value>Declare the values an address can carry, such as a String or a Long, or serve {0} with &apos;@HttpPost, whose body can hold an object.</value>
+  </data>
+  <data name="ClassParameterOfGet_Split" xml:space="preserve">
+    <value>Split {0} in two: one procedure for &apos;@HttpGet, with values an address can carry, and one for the other method.</value>
+  </data>
+  <data name="ClassParameterOfGet_Service" xml:space="preserve">
+    <value>A service is taken by the factory, not by an action.</value>
+  </data>
+  <data name="Startup_ClassParameterOfGet" xml:space="preserve">
+    <value>{0} cannot be served because of its line {1} (RDW00010). {2} The host serves nothing until then.</value>
+  </data>
 </root>

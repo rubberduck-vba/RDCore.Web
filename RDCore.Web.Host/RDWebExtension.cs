@@ -28,7 +28,7 @@ internal sealed class RDWebExtensionApp(
     internal static IReadOnlyList<IModuleAnalyzer> ModuleAnalyzers { get; } = [
         new ImplicitBodyBindingAnalyzer(), new SeveralBodyParametersAnalyzer(), new MemberNotRoundTrippedAnalyzer(),
         new NonObjectFactoryParameterAnalyzer(), new StatusCodeOutOfRangeAnalyzer(), new MalformedKeptMachineKeyAnalyzer(),
-        new IllegalAuthorizeAnalyzer(),
+        new IllegalAuthorizeAnalyzer(), new ClassParameterOfGetAnalyzer(),
     ];
 
     internal static IReadOnlyList<IProjectModulesAnalyzer> ProjectModulesAnalyzers { get; } = [
