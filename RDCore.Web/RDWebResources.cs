@@ -89,6 +89,7 @@ internal static class RDWebResources
     public static string Startup_AnnotationArguments => Get(nameof(Startup_AnnotationArguments));
     public static string Startup_AnnotationNotRead => Get(nameof(Startup_AnnotationNotRead));
     public static string Startup_IllegalAuthorize => Get(nameof(Startup_IllegalAuthorize));
+    public static string Startup_PartialModule => Get(nameof(Startup_PartialModule));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));
