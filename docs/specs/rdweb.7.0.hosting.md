@@ -242,7 +242,7 @@ The function is a public `Function` of a standard module, declared `As RDWeb.Res
 `String`. Their names are the program's own. It takes no service.
 
 A controller's `OnError` is asked first. The function is asked about every run-time error that leaves a request's run unanswered: one of the action, of
-a filter, of a service's factory or `Class_Initialize`, of the controller's factory, of `OnRequest`, of the conversion of the returned value, and one
+a filter, of a service's factory or `Class_Initialize`, of the controller's factory, of `OnRequest`, of an argument that doesn't convert or is missing, of the conversion of the returned value, and one
 that `OnError` leaves unanswered or raises itself.
 
 The function runs in a run of its own, on a machine of the pool, with that run's own deadline ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)). This

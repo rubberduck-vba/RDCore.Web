@@ -275,6 +275,7 @@ public sealed class RDWebExceptionHandlerTests
         await using var pool = await RDWebMachinePool.StartAsync(program, new() { MinMachines = 1, MaxMachines = 1 }, TestContext.CancellationToken);
         var log = new RDWebFailureResponseTests.Recorder();
         var builder = WebApplication.CreateEmptyBuilder(new() { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
         builder.Services.AddRouting();
         builder.Logging.AddProvider(log);
         await using var app = builder.Build();
@@ -287,6 +288,43 @@ public sealed class RDWebExceptionHandlerTests
         await RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines: null, planner.PlanOf(endpoint));
 
         Assert.IsEmpty(Asked(program));
+        var line = Assert.ContainsSingle(log.OfRDWeb);
+        Assert.AreEqual("Orders.GetOrder answered 500: RuntimeError, error 1004.", line.Message);
+    }
+
+    // the visitor leaves while the function runs, which ends as the pool ends a run that was cancelled.
+    [TestMethod]
+    [DataRow("interrupted")]
+    [DataRow("cancelled")]
+    public async Task ARequestTheClientLeftWhileTheFunctionRan_IsLoggedAsWithoutAFunction(string how)
+    {
+        using var visitor = new CancellationTokenSource();
+        var program = Program("module", Handler, _ => Error(), _ =>
+        {
+            visitor.Cancel();
+            return how == "interrupted"
+                ? ProgramInvocationResult.Ended(ExecutionOutcome.Interrupted, "why")
+                : throw new OperationCanceledException(visitor.Token);
+        });
+        var planner = RDWebDispatchPlanner.Create(RDWebProgramModules.Of(program),
+            RDWebApplicationConfiguration.Empty with { ExceptionHandler = Handler }, [], []);
+        var endpoint = RDWebEndpointReader.Read(program).Single();
+        await using var pool = await RDWebMachinePool.StartAsync(program, new() { MinMachines = 1, MaxMachines = 1 }, TestContext.CancellationToken);
+        var log = new RDWebFailureResponseTests.Recorder();
+        var builder = WebApplication.CreateEmptyBuilder(new() { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddRouting();
+        builder.Logging.AddProvider(log);
+        await using var app = builder.Build();
+        var context = new DefaultHttpContext { RequestServices = app.Services, RequestAborted = visitor.Token };
+        context.Response.Body = new MemoryStream();
+        context.Request.Method = "GET";
+        context.Request.Path = "/api/orders/7";
+        context.Request.RouteValues["id"] = "7";
+
+        await RDWebRequests.ServeAsync(context, endpoint, pool, keptMachines: null, planner.PlanOf(endpoint));
+
+        Assert.HasCount(1, Asked(program));
         var line = Assert.ContainsSingle(log.OfRDWeb);
         Assert.AreEqual("Orders.GetOrder answered 500: RuntimeError, error 1004.", line.Message);
     }

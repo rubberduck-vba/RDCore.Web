@@ -153,7 +153,8 @@ internal static class RDWebRequests
     }
 
     // the exception handler's run for a run-time error no controller answered, on a machine of the pool, asked once: the result it returns, or else the
-    // error's own 500. It writes the error's one log line, which has no text of either run: a description can hold the program's data.
+    // error's own 500. It writes the error's one log line, which has no text of either run: a description can hold the program's data. A visitor who leaves
+    // while the function runs is not the function's failure: the line is then the one written when no function is named.
     private static async Task<IResult> AnswerOfHandlerAsync(HttpContext context, RDWebEndpoint endpoint, RDWebMachinePool pool, RDWebDispatch dispatch,
         RDWebExceptionHandler handler, JsonObject request, ProgramInvocationResult error)
     {
@@ -162,6 +163,11 @@ internal static class RDWebRequests
         try
         {
             var handled = await pool.InvokeAsync(dispatch.InvocationOf(handler, request, error), context.RequestAborted);
+            if (handled.Outcome is ExecutionOutcome.Interrupted && context.RequestAborted.IsCancellationRequested)
+            {
+                return Failure(context, endpoint, error, RunTimeErrorProblem(error));
+            }
+
             var answered = handled is { Outcome: ExecutionOutcome.Completed, HasValue: true } ? handled.Value as JsonObject : null;
             switch (answered?["IsResult"]?.GetValueKind())
             {
@@ -179,6 +185,10 @@ internal static class RDWebRequests
                         endpoint.ModuleName, endpoint.ProcedureName, error.ErrorNumber, error.ErrorCode, named, handled.Outcome, handled.ErrorNumber);
                     break;
             }
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            return Failure(context, endpoint, error, RunTimeErrorProblem(error));
         }
         catch (Exception exception)
         {

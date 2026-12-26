@@ -26,7 +26,7 @@ The pool's size and limits are its options. A pool whose options are out of rang
 |`MinMachines`|`1`|From `0` to `MaxMachines`.|The machines the pool makes when it starts, and keeps once it has made them.|
 |`MaxMachines`|The processor count.|`1` or more.|The machines the pool holds at most.|
 |`RecycleAfter`|`1000`|`1` or more.|The requests a machine serves before the pool disposes it and makes another.|
-|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for a machine included.|
+|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for a machine included. A run of the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) after it has the same limit of its own, from its start.|
 |`StopTimeout`|5 seconds|Positive, and at most 49 days with the timeout it follows.|How long a machine has to stop, past the deadline of its request or of its reset, before the pool abandons it.|
 |`ResetTimeout`|5 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a machine's reset may take.|
 
@@ -53,7 +53,7 @@ The [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) runs on
 
 ### Deadlines
 
-Each deadline runs from the request's arrival, or from the start of a reset.
+Each deadline runs from the request's arrival, from the start of the exception handler's run, or from the start of a reset.
 
 |Deadline|Passed while|Then|
 |---|---|---|
@@ -85,7 +85,7 @@ The registry's limits are its options. A registry whose options are out of range
 |---|---|---|---|
 |`MaxMachines`|`100`|`1` or more.|The machines kept at most.|
 |`IdleTimeout`|20 minutes|Positive, and at most 49 days.|How long a machine is kept without a request.|
-|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for its machine included.|
+|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for its machine included. A run of the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) after it has the same limit of its own, from its start.|
 |`StopTimeout`|5 seconds|Positive, and at most 49 days with the timeout it follows.|How long a machine has to stop, past the deadline of its request or of its reset, before it is abandoned.|
 |`ResetTimeout`|5 seconds|Positive, and at most 49 days with `StopTimeout`.|How long the reset that ends a machine may take.|
 
