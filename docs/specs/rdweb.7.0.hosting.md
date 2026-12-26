@@ -221,7 +221,7 @@ A request is one run on one machine, in this order:
 3. each filter, in order: one that returns `Nothing` lets the request go on, and one that returns a result answers the request, which skips to step 7;
 4. the factory, for a controller class with a default instance ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory));
 5. `IRequestHook.OnRequest`, for a controller class that implements it: `Nothing` lets the request go on, and a result answers it, which skips to step 7;
-6. the action, once the request's values are converted to its parameters' types. One that is refused answers `400`
+6. the action, once the request's values are converted to its parameters' types. One that is missing or does not convert answers `400`
    ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)), and `OnError` is not asked. When the action leaves a run-time error unhandled,
    `IErrorHook.OnError` of a controller class that implements it answers: a result is the
    response, and `Nothing` answers with the error's problem details ([§5.2](rdweb.5.0.responses.md#52-run-time-errors));

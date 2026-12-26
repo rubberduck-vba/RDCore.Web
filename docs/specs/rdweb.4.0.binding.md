@@ -54,8 +54,10 @@ A name given more than once depends on the type its parameter is declared as:
 
 |Declared type|Effect of `?id=1&id=2`|
 |---|---|
-|`String`, `Variant` or no type|The values bind joined by commas: `"1,2"`.|
+|`String` or `Variant`|The values bind joined by commas: `"1,2"`.|
 |Any other type|`400 Bad Request` ([§4.4](#44-values-that-do-not-convert)), and the procedure does not run. An empty value counts: `?id=1&id=` gives two.|
+
+A parameter declared with no type is a `Variant`, unless a `Def` directive or a type character gives it another type.
 
 A route or query string value is text, so it never fills a parameter whose type is a class, `Object`, an array or a user-defined type. The host does
 not start on a `GET` action that needs a value for one ([RDW00010](../diagnostics/rdw00010.md)).
@@ -99,7 +101,11 @@ A request answers `400 Bad Request` with a problem details body, in every enviro
 
 The `detail` is "The value of 'id' is missing or not valid.", in English or French by the application's UI culture, with the parameter's name as the
 procedure declares it. For a body, it names the parameter, not the member. When several values are wrong, it names the first in the order the procedure
-declares its parameters; a parameter the query string gives several values comes before one whose value does not convert. The body has neither the value nor the run-time error, and nothing is logged.
+declares its parameters; a parameter the query string gives several values comes before one whose value does not convert. The body has neither the value nor
+the run-time error, and nothing is logged.
+
+The refusal of several query string values comes before the run: no service, filter, factory or `OnRequest` runs, and no kept machine is looked up or made, so the
+answer is not `404` or `409` ([§6.2](rdweb.6.0.machines.md#62-kept-machines)).
 
 These answer `500`, as a run-time error does ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)):
 
