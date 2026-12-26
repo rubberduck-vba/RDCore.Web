@@ -48,7 +48,16 @@ The request's query string: `?format=short`.
 ### Runtime Semantics
 
 A query string value binds to the parameter of its name that the route does not bind, as a JSON string. A query string value that names no parameter
-binds nothing. A name given more than once binds its values joined by commas: `?tag=a&tag=b` binds `"a,b"`.
+binds nothing.
+
+A name given more than once depends on the type its parameter is declared as:
+
+|Declared type|Effect of `?id=1&id=2`|
+|---|---|
+|`String` or `Variant`|The values bind joined by commas: `"1,2"`.|
+|Any other type|`400 Bad Request` ([§4.4](#44-values-that-do-not-convert)), and the procedure does not run. An empty value counts: `?id=1&id=` gives two.|
+
+A parameter declared with no type is a `Variant`, unless a `Def` directive or a type character gives it another type.
 
 A route or query string value is text, so it never fills a parameter whose type is a class, `Object`, an array or a user-defined type. The host does
 not start on a `GET` action that needs a value for one ([RDW00010](../diagnostics/rdw00010.md)).
@@ -87,11 +96,16 @@ A request answers `400 Bad Request` with a problem details body, in every enviro
 
 - a value does not convert to its parameter's type ([§8.2](rdweb.8.0.json-values.md#82-from-json-to-vba)), or a member of a body's object does not
   convert to its own;
-- a parameter that is not `Optional` has no value.
+- a parameter that is not `Optional` has no value;
+- the query string gives several values to a parameter that is not a `String` or a `Variant` ([§4.2](#42-query-string-values)).
 
 The `detail` is "The value of 'id' is missing or not valid.", in English or French by the application's UI culture, with the parameter's name as the
 procedure declares it. For a body, it names the parameter, not the member. When several values are wrong, it names the first in the order the procedure
-declares its parameters. The body has neither the value nor the run-time error, and nothing is logged.
+declares its parameters; a parameter the query string gives several values comes before one whose value does not convert. The body has neither the value nor
+the run-time error, and nothing is logged.
+
+The refusal of several query string values comes before the run: no service, filter, factory or `OnRequest` runs, and no kept machine is looked up or made, so the
+answer is not `404` or `409` ([§6.2](rdweb.6.0.machines.md#62-kept-machines)).
 
 These answer `500`, as a run-time error does ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)):
 
@@ -116,7 +130,9 @@ A kept machine keeps its state, unless the refused request is the one that made 
 |---|---|
 |Route values bind as strings, decoded, without regard to case|`RDWebEndpointsHostingTests.TheRouteValues_BindTheirParameters_AsStrings`|
 |A query string value binds the parameter of its name; one that names none binds nothing; a parameter nothing binds gets no argument|`RDWebEndpointsHostingTests.AQueryStringValue_BindsTheParameterOfItsName_AndAParameterNothingBinds_GetsNoArgument`|
-|A query string name given twice binds its values joined by commas|`RDWebEndpointsHostingTests.AQueryStringNameGivenTwice_BindsItsValuesJoinedByCommas`|
+|A query string name given twice binds its values joined by commas to a `String`, a `Variant` or a parameter with no type; one value with a comma binds any type|`RDWebEndpointsHostingTests.SeveralValuesForText_AndOneValueForAnyType_ReachTheProcedure`|
+|A query string name given twice answers `400` for a parameter of any other type, and runs nothing|`RDWebEndpointsHostingTests.SeveralValuesForAParameterThatHoldsOne_AnswerBadRequest_NamingIt_AndRunNothing`, and in RD-VBA `RDWebHostedControllerTests.AValueThatDoesNotFit_AnswersBadRequest_NamingItsParameter`|
+|Several values that the route or the body replaces are not refused, and the first declared of several refused parameters is named|`RDWebEndpointsHostingTests.OnlyTheParametersTheQueryStringBinds_AreRefusedForSeveralValues_TheFirstDeclaredIsNamed`|
 |The body binds the body parameter as the JSON it holds|`RDWebEndpointsHostingTests.APostedJsonBody_BindsTheBodyParameter_AsTheJsonItHolds`|
 |The body binds the parameter `'@FromBody` names; the query string binds the others|`RDWebEndpointsHostingTests.APostedJsonBody_BindsTheParameterFromBodyNames_AndTheQueryStringStillBindsTheOthers`|
 |The body replaces a query string value of the same name|`RDWebEndpointsHostingTests.APostedJsonBody_ReplacesAQueryStringValueOfTheSameName`|

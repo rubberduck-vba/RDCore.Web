@@ -85,6 +85,10 @@ public sealed record class RDWebEndpoint
     // those of ContextParameters that are declared As RDWeb.Configuration.
     internal ImmutableArray<string> ConfigurationParameters { get; init; } = [];
 
+    // the parameters that take one value of a query string (RDWebParameters.IsSingleValue): one given several is refused. None for an endpoint made without
+    // its procedure's declaration.
+    internal ImmutableArray<string> SingleValueParameters { get; init; } = [];
+
     /// <summary>
     /// Whether the procedure is a <c>Function</c>, whose value is the response's body; a <c>Sub</c>'s request is answered <c>204</c>.
     /// </summary>

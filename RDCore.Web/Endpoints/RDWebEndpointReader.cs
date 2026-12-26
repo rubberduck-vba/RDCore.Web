@@ -149,7 +149,7 @@ public static class RDWebEndpointReader
                 yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramType,
                     parse.GetMemberDescription(procedure.Name), controllerDescription,
                     [.. both.Where(annotation => annotation.IsNamed(RDWebAnnotations.Authorize))],
-                    both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)), [.. annotations]);
+                    both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)), [.. annotations]) { Module = module };
             }
         }
     }

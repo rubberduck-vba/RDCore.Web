@@ -16,6 +16,9 @@ internal sealed record class RDWebAction(string ModuleName, string? ControllerRo
     Func<string, bool>? IsProgramType = null, string? Description = null, string? ControllerDescription = null,
     ImmutableArray<AnnotationTriviaNode> Authorize = default, bool AllowAnonymous = false, ImmutableArray<AnnotationTriviaNode> Written = default)
 {
+    // the module the procedure is declared in: a parameter written without a type may have one from it.
+    public required ModuleNode Module { get; init; }
+
     public ImmutableArray<ParameterDeclarationNode> Parameters { get; } = [.. Procedure.Children.OfType<ParameterDeclarationNode>()];
 
     // the endpoint one of the action's annotations declares (RDWebEndpoint.FromAnnotation), which throws when it cannot be served. Each '@Authorize names
@@ -31,6 +34,7 @@ internal sealed record class RDWebAction(string ModuleName, string? ControllerRo
             returnsValue: Procedure.MemberKind is MemberKind.Function)! with
         {
             ConfigurationParameters = configuration,
+            SingleValueParameters = NamesOf(parameter => RDWebParameters.IsSingleValue(parameter, Module)),
             ReturnsResult = RDWebParameters.ReturnsResult(Procedure, isProgramType),
             Description = Description,
             ControllerDescription = ControllerDescription,
