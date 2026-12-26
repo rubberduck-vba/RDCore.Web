@@ -30,8 +30,9 @@ public sealed class RDWebHostDispatchTests
     // text names first, then those of a class's default instance and those of an object that is the service, and the filters.
     private static JsonNode Recorded(IEnumerable<(string Name, string Lifetime, string Factory)>? services = null, string[]? filters = null,
         string[]? authentication = null, IEnumerable<(string Name, string Lifetime, string Class)>? classes = null,
-        IEnumerable<(string Name, string Class)>? instances = null)
-        => JsonValue.Create(new JsonObject
+        IEnumerable<(string Name, string Class)>? instances = null, string? exceptionHandler = null)
+    {
+        var recorded = new JsonObject
         {
             ["services"] = new JsonArray([.. (services ?? []).Select(service
                 => (JsonNode)new JsonObject { ["name"] = service.Name, ["lifetime"] = service.Lifetime, ["factory"] = service.Factory }),
@@ -43,7 +44,28 @@ public sealed class RDWebHostDispatchTests
             ["authentication"] = new JsonArray([.. (authentication ?? []).Select(name
                 => (JsonNode)new JsonObject { ["scheme"] = "OpenIdConnect", ["name"] = name })]),
             ["policies"] = new JsonArray(),
-        }.ToJsonString());
+        };
+        if (exceptionHandler is not null)
+        {
+            recorded["exceptionHandler"] = exceptionHandler;
+        }
+
+        return JsonValue.Create(recorded.ToJsonString());
+    }
+
+    // a program whose Program.Run names Errors.AnswerTo as the exception handler, with the module Errors given.
+    private static ScriptedProgram Naming(ModuleDocument errors)
+        => Program(_ => Body(null), Recorded(exceptionHandler: "Errors.AnswerTo"), EntryPoint(), errors, OrdersController());
+
+    // a program whose controller's factory is given a parameter of a type the controller declares, which no service can be.
+    private static ScriptedProgram FactoryGiven(string type, MemberKind kind)
+        => Program(_ => Body(null), Recorded(), EntryPoint(),
+            ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders").Function("Create", P("given", type))
+                .Member("GetOrder", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["{id}"])], P("id", "Long")).DeclaredType(type, kind));
+
+    // a standard module Errors whose AnswerTo is declared to return returns, with a parameter of each type.
+    private static ModuleDocument Errors(string returns, params string[] types)
+        => ModuleDocument.Standard("Errors").FunctionAs("AnswerTo", P("_", returns), [], [.. types.Select((type, index) => P($"p{index}", type))]);
 
     // the JSON text a value argument of a call is given: the request ContextOf reads, or the configuration CreateBuilder reads.
     private static JsonObject TextOf(ProgramArgument argument) => JsonNode.Parse(((ProgramValueArgument)argument).Value!.GetValue<string>())!.AsObject();
@@ -494,6 +516,17 @@ public sealed class RDWebHostDispatchTests
     [DataRow("text of no class", "SystemClok")]
     [DataRow("authentication", "Default")]
     [DataRow("authorize", "OrdersController")]
+    [DataRow("factory given the module's own Configuration", "Configuration")]
+    [DataRow("factory given the module's own RequestContext", "RequestContext")]
+    [DataRow("handler: no such function", "Errors.AnswerTo")]
+    [DataRow("handler: returns the module's own Result", "Errors.AnswerTo")]
+    [DataRow("handler: given the module's own RequestContext", "Errors.AnswerTo")]
+    [DataRow("handler: a class's function", "Errors.AnswerTo")]
+    [DataRow("handler: private", "Errors.AnswerTo")]
+    [DataRow("handler: returns a String", "Errors.AnswerTo")]
+    [DataRow("handler: two parameters", "Errors.AnswerTo")]
+    [DataRow("handler: the number is an Integer", "Errors.AnswerTo")]
+    [DataRow("handler: the last two swapped", "Errors.AnswerTo")]
     public async Task AProgramTheDispatchCannotServe_IsAStartupError_NamingWhy(string why, string named)
     {
         var program = why switch
@@ -527,6 +560,21 @@ public sealed class RDWebHostDispatchTests
             "text of no class" => Program(_ => Body(null), Recorded([("IClock", "Scoped", "SystemClok")]), EntryPoint(),
                 ModuleDocument.Class("SystemClock").Predeclared().Implements("IClock").Function("Create"), OrdersController()),
             "authentication" => Program(_ => Body(null), Recorded(authentication: ["Default"]), EntryPoint(), OrdersController()),
+            "factory given the module's own Configuration" => FactoryGiven("Configuration", MemberKind.Enum),
+            "factory given the module's own RequestContext" => FactoryGiven("RequestContext", MemberKind.UserDefinedType),
+            "handler: returns the module's own Result" => Naming(Errors("Result", "RequestContext", "Long", "String")
+                .DeclaredType("Result", MemberKind.UserDefinedType)),
+            "handler: given the module's own RequestContext" => Naming(Errors("Result", "RequestContext", "Long", "String")
+                .DeclaredType("RequestContext", MemberKind.Enum)),
+            "handler: no such function" => Naming(ModuleDocument.Standard("Errors").Function("Answer")),
+            "handler: a class's function" => Naming(ModuleDocument.Class("Errors")
+                .FunctionAs("AnswerTo", P("_", "Result"), [], P("request", "RequestContext"), P("number", "Long"), P("description", "String"))),
+            "handler: private" => Naming(ModuleDocument.Standard("Errors")
+                .PrivateFunctionAs("AnswerTo", P("_", "Result"), P("request", "RequestContext"), P("number", "Long"), P("description", "String"))),
+            "handler: returns a String" => Naming(Errors("String", "RequestContext", "Long", "String")),
+            "handler: two parameters" => Naming(Errors("Result", "RequestContext", "Long")),
+            "handler: the number is an Integer" => Naming(Errors("Result", "RequestContext", "Integer", "String")),
+            "handler: the last two swapped" => Naming(Errors("Result", "RequestContext", "String", "Long")),
             _ => Program(_ => Body(null), Recorded(), EntryPoint(),
                 ModuleDocument.Class("OrdersController").Predeclared().Annotation(RDWebAnnotations.Controller, "api/orders")
                     .Function("Create")

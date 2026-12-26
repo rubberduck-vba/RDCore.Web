@@ -11,6 +11,9 @@ internal static class RDWebCallResources
 
     private static string Get(string name) => Strings.GetString(name, CultureInfo.CurrentUICulture) ?? name;
 
+    // {0}: the member that refuses, UseExceptionHandler.
+    public static string Handler_Named => Get(nameof(Handler_Named));
+
     // {0}: the member that refuses, such as AddScoped or UseFilter.
     public static string Name_Empty => Get(nameof(Name_Empty));
 

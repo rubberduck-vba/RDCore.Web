@@ -8,8 +8,8 @@ answers with a problem details body (RFC 9457, media type `application/problem+j
 |---|---|---|
 |The procedure completed and returned a value|`200 OK`|The value, as JSON ([§5.1](#51-returned-values)).|
 |The procedure completed and returned none|`204 No Content`|None.|
-|A value of the request is missing or does not convert to its parameter's type|`400 Bad Request`|Problem details, naming the parameter ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|
-|A run-time error the procedure did not handle|`500 Internal Server Error`|Problem details, with the error's number and code in the Development environment only ([§5.2](#52-run-time-errors)).|
+|A value of the request is missing or not valid for its parameter|`400 Bad Request`|Problem details, naming the parameter ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|
+|A run-time error the procedure did not handle|`500 Internal Server Error`|Problem details, with the error's number and code in the Development environment only ([§5.2](#52-run-time-errors)), unless the program answers it.|
 |No machine was idle in time, or the machine refused the request|`503 Service Unavailable`|Problem details ([§5.3](#53-other-outcomes)).|
 |Any other outcome|`500 Internal Server Error`|Problem details ([§5.3](#53-other-outcomes)).|
 
@@ -48,6 +48,13 @@ In any other environment, RDCore.Web neither sends nor logs an error's descripti
 that ASP.NET Core gives a `500`. It has no `detail`, `errorNumber`, `errorCode`, module or procedure name, so a client of a live site must not count on
 `errorNumber`. To read an error's description, make the request again on your own machine, with the application in the Development environment.
 
+A program can answer these errors itself: a controller with `IErrorHook`, and one function for every controller, the
+[exception handler](rdweb.7.0.hosting.md#errors-of-every-controller). The `500` above is the answer when neither returns a result.
+
+> [!IMPORTANT]
+> In the Development environment the `500` holds the error's description. A site that visitors reach runs in another environment. An exception handler
+> that sends the description back sends it in every environment.
+
 An error in `Program.Run` is not a request's: it stops the host's start ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)), and the startup error
 gives its description in every environment. The site's owner reads it, and no visitor gets it.
 
@@ -68,6 +75,18 @@ OrdersController.Ratio answered 500: RuntimeError, error 11.
 
 The line has no description, path or argument. A run that a visitor interrupted by leaving is not logged, and neither is a `503` or a status the
 program chose ([§5.4](#54-results)).
+
+For a run-time error that the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) is asked about, this line takes the place of the one
+above, whatever the request answers. When the visitor leaves while the exception handler runs, the line is the one above.
+
+|The exception handler|Level|Line|
+|---|---|---|
+|Returned a result|`Warning`|`OrdersController.Ratio: run-time error 11 (VBR00011), answered 503 by Errors.AnswerTo.`|
+|Returned `Nothing`|`Error`|`OrdersController.Ratio: run-time error 11 (VBR00011), not answered by Errors.AnswerTo.`|
+|Did not complete|`Error`|`OrdersController.Ratio: run-time error 11 (VBR00011); Errors.AnswerTo did not complete: RuntimeError, error 5.`|
+|Its run threw an exception|`Error`|`OrdersController.Ratio: run-time error 11 (VBR00011); Errors.AnswerTo did not complete: System.InvalidOperationException.`|
+
+These lines have no description, path, header or claim either, and no message of an exception.
 
 Outside the Development environment, an exception thrown while a request is run or answered is a plain `500` too, with its own line of level `Error` in
 the same category:

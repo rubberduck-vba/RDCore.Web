@@ -41,16 +41,17 @@ public static class RDWebEndpointReader
     /// brackets, that has an argument after a policy left out or blank, that is attached to neither the module nor a procedure that serves an endpoint, that
     /// is written with <c>'@Controller</c> directly above an action, or whose controller has <c>'@AllowAnonymous</c>.
     /// </exception>
-    public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramModule: null, blocks: []);
+    public static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName) => Read(parse, moduleName, isProgramType: null, blocks: []);
 
-    // the endpoints of a module of a program whose modules isProgramModule names: a parameter As RequestContext or As Configuration is the library's when the
-    // program has no module of that name. blocks are the parses of the blocks of the file, for a file's own module (RDWebIllegalAuthorize).
+    // the endpoints of a module of a program: a parameter As RequestContext or As Configuration is the library's unless isProgramType says that the name is
+    // a type of the program's own (RDWebParameters.ProgramTypesOf). blocks are the parses of the blocks of the file, for a file's own module
+    // (RDWebIllegalAuthorize).
     // An annotation the host reads is refused, before any endpoint is read, when its arguments do not match its declaration. An annotation that text names is
     // looked for first, in all the module's trivia: the annotation the text follows may be attached to a variable, or to nothing.
-    private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule,
+    private static ImmutableArray<RDWebEndpoint> Read(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramType,
         IEnumerable<ModuleParseResult> blocks)
     {
-        var actions = Actions(parse, moduleName, isProgramModule).ToArray();
+        var actions = Actions(parse, moduleName, isProgramType).ToArray();
         if (actions.Length > 0
             && (RDWebAnnotationArguments.Unread(parse.Trivia.OfType<AnnotationTriviaNode>(), moduleName)
                 ?? RDWebAnnotationArguments.Refusal(parse.GetModuleAnnotations(RDWebAnnotations.Catalogue), moduleName)) is { } refused)
@@ -93,24 +94,24 @@ public static class RDWebEndpointReader
     {
         ArgumentNullException.ThrowIfNull(program);
         RefusePartialModules(program);
-        return [.. ModulesOf(program).SelectMany(module => Read(module.Parse, module.Name, module.IsProgramModule,
+        return [.. ModulesOf(program).SelectMany(module => Read(module.Parse, module.Name, module.IsProgramType,
             module.Address == module.Document.File ? BlocksOf(module.Document) : []))];
     }
 
-    // every module of the program's documents that has a parse and a name, each with what says whether a name is one of the program's modules.
-    internal static IEnumerable<(RDCoreDocument Document, Uri Address, ModuleParseResult Parse, string Name, Func<string, bool> IsProgramModule)> ModulesOf(
+    // every module of the program's documents that has a parse and a name, each with what says whether a name
+    // alone, written there as a type, is one of the program's own.
+    internal static IEnumerable<(RDCoreDocument Document, Uri Address, ModuleParseResult Parse, string Name, Func<string, bool> IsProgramType)> ModulesOf(
         IComposedProgram program)
     {
         var names = program.Documents.SelectMany(document => document.ModuleUris.Select(document.NameOf)).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        Func<string, bool> isProgramModule = names.Contains;
         foreach (var document in program.Documents)
         {
             foreach (var address in document.ModuleUris)
             {
                 if (document.ParseOf(address) is { } parse && document.NameOf(address) is { } name)
                 {
-                    yield return (document, address, parse, name, isProgramModule);
+                    yield return (document, address, parse, name, RDWebParameters.ProgramTypesOf(names, parse.SyntaxTree));
                 }
             }
         }
@@ -135,7 +136,7 @@ public static class RDWebEndpointReader
 
     // each public procedure of a controller module that an HTTP method annotation serves, in the order they are written; none for a module that is not a
     // controller. What the host serves and what the diagnostics say of an action are both read here.
-    internal static IEnumerable<RDWebAction> Actions(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramModule = null)
+    internal static IEnumerable<RDWebAction> Actions(ModuleParseResult parse, string moduleName, Func<string, bool>? isProgramType = null)
     {
         if (parse.SyntaxTree is not { } module
             || parse.GetModuleAnnotations(RDWebAnnotations.Catalogue).FirstOrDefault(annotation => annotation.IsNamed(RDWebAnnotations.Controller)) is not { } controller)
@@ -163,7 +164,7 @@ public static class RDWebEndpointReader
                     : null;
                 var makesMachine = annotations.Any(annotation => annotation.IsNamed(RDWebAnnotations.NewMachine));
                 var both = controllerAnnotations.Concat(annotations).ToArray();
-                yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramModule,
+                yield return new RDWebAction(moduleName, controllerRoute, procedure, methods, body, keptMachineKey, makesMachine, isProgramType,
                     parse.GetMemberDescription(procedure.Name), controllerDescription,
                     [.. both.Where(annotation => annotation.IsNamed(RDWebAnnotations.Authorize))],
                     both.Any(annotation => annotation.IsNamed(RDWebAnnotations.AllowAnonymous)), [.. annotations]) { Module = module };

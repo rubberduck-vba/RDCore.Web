@@ -536,7 +536,20 @@ public sealed class RDWebCallProviderTests
 
     [TestMethod]
     public void ABuilderThatRecordsNothing_RecordsEmptyLists()
-        => Assert.AreEqual("""{"services":[],"authentication":[],"policies":[],"filters":[]}""", RecordedBy(Builder()).ToJsonString());
+        => Assert.AreEqual("""{"services":[],"authentication":[],"policies":[],"filters":[],"exceptionHandler":""}""",
+            RecordedBy(Builder()).ToJsonString());
+
+    [TestMethod]
+    public void AnExceptionHandler_IsRecorded_AndAnEmptyNameOrASecondOne_IsError5()
+    {
+        var builder = Builder();
+        IsError5("RDWeb.WebApplicationBuilder.UseExceptionHandler/method", O(builder), S(string.Empty));
+
+        Value("RDWeb.WebApplicationBuilder.UseExceptionHandler/method", O(builder), S("Errors.AnswerTo"));
+        IsError5("RDWeb.WebApplicationBuilder.UseExceptionHandler/method", O(builder), S("Errors.Other"));
+
+        Assert.AreEqual("Errors.AnswerTo", (string?)RecordedBy(builder)["exceptionHandler"], "the first one stays");
+    }
 
     // AddScoped "IClock", SystemClock: a class's name is its default instance, an object, which stands for its class. Nothing is asked of the object: this
     // runtime fails a test that let-coerces one, which is what reads a default member. A class named in text is recorded as the text it is.
@@ -675,6 +688,13 @@ public sealed class RDWebCallProviderTests
         "La stratégie \"Admins\" est incomplète : il lui faut un rôle, une revendication ou un schéma; une valeur de revendication exige sa revendication",
         DisplayName = "fr: an incomplete policy")]
     [DataRow("fr", "WebApplicationBuilder.UseFilter", new[] { "" }, "UseFilter exige un nom, et celui qu'il reçoit est vide", DisplayName = "fr: no name")]
+    [DataRow("", "WebApplicationBuilder.UseExceptionHandler", new[] { "" }, "UseExceptionHandler needs a name, and the one it is given is empty",
+        DisplayName = "an exception handler with no name")]
+    [DataRow("", "WebApplicationBuilder.UseExceptionHandler", new[] { "Errors.Other" },
+        "UseExceptionHandler is called a second time, and a program names one exception handler", DisplayName = "a second exception handler")]
+    [DataRow("fr", "WebApplicationBuilder.UseExceptionHandler", new[] { "Errors.Other" },
+        "UseExceptionHandler est appelée une deuxième fois, et un programme nomme un seul gestionnaire d'erreurs",
+        DisplayName = "fr: a second exception handler")]
     public void ARegistrationTheLibraryRefuses_IsError5_WhoseDescriptionSaysWhich(string culture, string member, string[] arguments, string description)
     {
         var builder = O(Builder());
@@ -689,6 +709,11 @@ public sealed class RDWebCallProviderTests
         IRuntimeValue[] given = [.. arguments.Select(argument => !isService ? S(argument)
             : argument == "New Cache" ? ObjectOfClass("Cache").Value
             : Text(argument))];
+        // a second exception handler is refused: the first is named here.
+        if (member == "WebApplicationBuilder.UseExceptionHandler" && arguments[0].Length > 0)
+        {
+            Value($"RDWeb.{member}/method", builder, S("Errors.AnswerTo"));
+        }
 
         var previous = System.Globalization.CultureInfo.CurrentUICulture;
         System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);

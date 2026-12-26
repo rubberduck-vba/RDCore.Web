@@ -383,6 +383,17 @@
               "isByVal": true
             }
           ]
+        },
+        {
+          "name": "UseExceptionHandler",
+          "description": "Names the Module.Function that answers a run-time error no controller answered: given the RequestContext, the number and the description, it returns a result or Nothing. Error 5 for a second one.",
+          "parameters": [
+            {
+              "name": "Handler",
+              "type": "String",
+              "isByVal": true
+            }
+          ]
         }
       ]
     },

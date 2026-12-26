@@ -1,3 +1,5 @@
+using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using RDCore.SDK.Extensibility.Diagnostics;
 using RDCore.SDK.Model;
 using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Abstract;
@@ -11,8 +13,10 @@ using RDCore.SDK.Model.Symbols.VBProject;
 using RDCore.SDK.Model.Types;
 using RDCore.SDK.Model.Types.Abstract;
 using RDCore.SDK.Model.Types.Complex;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Workspace;
+using RDCore.Web.Diagnostics;
 using RDCore.Web.Endpoints;
 using RDCore.Web.Hosting;
 using System.Globalization;
@@ -20,8 +24,9 @@ using System.Globalization;
 namespace RDCore.Web.Tests.Endpoints;
 
 /// <summary>
-/// <c>RDW00010</c>: a parameter of an action that <c>'@HttpGet</c> serves whose type no address can give a value to. Each program is given to the host's check
-/// at startup (<see cref="RDWebClassParameters.CheckAsync"/>), with a signature made from the one type of each parameter.
+/// <c>RDW00010</c>: a parameter of an action that <c>'@HttpGet</c> serves whose type no address can give a value to. Each program is given to the editor's
+/// analyzer (<see cref="ClassParameterOfGetAnalyzer"/>), as the language server sends each of its modules, and to the host's check at startup
+/// (<see cref="RDWebClassParameters.CheckAsync"/>). The editor's facts and the program's signature are both made from the one type of each parameter.
 /// </summary>
 [TestClass]
 public sealed class RDWebClassParametersTests
@@ -51,7 +56,8 @@ public sealed class RDWebClassParametersTests
             "RDWeb.Session" => As("Session", ClassOf("Session"), "RDWeb"),
             "RDWeb.RequestContext" => As("RequestContext", ClassOf("RequestContext"), "RDWeb"),
             "RDWeb.Configuration" => As("Configuration", ClassOf("Configuration"), "RDWeb"),
-            "RequestContext" => As("RequestContext", ClassOf("RequestContext")),
+            "RequestContext" => As("RequestContext", HostFacts.Bound("RequestContext", "library")),
+            "Configuration" => As("Configuration", HostFacts.Bound("Configuration", "library")),
             "Object" => As("Object", VBObjectType.TypeInfo),
             "Point" => As("Point", new VBUserDefinedType(ClassModule("Point"), [])),
             "Color" => As("Color", new VBEnumType(ClassModule("Color"))),
@@ -101,6 +107,24 @@ public sealed class RDWebClassParametersTests
                 : new VBParameterSymbol(Root, Root, written.Parameter.Name, new SourceRange(0, 0, 0, 1), new SourceRange(0, 0, 0, 1),
                     ParameterKind.ExplicitByVal, written.Type, written.Parameter.IsOptional))],
         };
+
+    // the host's facts of a module: one for each parameter of each of its procedures, at the parameter, of the one type of its name.
+    private static ModuleSemanticsDto Facts(Uri module, ModuleParseResult parse, IReadOnlyList<Written> parameters)
+        => HostFacts.Module(module,
+        [
+            .. parse.SyntaxTree!.Children.OfType<MemberDeclarationNode>()
+                .SelectMany(member => member.Children.OfType<ParameterDeclarationNode>())
+                .Select(node => HostFacts.Parameter(node.Name, node.SourceLocation, parameters.Single(written => written.Parameter.Name == node.Name).Type)),
+        ]);
+
+    // what the editor is given: a context for each module of the document, with its own parse and facts.
+    private static AnalyzerFinding[] Editor(RDCoreDocument document, IReadOnlyList<Written> parameters, bool withFacts = true)
+        => [.. document.ModuleUris.SelectMany(module =>
+        {
+            var parse = document.ParseOf(module)!;
+            return new ClassParameterOfGetAnalyzer().Analyze(
+                new ModuleAnalysisContext(module, parse, withFacts ? Facts(module, parse, parameters) : null));
+        })];
 
     // the startup error of the program, null when it starts, and how many times its schemas were asked for.
     private async Task<(string? Error, int Asked)> StartupAsync(IReadOnlyList<RDCoreDocument> documents, IReadOnlyList<Written> parameters,
@@ -159,13 +183,18 @@ public sealed class RDWebClassParametersTests
     [DataRow("Byte()", "array")]
     [DataRow("Variant()", "array")]
     [DataRow("Missing()", "array")]
-    public async Task AParameterNoAddressFills_RefusesTheStart(string declared, string phrase)
+    public async Task AParameterNoAddressFills_IsAnErrorInTheEditor_AndRefusesTheStart(string declared, string phrase)
     {
         Written[] parameters = [Declared("filter", declared)];
         var document = Controller(Get, kept: false, parameters);
 
+        var finding = Editor(document, parameters).Single();
         var (error, _) = await StartupAsync([document], parameters);
 
+        Assert.AreEqual(RDWebDiagnostics.ClassParameterOfGet, finding.Code);
+        Assert.AreEqual(DiagnosticSeverity.Error, finding.Severity);
+        Assert.AreEqual(new SourceRange(3, 30, 3, 60), finding.Range);
+        Assert.AreEqual(Message("filter", phrase), finding.Message);
         Assert.AreEqual(Refusal("OrdersController", 4, Message("filter", phrase)), error);
     }
 
@@ -182,6 +211,7 @@ public sealed class RDWebClassParametersTests
     [DataRow("RDWeb.RequestContext")]
     [DataRow("RequestContext")]
     [DataRow("RDWeb.Configuration")]
+    [DataRow("Configuration")]
     public async Task AParameterAnAddressOrRDWebFills_IsLeftAlone_AndNoSchemaIsAskedFor(string declared)
     {
         Written[] parameters = [Declared("filter", declared)];
@@ -189,6 +219,7 @@ public sealed class RDWebClassParametersTests
 
         var (error, asked) = await StartupAsync([document], parameters);
 
+        Assert.IsEmpty(Editor(document, parameters));
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
     }
@@ -204,6 +235,7 @@ public sealed class RDWebClassParametersTests
 
         var (error, asked) = await StartupAsync([document], parameters);
 
+        Assert.IsEmpty(Editor(document, parameters));
         Assert.IsNull(error);
         Assert.AreEqual(1, asked);
     }
@@ -224,6 +256,7 @@ public sealed class RDWebClassParametersTests
 
         var (error, asked) = await StartupAsync([document], parameters);
 
+        Assert.IsEmpty(Editor(document, parameters));
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
     }
@@ -241,6 +274,7 @@ public sealed class RDWebClassParametersTests
 
         var (error, _) = await StartupAsync([document], parameters);
 
+        Assert.AreEqual(Message("id", "class"), Editor(document, parameters).Single().Message);
         Assert.AreEqual(Refusal("OrdersController", kept ? 5 : 4, Message("id", "class")), error);
     }
 
@@ -252,6 +286,7 @@ public sealed class RDWebClassParametersTests
 
         var (error, asked) = await StartupAsync([document], parameters);
 
+        Assert.IsEmpty(Editor(document, parameters));
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
     }
@@ -265,17 +300,29 @@ public sealed class RDWebClassParametersTests
 
         var (error, _) = await StartupAsync([document], parameters);
 
+        Assert.AreEqual(Message("order", "class", split: true), Editor(document, parameters).Single().Message);
         Assert.AreEqual(Refusal("OrdersController", 5, Message("order", "class", split: true)), error);
     }
 
     [TestMethod]
-    public async Task TheStartNamesTheFirstSuchParameter()
+    public void AnActionOfTwoGets_IsReportedOnce()
+    {
+        Written[] parameters = [Declared("order", "Order")];
+        var document = Controller(Annotations($"{RDWebAnnotations.HttpGet} a", $"{RDWebAnnotations.HttpGet} b"), kept: false, parameters);
+
+        Assert.AreEqual(Message("order", "class"), Editor(document, parameters).Single().Message);
+    }
+
+    [TestMethod]
+    public async Task EachSuchParameter_IsReported_AndTheStartNamesTheFirst()
     {
         Written[] parameters = [Declared("first", "Order"), Declared("second", "Object")];
         var document = Controller(Get, kept: false, parameters);
 
         var (error, _) = await StartupAsync([document], parameters);
 
+        CollectionAssert.AreEqual(new[] { Message("first", "class"), Message("second", "Object") },
+            Editor(document, parameters).Select(finding => finding.Message).ToArray());
         Assert.AreEqual(Refusal("OrdersController", 4, Message("first", "class")), error);
     }
 
@@ -288,6 +335,7 @@ public sealed class RDWebClassParametersTests
 
         var (error, _) = await StartupAsync([document], parameters);
 
+        Assert.AreEqual(Message("order", "class"), Editor(document, parameters).Single().Message);
         Assert.AreEqual(Refusal("OrdersController", 5, Message("order", "class")), error);
     }
 
@@ -305,37 +353,42 @@ public sealed class RDWebClassParametersTests
 
         var (error, asked) = await StartupAsync([document], parameters);
 
+        Assert.IsEmpty(Editor(document, parameters));
         Assert.IsNull(error);
         Assert.AreEqual(0, asked);
     }
 
-    // for a program that states no schemas the type is not known.
+    // without the host's facts, and for a program that states no schemas, the type is not known.
     [TestMethod]
-    public async Task AProgramThatStatesNoSchemas_Starts()
+    public async Task WithoutTheHostsFactsOrSchemas_NothingIsSaid()
     {
         Written[] parameters = [Declared("order", "Order")];
         var document = Controller(Get, kept: false, parameters);
 
         var (error, asked) = await StartupAsync([document], parameters, statesSchemas: false);
 
+        Assert.IsEmpty(Editor(document, parameters, withFacts: false));
         Assert.IsNull(error);
         Assert.AreEqual(1, asked);
     }
 
-    // RequestContext alone is the program's class when it has one.
+    // RequestContext or Configuration alone is the program's class when it has one.
     [TestMethod]
-    public async Task AClassOfTheProgramNamedRequestContext_RefusesTheStart()
+    [DataRow("RequestContext")]
+    [DataRow("Configuration")]
+    public async Task AClassOfTheProgramNamedAsTheLibrarys_IsAnErrorInTheEditor_AndRefusesTheStart(string name)
     {
-        Written[] parameters = [Declared("request", "RequestContext")];
+        Written[] parameters = [new(new("request", name), HostFacts.Bound(name, "class"))];
         var document = Controller(Get, kept: false, parameters);
 
-        var (error, _) = await StartupAsync([document, ModuleDocument.Class("RequestContext").Build()], parameters);
+        var (error, _) = await StartupAsync([document, ModuleDocument.Class(name).Build()], parameters);
 
+        Assert.AreEqual(Message("request", "class"), Editor(document, parameters).Single().Message);
         Assert.AreEqual(Refusal("OrdersController", 4, Message("request", "class")), error);
     }
 
     [TestMethod]
-    public async Task AGetOfABlockOfAFile_RefusesTheStart_NamingTheBlockAndItsLine()
+    public async Task AGetOfABlockOfAFile_IsReportedAtItsLine_AndTheStartNamesTheBlock()
     {
         // 0 the header of Orders; 1 '@Controller; 2 blank; 3 '@HttpGet; 4-5 List; 6 its end.
         var file = new Uri("file:///c:/app/Shop.bas");
@@ -357,8 +410,10 @@ public sealed class RDWebClassParametersTests
         });
         Written[] parameters = [Declared("filter", "Order")];
 
+        var finding = Editor(document, parameters).Single();
         var (error, _) = await StartupAsync([document], parameters);
 
+        Assert.AreEqual(4, finding.Range.Start.Line);
         Assert.AreEqual(Refusal("Orders", 5, Message("filter", "class")), error);
     }
 }

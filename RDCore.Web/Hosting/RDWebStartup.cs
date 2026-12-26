@@ -26,11 +26,15 @@ internal sealed record class RDWebNamedScheme(string Kind, string Name);
 // the claim's value, when it gives one.
 internal sealed record class RDWebPolicy(string Name, string RequiredRole, string RequiredClaim, string ClaimValue, string Scheme);
 
-// what Program.Run recorded with its builder: services, filters (each a Module.Function), authentication schemes and policies, each in the order it was added.
+// what Program.Run recorded with its builder: services, filters (each a Module.Function), authentication schemes and policies, each in the order it was added,
+// and the exception handler.
 internal sealed record class RDWebApplicationConfiguration(
     ImmutableArray<RDWebRegistration> Services, ImmutableArray<string> Filters, ImmutableArray<RDWebNamedScheme> AuthenticationSchemes,
     ImmutableArray<RDWebPolicy> Policies)
 {
+    // the Module.Function that answers a run-time error no controller answered; null when Program.Run names none.
+    public string? ExceptionHandler { get; init; }
+
     // a program without Program.Run: no registration, no filter, no middleware.
     public static RDWebApplicationConfiguration Empty { get; } = new([], [], [], []);
 }
@@ -91,7 +95,7 @@ internal static class RDWebStartup
     }
 
     // what RDWeb.Startup.Recorded returned, the text of its JSON: { services: [{ name, lifetime, factory, class or instance }],
-    // filters: [...], authentication: [{ scheme, name }], policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }] }.
+    // filters: [...], authentication: [{ scheme, name }], policies: [{ name, requiredRole, requiredClaim, claimValue, scheme }], exceptionHandler }.
     public static RDWebApplicationConfiguration Read(JsonNode? recorded)
     {
         if (recorded is not JsonValue text || !text.TryGetValue<string>(out var json) || ParsedOrNull(json) is not JsonObject configured)
@@ -116,7 +120,12 @@ internal static class RDWebStartup
                 ? filter.GetValue<string>() : throw Unreadable())],
             [.. ArrayOf(configured, "authentication").Select(entry => new RDWebNamedScheme(StringOf(entry, "scheme"), StringOf(entry, "name")))],
             [.. ArrayOf(configured, "policies").Select(entry => new RDWebPolicy(StringOf(entry, "name"), StringOf(entry, "requiredRole"),
-                StringOf(entry, "requiredClaim"), StringOf(entry, "claimValue"), StringOf(entry, "scheme")))]);
+                StringOf(entry, "requiredClaim"), StringOf(entry, "claimValue"), StringOf(entry, "scheme")))])
+        {
+            ExceptionHandler = configured.ContainsKey("exceptionHandler") && StringOf(configured, "exceptionHandler") is { Length: > 0 } handler
+                ? handler
+                : null,
+        };
     }
 
     // a Collection the library recorded, which is a JSON array; an empty one is an empty array.

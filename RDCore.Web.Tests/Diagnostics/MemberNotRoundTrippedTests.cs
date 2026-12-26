@@ -7,6 +7,9 @@ using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Symbols.Abstract;
+using RDCore.SDK.Model.Symbols.VBProject;
+using RDCore.SDK.Model.Types;
+using RDCore.SDK.Model.Types.Complex;
 using RDCore.SDK.Model.Values.Intrinsic;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Semantics;
@@ -178,6 +181,26 @@ public sealed class MemberNotRoundTrippedTests
         var plain = new DeclaredClassFact(TeamClass, "Plain", [Variable("Name", DeclaredTypeKind.Intrinsic, "String")]);
 
         Assert.HasCount(1, Findings(parse, Semantics(("order", DeclarationKind.Parameter, line, [plain]), ("order", DeclarationKind.Parameter, 3, [Person]))));
+    }
+
+    // the library's Configuration is given by RDWeb and is never the body: the program's own class of that name is, and its Title is a Get with no Let.
+    [TestMethod]
+    public void ABodyOfTheProgramsOwnClass_NamedAsTheLibrarys_IsReported()
+    {
+        // 0 '@Controller; 2 '@HttpPost; 3-5 Function Save(settings As Configuration).
+        var settings = new ParameterDeclarationNode(Id(), Lines(3, 3, 30, 48), "settings", NameRange: new SourceRange(3, 30, 3, 38),
+            Children: [new AsTypeExpressionNode(Id(), Lines(3, 3, 42, 48), "Configuration")]);
+        var save = new MemberDeclarationNode(Id(), Lines(3, 5), [settings], "Save", MemberKind.Function, AccessModifier.Public);
+        var parse = Parse([save], Annotated(0, RDWebAnnotations.Controller), Annotated(2, RDWebAnnotations.HttpPost));
+        var root = new Uri("file:///c:/app/");
+        var title = new VBPropertyGetMemberSymbol(root, HostFacts.ProgramClass("Configuration").Uri, ScopeKind.Instance, "Title", SourceRange.Empty,
+            SourceRange.Empty, AccessModifier.Public) { ResolvedType = VBStringType.TypeInfo };
+        var bound = VBClassType.FromClassModule(HostFacts.ProgramClass("Configuration", title));
+
+        var finding = Findings(parse, HostFacts.Module(File, HostFacts.Parameter("settings", Lines(3, 3, 30, 38), bound))).Single();
+
+        Assert.AreEqual("3:30-3:38", Text(finding.Range), "the name of settings");
+        StringAssert.Contains(finding.Message, "Configuration.Title");
     }
 
     [TestMethod]

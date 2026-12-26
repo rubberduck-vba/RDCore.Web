@@ -361,6 +361,10 @@ internal sealed class RDWebCallProvider(IExtensionRuntime runtime, IRuntimeSessi
             (RDWebApplicationBuilder builder, "AUTHORIZATION") => Object(builder.Authorization),
             (RDWebApplicationBuilder builder, "CONFIGURATION") => Object(builder.Configuration),
             (RDWebApplicationBuilder builder, "USEFILTER") => Recorded(call, String(call, 1), builder.Filters.Add),
+            // one function: a second one would leave one of the two never asked.
+            (RDWebApplicationBuilder builder, "USEEXCEPTIONHANDLER") => builder.ExceptionHandler.Length > 0
+                ? Refused(call, RDWebCallResources.Handler_Named, call.Request.Member.Name)
+                : Recorded(call, String(call, 1), name => builder.ExceptionHandler = name),
 
             (RDWebServiceCollection services, "ADDTRANSIENT") => Registered(call, services, "Transient"),
             (RDWebServiceCollection services, "ADDSCOPED") => Registered(call, services, "Scoped"),

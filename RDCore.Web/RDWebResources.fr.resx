@@ -100,7 +100,10 @@
     <value>Ce que Program.Run a enregistré ne peut être lu : RDWeb.Startup.Recorded n&apos;a pas retourné la configuration d&apos;un WebApplicationBuilder.</value>
   </data>
   <data name="Startup_NoFunction" xml:space="preserve">
-    <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement nomme une classe du programme ou une Function publique d&apos;un module standard, et un filtre nomme une Function publique d&apos;un module standard.</value>
+    <value>{0}, que nomme {1}, n&apos;est pas une Function publique du programme. Une fabrique est une Function publique de sa classe; un enregistrement nomme une classe du programme ou une Function publique d&apos;un module standard, et un filtre comme un gestionnaire d&apos;erreurs nomment une Function publique d&apos;un module standard.</value>
+  </data>
+  <data name="Startup_ExceptionHandlerShape" xml:space="preserve">
+    <value>{0}, le gestionnaire d&apos;erreurs que nomme Program.Run, n&apos;est pas déclaré comme il se doit : une Function As RDWeb.Result, dont les trois paramètres sont un RDWeb.RequestContext, un Long (le numéro de l&apos;erreur) et un String (sa description).</value>
   </data>
   <data name="Startup_InstanceState" xml:space="preserve">
     <value>Program.Run donne à AddSingleton un objet de « {0} », une classe qui a ses propres variables. L&apos;objet ne se rend pas aux machines qui servent les requêtes, ni ce que contiennent ses variables. Enregistrez la classe sous forme de texte, &quot;{0}&quot;, ou nommez une fonction qui crée l&apos;objet.</value>

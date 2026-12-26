@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using RDCore.SDK.Model.AST;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Semantics;
@@ -8,13 +9,14 @@ using System.Globalization;
 namespace RDCore.Web.Endpoints;
 
 // a parameter of an action served for GET that no address can give a value to (RDW00010): its type is a class, Object, an array or a user-defined type, and
-// RDWeb doesn't fill it. Every GET request would fail, so the host refuses to start (CheckAsync).
+// RDWeb doesn't fill it. Every GET request would fail, so the host refuses to start (CheckAsync) and the editor reports it (ClassParameterOfGetAnalyzer):
+// both ask Of.
 internal static class RDWebClassParameters
 {
     // each such parameter of the action once, with what to say of it. typeOf is the host's binding of a parameter's declared type: the kind, of its elements
     // for an array, and whether it is one; a kind of null is a type that did not resolve.
-    public static IEnumerable<(ParameterDeclarationNode Parameter, string Message)> Of(RDWebAction action, IReadOnlyCollection<RDWebEndpoint> endpoints,
-        Func<ParameterDeclarationNode, (DeclaredTypeKind? Kind, bool IsArray)> typeOf)
+    public static IEnumerable<(ParameterDeclarationNode Parameter, string Message)> Of(RDWebAction action,
+        IReadOnlyCollection<RDWebEndpoint> endpoints, Func<ParameterDeclarationNode, (DeclaredTypeKind? Kind, bool IsArray)> typeOf)
     {
         var answersAnother = endpoints.Any(endpoint => !HttpMethods.IsGet(endpoint.HttpMethod));
         foreach (var parameter in Candidates(action, endpoints))
@@ -46,8 +48,9 @@ internal static class RDWebClassParameters
     public static async Task CheckAsync(IComposedProgram program, CancellationToken cancellationToken)
     {
         var served = RDWebEndpointReader.ModulesOf(program)
-            .SelectMany(module => RDWebEndpointReader.Actions(module.Parse, module.Name, module.IsProgramModule))
-            .Select(action => (Action: action, Endpoints: (IReadOnlyCollection<RDWebEndpoint>)[.. action.Annotations.Select(action.EndpointOf)]))
+            .SelectMany(module => RDWebEndpointReader.Actions(module.Parse, module.Name, module.IsProgramType)
+                .Select(action => (Action: action,
+                    Endpoints: (IReadOnlyCollection<RDWebEndpoint>)[.. action.Annotations.Select(action.EndpointOf)])))
             .Where(each => Candidates(each.Action, each.Endpoints).Any())
             .ToArray();
         if (served.Length == 0 || await program.JsonSchemasAsync(RDWebOpenApi.SchemaPrefix, cancellationToken) is not { } schemas)
@@ -69,12 +72,12 @@ internal static class RDWebClassParameters
     // the parameters a GET binds from its address whose declaration may name such a type: decided from the declaration alone. An Optional one that no route
     // names runs without a value, and a ParamArray with none.
     private static IEnumerable<ParameterDeclarationNode> Candidates(RDWebAction action, IReadOnlyCollection<RDWebEndpoint> endpoints)
-        => action.Parameters.Where(parameter => !parameter.IsParamArray && MayNameSuchType(parameter)
+        => action.Parameters.Where(parameter => !parameter.IsParamArray && MayNameSuchType(action.Module, parameter)
             && endpoints.Any(endpoint => HttpMethods.IsGet(endpoint.HttpMethod) && !endpoint.ContextParameters.Contains(parameter.Name)
                 && (!parameter.IsOptional || endpoint.RouteParameters.Contains(parameter.Name))));
 
-    private static bool MayNameSuchType(ParameterDeclarationNode parameter)
-        => parameter.IsArray || RDWebParameters.ObjectTypeOf(parameter) is not null;
+    private static bool MayNameSuchType(ModuleNode module, ParameterDeclarationNode parameter)
+        => parameter.IsArray || RDWebParameters.ObjectTypeOf(module, parameter) is not null;
 
     private static (DeclaredTypeKind? Kind, bool IsArray) TypeOf(ProcedureJsonSchema? signature, ParameterDeclarationNode declared)
         => signature?.Parameters.FirstOrDefault(parameter => string.Equals(parameter.Name, declared.Name, StringComparison.OrdinalIgnoreCase)) is { } found

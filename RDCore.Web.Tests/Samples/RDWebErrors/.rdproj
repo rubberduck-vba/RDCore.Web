@@ -1,0 +1,51 @@
+{
+  "Version": "1.4",
+  "Configuration": [],
+  "ProjectInfo": {
+    "Name": "RDWebErrors",
+    "Modules": [
+      {
+        "RelativeUri": "Broken.cls"
+      },
+      {
+        "RelativeUri": "BrokenController.cls"
+      },
+      {
+        "RelativeUri": "Errors.bas"
+      },
+      {
+        "RelativeUri": "ErrorsController.cls"
+      },
+      {
+        "RelativeUri": "Filters.bas"
+      },
+      {
+        "RelativeUri": "HookedController.cls"
+      },
+      {
+        "RelativeUri": "IPart.cls"
+      },
+      {
+        "RelativeUri": "Parts.bas"
+      },
+      {
+        "RelativeUri": "PartsController.cls"
+      },
+      {
+        "RelativeUri": "Program.bas"
+      }
+    ],
+    "References": [
+      {
+        "Name": "RDWeb"
+      }
+    ],
+    "OtherFiles": [],
+    "Folders": [],
+    "PrecompilerConstants": {},
+    "build": {
+      "outputType": "Application",
+      "entryPoint": "Program.Run"
+    }
+  }
+}

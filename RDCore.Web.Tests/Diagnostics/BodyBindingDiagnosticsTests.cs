@@ -8,6 +8,7 @@ using RDCore.SDK.Model.AST.Directives;
 using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Model.Source;
 using RDCore.SDK.Model.Values.Intrinsic;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
 using RDCore.Web.Diagnostics;
 using RDCore.Web.Endpoints;
@@ -54,8 +55,34 @@ public sealed class BodyBindingDiagnosticsTests
     private static ModuleParseResult Parse(SyntaxNode[] children, params SyntaxNode[][] trivia)
         => new() { SyntaxTree = new ModuleNode(Id(), Lines(0, 30), [.. children]), Trivia = [.. trivia.SelectMany(nodes => nodes)], LineEnding = "\r\n" };
 
-    private static AnalyzerFinding[] Findings(IModuleAnalyzer analyzer, ModuleParseResult parse)
-        => [.. analyzer.Analyze(new ModuleAnalysisContext(File, parse, null))];
+    private static AnalyzerFinding[] Findings(IModuleAnalyzer analyzer, ModuleParseResult parse, ModuleSemanticsDto? semantics = null)
+        => [.. analyzer.Analyze(new ModuleAnalysisContext(File, parse, semantics))];
+
+    // 0 '@Controller; 2 '@HttpPost; 3-5 Function Save(settings As type, note); 7 '@HttpPost; 8-10 Function Place(order).
+    private static ModuleParseResult Saving(string type, string? qualifier = null)
+    {
+        var settings = new ParameterDeclarationNode(Id(), Lines(3, 3, 20, 38), "settings", NameRange: new SourceRange(3, 20, 3, 28),
+            Children: [new AsTypeExpressionNode(Id(), Lines(3, 3, 32, 38), type, qualifier)]);
+        var save = new MemberDeclarationNode(Id(), Lines(3, 5), [settings, Parameter("note", 3, 40)], "Save", MemberKind.Function, AccessModifier.Public);
+        return Parse([save, Action("Place", 8, 10, "order")], Annotated(0, RDWebAnnotations.Controller), Annotated(2, RDWebAnnotations.HttpPost),
+            Annotated(7, RDWebAnnotations.HttpPost));
+    }
+
+    // the host's facts of that module, where the type's name is bound to one of HostFacts.Bound's.
+    private static ModuleSemanticsDto SettingsBound(string type, string to)
+        => HostFacts.Module(File, HostFacts.Parameter("settings", new SourceLocation(File, new SourceRange(3, 20, 3, 28)), HostFacts.Bound(type, to)));
+
+    // what the two analyzers say, each finding with its place, and with the line its fix writes.
+    private static string Said(ModuleParseResult parse, ModuleSemanticsDto? semantics)
+    {
+        var implicits = Findings(new ImplicitBodyBindingAnalyzer(), parse, semantics)
+            .Select(finding => $"body {Text(finding.Range)} {finding.Fixes!.Edits.Single().Edits.Single().NewText.TrimEnd()}");
+        var further = Findings(new SeveralBodyParametersAnalyzer(), parse, semantics).Select(finding => $"further {Text(finding.Range)}");
+        return string.Join(", ", implicits.Concat(further));
+    }
+
+    private const string PlaceOnly = "body 8:20-8:25 '@FromBody(\"order\")";
+    private const string NoteIsTheBody = "body 3:40-3:44 '@FromBody(\"note\"), " + PlaceOnly;
 
     private static string Text(SourceRange range) => $"{range.Start.Line}:{range.Start.Character}-{range.End.Line}:{range.End.Character}";
 
@@ -172,6 +199,45 @@ public sealed class BodyBindingDiagnosticsTests
             Findings(new SeveralBodyParametersAnalyzer(), parse).Select(finding => Text(finding.Range)).ToArray(), "the name of note alone");
         CollectionAssert.AreEqual(new[] { "3:30-3:35" },
             Findings(new ImplicitBodyBindingAnalyzer(), parse).Select(finding => Text(finding.Range)).ToArray(), "the name of order, the body's");
+    }
+
+    // the host binds the body to settings, so a fix that named note would change what the program does.
+    [TestMethod]
+    [DataRow("RequestContext", "class")]
+    [DataRow("RequestContext", "Enum")]
+    [DataRow("RequestContext", "Type")]
+    [DataRow("Configuration", "class")]
+    [DataRow("Configuration", "Enum")]
+    [DataRow("Configuration", "Type")]
+    public void AParameterOfTheProgramsOwnType_NamedAsTheLibrarys_IsTheBodys(string type, string to)
+        => Assert.AreEqual($"body 3:20-3:28 '@FromBody(\"settings\"), {PlaceOnly}, further 3:40-3:44", Said(Saving(type), SettingsBound(type, to)));
+
+    [TestMethod]
+    [DataRow("RequestContext")]
+    [DataRow("Configuration")]
+    public void AParameterWhoseTypesNameAlone_IsBoundToTheLibrarysClass_IsGivenByRDWeb(string type)
+        => Assert.AreEqual(NoteIsTheBody, Said(Saving(type), SettingsBound(type, "library")));
+
+    // the library's name says whose the type is, whatever the program has, and with no facts too.
+    [TestMethod]
+    public void AParameterDeclaredWithTheLibrarysName_IsGivenByRDWeb_WithoutTheHostsFacts()
+        => Assert.AreEqual(NoteIsTheBody, Said(Saving("Configuration", "RDWeb"), semantics: null));
+
+    // whose type settings is of is not known, nor then which parameter the body binds: the module's other action is still reported.
+    [TestMethod]
+    [DataRow("no facts of the module")]
+    [DataRow("no fact of the parameter")]
+    [DataRow("a type that did not resolve")]
+    public void AnActionWhoseParametersTypeIsNotKnown_IsNotReported_AndTheModulesOthersAre(string known)
+    {
+        var semantics = known switch
+        {
+            "no facts of the module" => null,
+            "no fact of the parameter" => HostFacts.Module(File),
+            _ => SettingsBound("Configuration", "unresolved"),
+        };
+
+        Assert.AreEqual(PlaceOnly, Said(Saving("Configuration"), semantics));
     }
 
     [TestMethod]

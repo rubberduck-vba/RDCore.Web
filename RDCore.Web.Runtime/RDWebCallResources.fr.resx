@@ -12,6 +12,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Handler_Named" xml:space="preserve">
+    <value>{0} est appelée une deuxième fois, et un programme nomme un seul gestionnaire d'erreurs</value>
+  </data>
   <data name="Name_Empty" xml:space="preserve">
     <value>{0} exige un nom, et celui qu'il reçoit est vide</value>
   </data>

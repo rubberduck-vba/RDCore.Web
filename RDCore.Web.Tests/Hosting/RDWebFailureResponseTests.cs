@@ -473,10 +473,10 @@ public sealed class RDWebFailureResponseTests
             => inner.SendFileAsync(path, offset, count, cancellationToken);
     }
 
-    private sealed record class Line(string Category, LogLevel Level, string Message, IReadOnlyDictionary<string, object?> Values, Exception? Exception);
+    internal sealed record class Line(string Category, LogLevel Level, string Message, IReadOnlyDictionary<string, object?> Values, Exception? Exception);
 
     // every line logged, from any thread.
-    private sealed class Recorder : ILoggerProvider
+    internal sealed class Recorder : ILoggerProvider
     {
         private readonly ConcurrentQueue<Line> _lines = new();
 

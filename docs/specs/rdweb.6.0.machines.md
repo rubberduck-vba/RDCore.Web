@@ -26,7 +26,7 @@ The pool's size and limits are its options. A pool whose options are out of rang
 |`MinMachines`|`1`|From `0` to `MaxMachines`.|The machines the pool makes when it starts, and keeps once it has made them.|
 |`MaxMachines`|The processor count.|`1` or more.|The machines the pool holds at most.|
 |`RecycleAfter`|`1000`|`1` or more.|The requests a machine serves before the pool disposes it and makes another.|
-|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for a machine included.|
+|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for a machine included. A run of the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) after it has the same limit of its own, from its start.|
 |`StopTimeout`|5 seconds|Positive, and at most 49 days with the timeout it follows.|How long a machine has to stop, past the deadline of its request or of its reset, before the pool abandons it.|
 |`ResetTimeout`|5 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a machine's reset may take.|
 
@@ -49,9 +49,11 @@ The pool's size and limits are its options. A pool whose options are out of rang
 A reset returns the machine to the state it was made in. It releases the module-level variables and `Static` locals, running the `Class_Terminate` of each
 object it releases, closes the open files, clears the error state and restores the current directory. Nothing of one request reaches the next.
 
+The [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) runs on a machine of the pool, in a run with its own deadline, for a controller with `'@KeptMachine` too.
+
 ### Deadlines
 
-Each deadline runs from the request's arrival, or from the start of a reset.
+Each deadline runs from the request's arrival, from the start of the exception handler's run, or from the start of a reset.
 
 |Deadline|Passed while|Then|
 |---|---|---|
@@ -83,7 +85,7 @@ The registry's limits are its options. A registry whose options are out of range
 |---|---|---|---|
 |`MaxMachines`|`100`|`1` or more.|The machines kept at most.|
 |`IdleTimeout`|20 minutes|Positive, and at most 49 days.|How long a machine is kept without a request.|
-|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for its machine included.|
+|`RequestTimeout`|90 seconds|Positive, and at most 49 days with `StopTimeout`.|How long a request may take, from its arrival to its answer, its wait for its machine included. A run of the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) after it has the pool's `RequestTimeout` ([§6.1](#61-the-machine-pool)), from its start.|
 |`StopTimeout`|5 seconds|Positive, and at most 49 days with the timeout it follows.|How long a machine has to stop, past the deadline of its request or of its reset, before it is abandoned.|
 |`ResetTimeout`|5 seconds|Positive, and at most 49 days with `StopTimeout`.|How long the reset that ends a machine may take.|
 
@@ -103,7 +105,7 @@ A request with several query string values that [§4.4](rdweb.4.0.binding.md#44-
 |A request to a `'@NewMachine` endpoint has a value that is missing or does not convert ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).|Disposes the machine it made: its key has none, and the request can be sent again.|`400`, as [§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert) describes.|
 |Otherwise, the procedure completed, was not found, or the request had a run-time error that ends nothing, such as an argument that does not convert or is missing, or an error that `Class_Initialize` leaves unhandled as the request's objects are made|Keeps the machine.|As [§5.0](rdweb.5.0.responses.md) describes.|
 |The procedure ran an `End` statement|Disposes the machine: its key has none afterwards.|`204 No Content`.|
-|A run-time error that nothing handles ended the program|Disposes the machine: its key has none afterwards, and a `'@NewMachine` request makes a new one.|`500`, as [§5.2](rdweb.5.0.responses.md#52-run-time-errors) describes; the key's next request, `404 Not Found`.|
+|A run-time error that nothing handles ended the program|Disposes the machine: its key has none afterwards, and a `'@NewMachine` request makes a new one.|`500`, as [§5.2](rdweb.5.0.responses.md#52-run-time-errors) describes, or what the [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) returns; the key's next request, `404 Not Found`.|
 |The procedure ended any other way, or the machine failed|Disposes the machine.|As [§5.3](rdweb.5.0.responses.md#53-other-outcomes) describes.|
 |A request waits for a machine that is then disposed|Runs nothing.|`404 Not Found`.|
 |A machine has had no request for `IdleTimeout`|Disposes it. A request that holds its machine stops its idle time, and its answer starts it again.|None.|
@@ -112,7 +114,8 @@ A request with several query string values that [§4.4](rdweb.4.0.binding.md#44-
 A machine ends by a reset with a deadline, then it is disposed: the reset lets go of the objects its module-level variables hold, and their `Class_Terminate` runs. One that has not ended within `ResetTimeout` is cut short, and a machine that has not stopped `StopTimeout` later is abandoned and disposed if it ever ends. An `End` statement, or a run-time error
 that nothing handles, ends the program instead: it lets go of everything the program holds in memory (module-level variables, `Static` locals and objects),
 and no `Class_Terminate` runs. What the program saved elsewhere stays. The machine is then disposed, and its key has none. A program that must outlive its
-errors handles them, with `On Error` or an `IErrorHook` that returns a result ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)).
+errors handles them, with `On Error` or an `IErrorHook` that returns a result ([§7.3](rdweb.7.0.hosting.md#73-the-request-dispatch)). The [exception handler](rdweb.7.0.hosting.md#errors-of-every-controller) runs after
+the program ended: the result it returns is the response, and the program stays ended.
 
 The deadlines are those of the pool ([§6.1](#deadlines)), without a reset: a request that waits for its machine past `RequestTimeout` is refused and never
 runs, one that runs past it is interrupted and its machine disposed, and a machine that has not stopped `StopTimeout` later is abandoned. A client that

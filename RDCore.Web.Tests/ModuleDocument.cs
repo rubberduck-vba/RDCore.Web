@@ -104,6 +104,14 @@ internal sealed class ModuleDocument(string file)
         return this;
     }
 
+    // a type of the module: a MemberKind.Enum, or a MemberKind.UserDefinedType.
+    public ModuleDocument DeclaredType(string name, MemberKind kind)
+    {
+        _children.Add(new MemberDeclarationNode(Id(), Line(_line, 0, _line + 2), [], name, kind, AccessModifier.Public));
+        _line += 3;
+        return this;
+    }
+
     // a Sub that declares a local variable, with Dim or with Static, or a Static Sub, whose Dim is one.
     public ModuleDocument SubWithLocal(string name, string local, bool isStaticLocal = false, bool isStaticSub = false)
     {
@@ -126,7 +134,12 @@ internal sealed class ModuleDocument(string file)
     public ModuleDocument FunctionAs(string name, Parameter returns, (string Name, string[] Arguments)[] annotations, params Parameter[] parameters)
         => Declare(name, MemberKind.Function, annotations, parameters, returns);
 
-    private ModuleDocument Declare(string name, MemberKind kind, (string Name, string[] Arguments)[] annotations, Parameter[] parameters, Parameter? returns)
+    // a Private Function with its As clause, as FunctionAs declares a public one.
+    public ModuleDocument PrivateFunctionAs(string name, Parameter returns, params Parameter[] parameters)
+        => Declare(name, MemberKind.Function, [], parameters, returns, AccessModifier.Private);
+
+    private ModuleDocument Declare(string name, MemberKind kind, (string Name, string[] Arguments)[] annotations, Parameter[] parameters, Parameter? returns,
+        AccessModifier access = AccessModifier.Public)
     {
         foreach (var (annotation, arguments) in annotations)
         {
@@ -144,7 +157,7 @@ internal sealed class ModuleDocument(string file)
             declared.Add(new AsTypeExpressionNode(Id(), Line(line, 50 + 20 * parameters.Length), type, returns.Qualifier));
         }
 
-        _children.Add(new MemberDeclarationNode(Id(), Line(line, 0, line + 1), [.. declared], name, kind, AccessModifier.Public));
+        _children.Add(new MemberDeclarationNode(Id(), Line(line, 0, line + 1), [.. declared], name, kind, access));
         _line += 2;
         return this;
     }
