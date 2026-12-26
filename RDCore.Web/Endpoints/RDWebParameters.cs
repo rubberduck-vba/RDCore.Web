@@ -50,12 +50,10 @@ internal static class RDWebParameters
             ? declared.TypeName
             : null;
 
-    // what says whether a name alone, written as a type in the module, names a type of the program's own: a module of the program, or an Enum or a Type the
-    // module itself declares. One that another module declares doesn't: RDCore binds the name to a library's class before it.
+    // whether a name alone, written as a type in the module, is the program's own: a module's, or a type the module itself declares. RDCore binds the name to
+    // a library's class before a type of another module.
     public static Func<string, bool> ProgramTypesOf(IReadOnlySet<string> moduleNames, ModuleNode? module)
-        => name => moduleNames.Contains(name)
-            || module is not null && module.Children.OfType<MemberDeclarationNode>().Any(member =>
-                member.MemberKind is MemberKind.Enum or MemberKind.UserDefinedType && string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase));
+        => name => moduleNames.Contains(name) || module?.DeclaresType(name) == true;
 
     private static bool IsDeclaredAs(ParameterDeclarationNode parameter, string name, Func<string, bool> isProgramType)
         => DeclaredTypeOf(parameter) is { } declared && IsLibraryClass(declared, name, isProgramType);

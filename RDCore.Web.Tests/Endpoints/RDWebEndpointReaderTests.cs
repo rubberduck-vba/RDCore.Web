@@ -264,6 +264,44 @@ public sealed class RDWebEndpointReaderTests
         Assert.AreEqual("Qualified", Returning(Controller().DeclaredType("Result", MemberKind.UserDefinedType)), "so is a Type of the module");
     }
 
+    // a block is a module of its own: its Enum is its own, and one of the file's own module is another module's.
+    [TestMethod]
+    [DataRow("nothing", "order")]
+    [DataRow("another block", "given")]
+    [DataRow("an Enum of the block", "given")]
+    [DataRow("an Enum of the file's own module", "order")]
+    public void InAClassBlock_AParameterAsConfiguration_IsTheBodys_OnlyWhenTheNameIsATypeOfTheProgram(string configuration, string body)
+    {
+        // 0 the Enum of the file's own module; 1 '@Controller; 2 Class Orders; 3 its Enum; 4 '@HttpPost; 5-6 Place(given As Configuration, order);
+        // 7 End Class; 8 Class Configuration or Other; 9 End Class.
+        MemberDeclarationNode[] EnumWhen(string declared, int line)
+            => configuration == declared ? [new(Id(), Lines(line, line), [], "Configuration", MemberKind.Enum, AccessModifier.Public)] : [];
+        BlockModule Block(string name, int header, int end, params SyntaxNode[] children)
+            => new(name, ModuleType.ClassModule, RDCoreDocument.BlockUri(File, name), new SourceRange(header, 0, end, 10),
+                new ModuleNode(Id(), Lines(header + 1, end), [.. children]));
+        BlockBoundaryTriviaNode Boundary(int line, bool isEnd) => new(Id(), Lines(line, line), FileBlockKind.Class, isEnd, "Class");
+        var given = new ParameterDeclarationNode(Id(), Lines(5, 5), "given", Children: [new AsTypeExpressionNode(Id(), Lines(5, 5), "Configuration")]);
+        var place = new MemberDeclarationNode(Id(), Lines(5, 6), [given, Parameter("order")], "Place", MemberKind.Function, AccessModifier.Public);
+        var parse = new ModuleParseResult
+        {
+            SyntaxTree = new ModuleNode(Id(), Lines(0, 9), [.. EnumWhen("an Enum of the file's own module", 0)]),
+            Trivia =
+            [
+                .. Annotated(1, RDWebAnnotations.Controller, "api"), Boundary(2, false), .. Annotated(4, RDWebAnnotations.HttpPost), Boundary(7, true),
+                Boundary(8, false), Boundary(9, true),
+            ],
+            BlockModules =
+            [
+                Block("Orders", 2, 7, [.. EnumWhen("an Enum of the block", 3), place]),
+                Block(configuration == "another block" ? "Configuration" : "Other", 8, 9),
+            ],
+        };
+
+        var endpoints = RDWebEndpointReader.Read(new ScriptedProgram(() => throw new AssertFailedException("no machine"), [new RDCoreDocument(File, parse)]));
+
+        Assert.AreEqual(body, endpoints.Single().BodyParameter);
+    }
+
     // RDCore binds a name to a library's class before an Enum of another module.
     [TestMethod]
     [DataRow("RequestContext", MemberKind.Enum, true, "given")]
