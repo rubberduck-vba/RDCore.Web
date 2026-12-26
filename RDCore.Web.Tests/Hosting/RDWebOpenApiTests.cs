@@ -175,14 +175,16 @@ public sealed class RDWebOpenApiTests
 
     public static IEnumerable<object[]> Responses =>
     [
-        ["a Function", Find(), false, new[] { "200", "500", "503" }],
+        ["a Function", Find(), false, new[] { "200", "400", "500", "503" }],
+        ["a Function given the request's context only", RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Mine", ["context"],
+            RDWebAnnotations.HttpGet, "mine", contextParameters: ["context"])!, false, new[] { "200", "500", "503" }],
         ["a Sub", RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Clear", [], RDWebAnnotations.HttpGet, "clear", returnsValue: false)!, false,
             new[] { "204", "500", "503" }],
         ["a POST", Place(), false, new[] { "200", "400", "415", "500", "503" }],
         ["a PUT", RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Replace", ["order"], RDWebAnnotations.HttpPut, null)!, false,
             new[] { "200", "400", "415", "500", "503" }],
         ["a DELETE", RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Remove", ["reason"], RDWebAnnotations.HttpDelete, null)!, false,
-            new[] { "200", "500", "503" }],
+            new[] { "200", "400", "500", "503" }],
         ["a DELETE with '@FromBody", RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Remove", ["reason"], RDWebAnnotations.HttpDelete, null,
             "reason")!, false, new[] { "200", "400", "415", "500", "503" }],
         ["a kept machine's", RDWebEndpoint.FromAnnotation("Games", "api/games/{game}", "State", [], RDWebAnnotations.HttpGet, "state",
@@ -190,9 +192,9 @@ public sealed class RDWebOpenApiTests
         ["a new kept machine's", RDWebEndpoint.FromAnnotation("Games", "api/games/{game}", "NewGame", [], RDWebAnnotations.HttpPost, "new",
             keptMachineKey: "game", makesMachine: true, returnsValue: false)!, false, new[] { "204", "409", "500", "503" }],
         ["a POST with no body parameter", RDWebEndpoint.FromAnnotation("Orders", "api/orders", "Clear", ["id"], RDWebAnnotations.HttpPost, "{id}")!,
-            false, new[] { "200", "500", "503" }],
-        ["a dispatched RDWeb.Result", Find() with { ReturnsResult = true }, true, new[] { "default", "500", "503" }],
-        ["an RDWeb.Result, not dispatched", Find() with { ReturnsResult = true }, false, new[] { "200", "500", "503" }],
+            false, new[] { "200", "400", "500", "503" }],
+        ["a dispatched RDWeb.Result", Find() with { ReturnsResult = true }, true, new[] { "default", "400", "500", "503" }],
+        ["an RDWeb.Result, not dispatched", Find() with { ReturnsResult = true }, false, new[] { "200", "400", "500", "503" }],
     ];
 
     [TestMethod]

@@ -140,6 +140,28 @@ public sealed class RDWebHostedControllerTests
         Assert.AreEqual(11, (int?)JsonNode.Parse(body)!["errorNumber"], "1 / 0 is error 11, division by zero");
     }
 
+    // the value is one its parameter does not take, or there is none for a parameter that is not Optional. The hooked controller's OnError is not asked:
+    // the action did not run.
+    [TestMethod]
+    [DataRow("GET", "api/orders/abc", null, "id")]
+    [DataRow("GET", "api/orders/99999999999", null, "id")]
+    [DataRow("POST", "api/orders/7/lines?twice=maybe", """{ "Item": "duck", "Quantity": 3 }""", "twice")]
+    [DataRow("POST", "api/orders/7/lines", """{ "Item": "duck", "Quantity": "x" }""", "line")]
+    [DataRow("POST", "api/orders/7/lines", """{ "Item": "duck", "Quantity": null }""", "line")]
+    [DataRow("POST", "api/orders/7/lines", "[]", "line")]
+    [DataRow("POST", "api/orders/7/lines", null, "line")]
+    [DataRow("GET", "api/hooked/ratio/abc", null, "divisor")]
+    public async Task AValueThatDoesNotFit_AnswersBadRequest_NamingItsParameter(string method, string path, string? json, string parameter)
+    {
+        var (status, mediaType, body) = await SendAsync(new HttpMethod(method), path, json, client: "tests");
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, status, body);
+        Assert.AreEqual("application/problem+json", mediaType);
+        var problem = JsonNode.Parse(body)!.AsObject();
+        Assert.Contains($"'{parameter}'", (string?)problem["detail"] ?? string.Empty, body);
+        Assert.IsNull(problem["errorNumber"], body);
+    }
+
     [TestMethod]
     public async Task TheSameActionWithoutTheError_AnswersItsValue()
     {

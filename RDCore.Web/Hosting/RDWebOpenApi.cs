@@ -202,10 +202,10 @@ public static class RDWebOpenApi
             };
         }
 
-        // the host reads a body only for a body parameter, whatever the method (RDWebRequests).
-        if (endpoint.BodyParameter is not null)
+        // a value the request binds may be one its parameter does not take, and a body may not be JSON.
+        if (endpoint.Parameters.Except(endpoint.ContextParameters, StringComparer.OrdinalIgnoreCase).Any())
         {
-            responses["400"] = ProblemResponse(RDWebResources.Request_BodyIsNotJson);
+            responses["400"] = ProblemResponse(RDWebResources.OpenApi_BadRequest);
         }
 
         if (endpoint.KeptMachineKey is not null)
@@ -214,6 +214,7 @@ public static class RDWebOpenApi
                 endpoint.MakesMachine ? RDWebResources.OpenApi_MachineAlreadyMade : RDWebResources.OpenApi_NoMachine);
         }
 
+        // the host reads a body only for a body parameter, whatever the method (RDWebRequests).
         if (endpoint.BodyParameter is not null)
         {
             responses["415"] = ProblemResponse(RDWebResources.Request_BodyMustBeJson);

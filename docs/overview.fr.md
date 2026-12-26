@@ -15,7 +15,7 @@ La [référence de RDCore.Web](specs/rdweb.md), en anglais, donne les règles de
 |3. Une requête|Le routage d'ASP.NET Core associe la requête à un point de terminaison. Ses valeurs de route, de chaîne de requête et son corps JSON deviennent les arguments de la procédure.|
 |4. Une machine|La requête attend une machine libre du bassin de l'application. Une machine n'exécute qu'une requête à la fois.|
 |5. La valeur de la procédure|La machine répond avec la valeur que la procédure a retournée, en JSON, ou avec la raison pour laquelle elle ne s'est pas terminée.|
-|6. La réponse|Une valeur est le corps JSON (`200`); aucune valeur donne `204`; une erreur d'exécution donne `500` avec un corps « problem details ».|
+|6. La réponse|Une valeur est le corps JSON (`200`); aucune valeur donne `204`; une erreur d'exécution donne `500` avec un corps « problem details ». Une valeur qui ne convient pas à son paramètre donne `400`.|
 
 Par exemple, avec ce module contrôleur :
 
@@ -112,6 +112,7 @@ La référence, en anglais, décrit les requêtes, les réponses, les authentifi
 |Une valeur de la chaîne de requête lie le paramètre de son nom|`RDWebEndpointsHostingTests.AQueryStringValue_BindsTheParameterOfItsName_AndAParameterNothingBinds_GetsNoArgument`|
 |Le corps d'un `POST` lie le paramètre que nomme `'@FromBody`, sinon le premier paramètre que la route ne lie pas|`RDWebEndpointTests.TheBody_BindsTheParameterFromBodyNames_InTheSpellingOfTheProcedure`, `RDWebEndpointTests.ThePostBody_BindsTheFirstParameterTheRouteDoesNotBind`, `RDWebEndpointsHostingTests.APostedJsonBody_BindsTheBodyParameter_AsTheJsonItHolds`|
 |La valeur est le corps JSON; aucune valeur donne `204`|`RDWebEndpointsHostingTests.TheValueAProcedureReturns_IsTheJsonBodyOfTheResponse`, `RDWebEndpointsHostingTests.AProcedureThatReturnsNoValue_AnswersNoContent`|
+|Une valeur manquante ou qui ne se convertit pas donne `400`, qui nomme son paramètre|`RDWebHostedControllerTests.AValueThatDoesNotFit_AnswersBadRequest_NamingItsParameter`|
 |Dans l'environnement Development, une erreur d'exécution donne `500` avec son numéro et son code|`RDWebEndpointsHostingTests.ARunTimeError_AnswersInternalServerError_WithTheErrorsNumberAndCode`|
 |Une machine n'exécute qu'une requête à la fois|`RDWebMachinePoolTests.APoolOfOneMachine_RunsASecondRequestOnlyOnceTheFirstHasReturned`|
 

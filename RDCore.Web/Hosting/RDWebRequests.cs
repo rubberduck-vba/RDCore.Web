@@ -299,6 +299,11 @@ internal static class RDWebRequests
     {
         { Outcome: ExecutionOutcome.Completed, HasValue: true } => Results.Text(result.Value?.ToJsonString() ?? "null", JsonContentType),
         { Outcome: ExecutionOutcome.Completed } => Results.NoContent(),
+        // an argument of the request that its parameter does not take is the visitor's mistake: the answer names the parameter as the program declares it,
+        // and has neither the value nor the run-time error.
+        { Outcome: ExecutionOutcome.RuntimeError, RefusedArgument: { } parameter } => Results.Problem(
+            detail: string.Format(CultureInfo.CurrentUICulture, RDWebResources.Request_ValueNotValid, parameter),
+            statusCode: StatusCodes.Status400BadRequest),
         { Outcome: ExecutionOutcome.RuntimeError } => Failure(context, endpoint, result, Results.Problem(
             detail: result.ErrorMessage,
             statusCode: StatusCodes.Status500InternalServerError,

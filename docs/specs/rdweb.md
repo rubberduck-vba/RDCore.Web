@@ -49,6 +49,7 @@ A section not yet written is listed without a link.
   - [4.1 Route Values](rdweb.4.0.binding.md#41-route-values)
   - [4.2 Query String Values](rdweb.4.0.binding.md#42-query-string-values)
   - [4.3 Request Body](rdweb.4.0.binding.md#43-request-body)
+  - [4.4 Values That Do Not Convert](rdweb.4.0.binding.md#44-values-that-do-not-convert)
 - [5.0 Responses](rdweb.5.0.responses.md)
   - [5.1 Returned Values](rdweb.5.0.responses.md#51-returned-values)
   - [5.2 Run-time Errors](rdweb.5.0.responses.md#52-run-time-errors)

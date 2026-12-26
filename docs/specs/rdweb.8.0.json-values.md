@@ -83,6 +83,9 @@ parameters case-insensitively, as VBA names do ([**MS-VBAL §5.3.1.11** Procedur
 |A parameter that is not `Optional` has no argument|449 (Argument not optional).|
 |An argument does not convert to its parameter's type|The error of its conversion, above.|
 
+A request to RDCore.Web whose value is missing or does not convert answers `400` instead of the error
+([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).
+
 An `Optional` parameter without an argument takes its default value, or is missing when it is a `Variant` with no default. A `ParamArray` is given no
 arguments.
 

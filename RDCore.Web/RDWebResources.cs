@@ -39,6 +39,8 @@ internal static class RDWebResources
     public static string Endpoint_BodyIsRouteParameter => Get(nameof(Endpoint_BodyIsRouteParameter));
     public static string Request_BodyIsNotJson => Get(nameof(Request_BodyIsNotJson));
     public static string Request_BodyMustBeJson => Get(nameof(Request_BodyMustBeJson));
+    public static string Request_ValueNotValid => Get(nameof(Request_ValueNotValid));
+    public static string OpenApi_BadRequest => Get(nameof(OpenApi_BadRequest));
     public static string Problem_RuntimeError => Get(nameof(Problem_RuntimeError));
     public static string Problem_NotFound => Get(nameof(Problem_NotFound));
     public static string Problem_Refused => Get(nameof(Problem_Refused));

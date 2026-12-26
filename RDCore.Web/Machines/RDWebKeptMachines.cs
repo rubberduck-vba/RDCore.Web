@@ -16,8 +16,9 @@ namespace RDCore.Web.Machines;
 /// <item>A request that ends with <see cref="ExecutionOutcome.Completed"/>, <see cref="ExecutionOutcome.RuntimeError"/> or
 /// <see cref="ExecutionOutcome.NotFound"/> leaves its machine kept, unless the request ended the program
 /// (<see cref="ProgramInvocationResult.EndedProgram"/>), as a run-time error that nothing handles does. A program that ended, any other outcome, an
-/// invocation that throws, and a machine that is abandoned end the machine: it is disposed, and its key has no machine afterwards. The request is answered
-/// as its machine answered it.</item>
+/// invocation that throws, and a machine that is abandoned end the machine: it is disposed, and its key has no machine afterwards. So does a request that
+/// made its machine and was refused for an argument (<see cref="ProgramInvocationResult.RefusedArgument"/>): it can be sent again with another value. The
+/// request is answered as its machine answered it.</item>
 /// <item>A machine that has had no request for <see cref="RDWebKeptMachinesOptions.IdleTimeout"/> is disposed.</item>
 /// <item>A request that waits for its machine past <see cref="RDWebKeptMachinesOptions.RequestTimeout"/> answers <see cref="ExecutionOutcome.Refused"/>.
 /// One that runs past it is cancelled, and a machine that has not stopped <see cref="RDWebKeptMachinesOptions.StopTimeout"/> later is abandoned: its
@@ -201,8 +202,10 @@ public sealed class RDWebKeptMachines : IAsyncDisposable
             }
 
             // an outcome that leaves the session as a run leaves it keeps the machine, unless the program ended with it; any other leaves it stopped
-            // part-way, or ended, and the machine goes.
+            // part-way, or ended, and the machine goes. So does the machine of the request that made it, when an argument of it was refused: the procedure
+            // did not run, and the key is left free for the request to be sent again.
             if (result.EndedProgram == true
+                || makesMachine && result.RefusedArgument is not null
                 || result.Outcome is not (ExecutionOutcome.Completed or ExecutionOutcome.RuntimeError or ExecutionOutcome.NotFound))
             {
                 End(kept);

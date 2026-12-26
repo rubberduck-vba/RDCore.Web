@@ -79,7 +79,8 @@ a program that cannot be served makes none. A controller module that declares an
 
 Each request runs its action in RD-VBA, on a machine of the program: the action's value is the response's body
 ([§5.1](rdweb.5.0.responses.md#51-returned-values)), and a run-time error is a `500` with problem details, which give its number in the Development
-environment only ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)).
+environment only ([§5.2](rdweb.5.0.responses.md#52-run-time-errors)). A value that does not fit its parameter is a `400`
+([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)).
 
 ```
 RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroot web/dist --urls http://localhost:5000
@@ -220,7 +221,9 @@ A request is one run on one machine, in this order:
 3. each filter, in order: one that returns `Nothing` lets the request go on, and one that returns a result answers the request, which skips to step 7;
 4. the factory, for a controller class with a default instance ([§2.8](rdweb.2.0.annotations.md#28-controllerfactory));
 5. `IRequestHook.OnRequest`, for a controller class that implements it: `Nothing` lets the request go on, and a result answers it, which skips to step 7;
-6. the action. When it leaves a run-time error unhandled, `IErrorHook.OnError` of a controller class that implements it answers: a result is the
+6. the action, once the request's values are converted to its parameters' types. One that is refused answers `400`
+   ([§4.4](rdweb.4.0.binding.md#44-values-that-do-not-convert)), and `OnError` is not asked. When the action leaves a run-time error unhandled,
+   `IErrorHook.OnError` of a controller class that implements it answers: a result is the
    response, and `Nothing` answers with the error's problem details ([§5.2](rdweb.5.0.responses.md#52-run-time-errors));
 7. `RDWeb.Requests.ResponseOf`, given the run's value: a `Result` answers with its status, location and body, and any other value is the body. A `Sub`
    that returns no result answers `204 No Content`.
