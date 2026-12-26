@@ -100,6 +100,7 @@ internal static class RDWebResources
     public static string ClassParameterOfGet_Split => Get(nameof(ClassParameterOfGet_Split));
     public static string ClassParameterOfGet_Service => Get(nameof(ClassParameterOfGet_Service));
     public static string Startup_ClassParameterOfGet => Get(nameof(Startup_ClassParameterOfGet));
+    public static string Startup_PartialModule => Get(nameof(Startup_PartialModule));
     public static string Annotation_ArgumentMissing => Get(nameof(Annotation_ArgumentMissing));
     public static string Annotation_ArgumentOfWrongKind => Get(nameof(Annotation_ArgumentOfWrongKind));
     public static string Annotation_LeftoverText => Get(nameof(Annotation_LeftoverText));

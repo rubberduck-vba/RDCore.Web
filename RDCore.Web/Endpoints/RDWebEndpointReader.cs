@@ -4,7 +4,9 @@ using RDCore.SDK.Model.AST.Abstract;
 using RDCore.SDK.Model.AST.Declarations;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Workspace;
+using RDCore.Web.Hosting;
 using System.Collections.Immutable;
+using System.Globalization;
 
 namespace RDCore.Web.Endpoints;
 
@@ -84,11 +86,13 @@ public static class RDWebEndpointReader
     /// <exception cref="Hosting.RDWebStartupException">
     /// An annotation's arguments do not match its declaration, the text left over after one names one of RDWeb's, or an <c>'@Authorize</c> is illegal
     /// (<see cref="Read(ModuleParseResult, string)"/>). In a file that has a block that serves an endpoint, an <c>'@Authorize</c> of the
-    /// file's own module, written or named in such text, is illegal too when that module serves none, and always on that block's header line.
+    /// file's own module, written or named in such text, is illegal too when that module serves none, and always on that block's header line. Or a block of
+    /// the program is a <c>Partial</c> module, which RDWeb does not support.
     /// </exception>
     public static ImmutableArray<RDWebEndpoint> Read(IComposedProgram program)
     {
         ArgumentNullException.ThrowIfNull(program);
+        RefusePartialModules(program);
         return [.. ModulesOf(program).SelectMany(module => Read(module.Parse, module.Name, module.IsProgramModule,
             module.Address == module.Document.File ? BlocksOf(module.Document) : []))];
     }
@@ -108,6 +112,20 @@ public static class RDWebEndpointReader
                 {
                     yield return (document, address, parse, name, isProgramModule);
                 }
+            }
+        }
+    }
+
+    // a block whose header writes Partial, whatever it holds: each block is read as a whole module here. The message has the file's name without its folder,
+    // which is one of the computer that composed the program.
+    private static void RefusePartialModules(IComposedProgram program)
+    {
+        foreach (var document in program.Documents)
+        {
+            if (document.Parse.BlockModules.FirstOrDefault(block => block.IsPartial) is { } partial)
+            {
+                throw new RDWebStartupException(string.Format(CultureInfo.CurrentUICulture, RDWebResources.Startup_PartialModule,
+                    Uri.UnescapeDataString(document.File.Segments[^1]), partial.Name));
             }
         }
     }

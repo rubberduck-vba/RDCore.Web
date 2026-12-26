@@ -21,9 +21,9 @@ expression, and on one that other text follows without the colon ([§7.3](rdweb.
 
 Nothing reads an annotation written in such text: `'@Description "The orders" needs @Authorize "Admins"` would leave an endpoint open. In a module that
 serves an endpoint, the host refuses to start when the text names one of the annotations below, on any line of the module and after any annotation,
-another extension's included. In a file of blocks, each block is a module of its own. In a class that serves none, only the text after its `'@Service` is
-checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section with a blank line under it, or directly above the
-procedure. A colon is for a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
+another extension's included. In a file of blocks, each block is a module of its own; none can be `Partial`. In a class that serves none, only the text
+after its `'@Service` is checked. Write `'@Authorize "Admins"` on a comment line of its own, in the module's declarations section with a blank line under it,
+or directly above the procedure. A colon is for a comment only: it makes a comment of the whole rest of the line, and an annotation there has no effect.
 
 |Annotation|Kind|Written|Argument|
 |---|---|---|---|

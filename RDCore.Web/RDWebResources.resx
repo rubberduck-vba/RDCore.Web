@@ -252,6 +252,9 @@
   <data name="Startup_AnnotationNotRead" xml:space="preserve">
     <value>The text after the &apos;@{0} of {1}, on line {2}, names &apos;@{3}, which nothing reads there. To give &apos;@{3} its effect, write it on a comment line of its own, in the module&apos;s declarations section with a blank line under it, or directly above its procedure; if the text is only a comment, start it with a colon. The host serves nothing until then.</value>
   </data>
+  <data name="Startup_PartialModule" xml:space="preserve">
+    <value>RDWeb does not support Partial modules, and {0} has one: {1}. Write the whole module in one block, without Partial.</value>
+  </data>
   <data name="Startup_IllegalAuthorize" xml:space="preserve">
     <value>{0} has an illegal &apos;@Authorize on line {1} (RDW00009). {2} The host serves nothing until then.</value>
   </data>
