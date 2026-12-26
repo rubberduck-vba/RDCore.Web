@@ -51,6 +51,12 @@
   <data name="Request_BodyMustBeJson" xml:space="preserve">
     <value>The request body of this endpoint is JSON (application/json).</value>
   </data>
+  <data name="Request_ValueNotValid" xml:space="preserve">
+    <value>The value of '{0}' is missing or not valid.</value>
+  </data>
+  <data name="OpenApi_BadRequest" xml:space="preserve">
+    <value>A value of the request, or its body, is missing or not valid.</value>
+  </data>
   <data name="Problem_RuntimeError" xml:space="preserve">
     <value>Run-time error '{0}'</value>
   </data>

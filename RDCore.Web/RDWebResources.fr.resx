@@ -51,6 +51,12 @@
   <data name="Request_BodyMustBeJson" xml:space="preserve">
     <value>Le corps de la requête de ce point de terminaison est du JSON (application/json).</value>
   </data>
+  <data name="Request_ValueNotValid" xml:space="preserve">
+    <value>La valeur de '{0}' est manquante ou n'est pas valide.</value>
+  </data>
+  <data name="OpenApi_BadRequest" xml:space="preserve">
+    <value>Une valeur de la requête, ou son corps, est manquante ou n'est pas valide.</value>
+  </data>
   <data name="Problem_RuntimeError" xml:space="preserve">
     <value>Erreur d'exécution '{0}'</value>
   </data>
