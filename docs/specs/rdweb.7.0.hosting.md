@@ -87,15 +87,16 @@ RDCore.Web.Host --RDWeb:Composition bin/Debug/NavalBattle.rdcomposition --webroo
 
 ### Memory
 
-The host uses .NET's server garbage collector, as ASP.NET Core applications do. That collector keeps a heap for each processor, and the memory that a burst
-of requests took can stay with the process after the burst.
+The host uses .NET's server garbage collector, as ASP.NET Core applications do. That collector can keep a heap for each processor, and the memory that a
+burst of requests took can stay with the process after the burst.
 
 On a server with little memory, set the environment variable `DOTNET_gcServer` to `0` before the host starts. .NET then uses its workstation collector, which
 holds much less memory and can answer fewer requests under a heavy load. It is
 [a setting of .NET](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector), not of the host: `appsettings.json` and the command line do not
 set it.
 
-Each machine of the pool takes memory too: `RDWeb:Pool:MaxMachines` ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)) limits them.
+Each machine takes memory too. `RDWeb:Pool:MaxMachines` limits those of the pool ([§6.1](rdweb.6.0.machines.md#61-the-machine-pool)), and
+`RDWeb:KeptMachines:MaxMachines` the kept ones ([§6.2](rdweb.6.0.machines.md#62-kept-machines)).
 
 ### Execution Policy
 
