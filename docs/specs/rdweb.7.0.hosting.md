@@ -209,6 +209,9 @@ library need no registration, and an action's parameter is given them too. Neith
 Without `RDWeb.`, each name is the library's class unless the program has a module of that name. The host reads its configuration once, when it starts:
 a setting that changes later is read at the next start.
 
+A class named `RequestContext` or `Configuration` in a project that the program references is written with that project's name, as in
+`As Common.Configuration`. RDWeb takes the name alone for the library's class.
+
 ### Runtime Semantics
 
 A request is one run on one machine, in this order:
