@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using RDCore.SDK.Model.AST.Declarations;
-using RDCore.SDK.Model.AST.Expressions;
 using RDCore.SDK.Runtime.Hosting;
 using RDCore.SDK.Semantics;
 using RDCore.Web.Hosting;
@@ -76,8 +75,7 @@ internal static class RDWebClassParameters
                 && (!parameter.IsOptional || endpoint.RouteParameters.Contains(parameter.Name))));
 
     private static bool MayNameSuchType(ParameterDeclarationNode parameter)
-        => parameter.IsArray || parameter.Children.OfType<AsTypeExpressionNode>().Any(declared => declared.IsArrayDef)
-            || RDWebParameters.ObjectTypeOf(parameter) is not null;
+        => parameter.IsArray || RDWebParameters.ObjectTypeOf(parameter) is not null;
 
     private static (DeclaredTypeKind? Kind, bool IsArray) TypeOf(ProcedureJsonSchema? signature, ParameterDeclarationNode declared)
         => signature?.Parameters.FirstOrDefault(parameter => string.Equals(parameter.Name, declared.Name, StringComparison.OrdinalIgnoreCase)) is { } found
