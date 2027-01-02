@@ -1,5 +1,5 @@
 {
-  "formatVersion": 7,
+  "formatVersion": 12,
   "name": "RDJson",
   "description": "RD-VBA JSON values",
   "enums": [
@@ -23,6 +23,7 @@
       "description": "How JsonValue.Deserialize gives a JSON object\u0027s keys to the members of a class.",
       "progId": "RDJson.JsonSerializationOptions",
       "isCreatable": true,
+      "isExtensible": false,
       "members": [
         {
           "name": "UnknownMembers",

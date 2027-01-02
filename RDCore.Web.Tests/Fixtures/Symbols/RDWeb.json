@@ -100,6 +100,7 @@
     {
       "name": "HttpRequestMessage",
       "description": "A request to another web service, which HttpClient.CreateRequest makes and HttpClient.Send sends.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Method",
@@ -186,6 +187,7 @@
     {
       "name": "HttpResponseMessage",
       "description": "What a server answered a request HttpClient.Send sent: its status, its headers and its text.",
+      "isExtensible": true,
       "members": [
         {
           "name": "StatusCode",
@@ -240,6 +242,7 @@
     {
       "name": "Result",
       "description": "A response that an action, a filter or a hook gives: a status, and the location, detail and body that go with it. Results makes one.",
+      "isExtensible": true,
       "members": [
         {
           "name": "StatusCode",
@@ -270,6 +273,7 @@
     {
       "name": "RequestContext",
       "description": "The request a controller is handling, and the user it is made by: a factory takes it as a parameter, and so does an action.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Method",
@@ -306,6 +310,7 @@
     {
       "name": "ClaimsUser",
       "description": "The user a request is made by, from the claims its authentication gave: no claims, and not authenticated, when it gave none.",
+      "isExtensible": true,
       "members": [
         {
           "name": "IsAuthenticated",
@@ -348,6 +353,7 @@
     {
       "name": "WebApplicationBuilder",
       "description": "What Program.Run is given: it records the application\u0027s services and middleware, which the host builds the application from at startup.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Services",
@@ -400,6 +406,7 @@
     {
       "name": "ServiceCollection",
       "description": "The services Program.Run registers: each one the name of a type, in text, what makes one, and a lifetime.",
+      "isExtensible": true,
       "members": [
         {
           "name": "AddTransient",
@@ -454,6 +461,7 @@
     {
       "name": "Configuration",
       "description": "The host\u0027s configuration, read-only: its values by key, the sections joined by colons, as ASP.NET\u0027s configuration names them.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Item",
@@ -474,6 +482,7 @@
     {
       "name": "AuthenticationBuilder",
       "description": "The authentication schemes Program.Run turns on; each one\u0027s options are the host\u0027s configuration section RDWeb:Authentication:\u003Cname\u003E.",
+      "isExtensible": true,
       "members": [
         {
           "name": "OpenIdConnect",
@@ -502,6 +511,7 @@
     {
       "name": "AuthorizationBuilder",
       "description": "The authorization policies that Program.Run adds, each one named by the \u0027@Authorize annotations that require it.",
+      "isExtensible": true,
       "members": [
         {
           "name": "AddPolicy",
@@ -546,11 +556,13 @@
     },
     {
       "name": "IController",
-      "description": "What a controller\u0027s factory returns: an interface with no members, which a factory-made controller names in Implements."
+      "description": "What a controller\u0027s factory returns: an interface with no members, which a factory-made controller names in Implements.",
+      "isExtensible": true
     },
     {
       "name": "IRequestHook",
       "description": "A controller that implements it is called after its factory and before its action.",
+      "isExtensible": true,
       "members": [
         {
           "name": "OnRequest",
@@ -569,6 +581,7 @@
     {
       "name": "IErrorHook",
       "description": "A controller that implements it is called when its action raises an unhandled run-time error.",
+      "isExtensible": true,
       "members": [
         {
           "name": "OnError",
@@ -598,6 +611,7 @@
       "name": "Response",
       "description": "What the host answers for the value an action, a filter or a hook returned: a result\u0027s parts, or the value as the body.",
       "isHidden": true,
+      "isExtensible": true,
       "members": [
         {
           "name": "IsResult",
@@ -634,6 +648,7 @@
     {
       "name": "Database",
       "description": "A database of the host\u0027s configuration, which Databases.Item gives: it runs SQL text and reads the rows.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Provider",
@@ -665,6 +680,7 @@
     {
       "name": "Rows",
       "description": "The rows a command returned, all read, which Database.Execute gives.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Count",
@@ -696,6 +712,7 @@
     {
       "name": "Row",
       "description": "One row of the rows a command returned.",
+      "isExtensible": true,
       "members": [
         {
           "name": "Item",

@@ -255,9 +255,6 @@
   <data name="Startup_AnnotationNotRead" xml:space="preserve">
     <value>Le texte qui suit le &apos;@{0} de {1}, à la ligne {2}, nomme &apos;@{3}, que rien ne lit à cet endroit. Pour que &apos;@{3} ait son effet, écrivez-le sur sa propre ligne de commentaire, dans la section des déclarations du module avec une ligne vide en dessous, ou directement au-dessus de sa procédure; si le texte n&apos;est qu&apos;un commentaire, commencez-le par un deux-points. L&apos;hôte ne sert rien d&apos;ici là.</value>
   </data>
-  <data name="Startup_PartialModule" xml:space="preserve">
-    <value>RDWeb ne prend pas en charge les modules Partial, et {0} en a un : {1}. Écrivez tout le module dans un seul bloc, sans Partial.</value>
-  </data>
   <data name="Startup_IllegalAuthorize" xml:space="preserve">
     <value>{0} a un &apos;@Authorize illégal à la ligne {1} (RDW00009). {2} L&apos;hôte ne sert rien d&apos;ici là.</value>
   </data>

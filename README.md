@@ -15,7 +15,7 @@ This repository is for **RDCore.Web**, the web framework of [RDCore](https://git
 
 ## Installation
 
-The latest release is [v0.4.0-alpha](https://github.com/rubberduck-vba/RDCore.Web/releases/tag/v0.4.0-alpha), an alpha prerelease. It attaches no files: RDCore.Web builds from its source at that tag ([Building from source](#building-from-source)). From the repository root, `PublishExtension.ps1` builds the host and publishes it into an RDCore platform as the RDWeb extension:
+The latest release is [v0.6.0-alpha](https://github.com/rubberduck-vba/RDCore.Web/releases/tag/v0.6.0-alpha), an alpha prerelease. It attaches no files: RDCore.Web builds from its source at that tag ([Building from source](#building-from-source)). From the repository root, `PublishExtension.ps1` builds the host and publishes it into an [RDCore 0.8](https://github.com/rubberduck-vba/RDCore/releases/tag/v0.8.0-alpha) platform as the RDWeb extension:
 
 ```
 ./PublishExtension.ps1 -PlatformRoot <platform folder>

@@ -246,21 +246,6 @@ public sealed class RDWebEndpointReaderTests
             "Orders is named by its file, which declares no VB_Name; Greetings by its block's header");
     }
 
-    // the first file is a controller that starts alone; the block written Partial, in the second, serves nothing.
-    [TestMethod]
-    public void APartialModule_IsAStartupError_NamingItsFileAndTheModule()
-    {
-        var (blocks, greetings, other) = FileOfBlocks();
-        var document = new RDCoreDocument(new Uri("file:///c:/app/More%20Orders.vbs"),
-            blocks.Parse with { BlockModules = [greetings, other with { IsPartial = true }] });
-        var program = new ScriptedProgram(() => throw new AssertFailedException("no machine"),
-            [Orders().Member("List", MemberKind.Function, [(RDWebAnnotations.HttpGet, ["list"])]).Build(), document]);
-
-        var refused = Assert.ThrowsExactly<RDWebStartupException>(() => RDWebEndpointReader.Read(program));
-
-        Assert.AreEqual(Format(RDWebResources.Startup_PartialModule, "More Orders.vbs", "Other"), refused.Message);
-    }
-
     [TestMethod]
     public void AFunctionDeclaredAsTheLibrarysResult_ReturnsAResult_UnlessTheNameIsATypeOfTheProgram()
     {
